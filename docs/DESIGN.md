@@ -78,7 +78,7 @@ The whole game is printed: flat ink, flat shadow, black outline.
 Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blackout.
 Gym colours are `GymView.INKS`, one set before the new lights and one after. `gym/room.gdshader` draws the walls, floor and lamp pools.
 Menu pictures are taken in the game: run `tests/pictures.tscn`, then save them as 480 x 720 jpg in `assets/ui`. Do it again when the look or the models change.
-The office is a 3D scene in front of the gym (`Office`), and the menus' tags lie flat over it (`Desk`). See [office_3d.md](office_3d.md).
+The office is a 3D scene in front of the gym (`Office`), and the HUD lies flat over it (`Desk`). See [office_3d.md](office_3d.md).
 
 ## Heavy bags
 

@@ -61,15 +61,15 @@ the side walls.
 
 The game's canvas is 1600x900 and always 16:9. The HUD covers the bottom 84 px. On the left, the fight chip and the date
 chip cover x 0 to 300, y 436 to 592, below the calendar. On the right, the roster covers x 1336 to 1586 from y 436 down, below the
-corkboard, once the gym can hold two fighters. The checks in `tests/office.gd` also keep the top 90 px and the bottom 120 px free. Keep every clickable item and its tag between them. In this shot the top band is wall and
+corkboard, once the gym can hold two fighters. The checks in `tests/office.gd` also keep the top 90 px and the bottom 120 px free. Keep every clickable item between them. In this shot the top band is wall and
 window frame, and the bottom band is floor and chair, so nothing is lost under the HUD.
 
 ### Camera movement
 
 - Mouse parallax only. The camera turns up to 2 degrees and slides up to 3 cm toward the
   cursor, eased (`GymView.LEAN_TURN`, `LEAN_SLIDE`). `Desk` sets `GymView.lean` from the cursor. Picking casts from the
-  live camera, and tags follow `Office.tag_at`, so clicks stay correct while it moves. Leaning right takes the edge of the
-  calendar out of the frame; its tag stops at the edge of the screen.
+  live camera, so clicks stay correct while it moves. Leaning right takes the edge of the
+  calendar out of the frame.
 - No zoom when an item is clicked. Panels open over the shot as they do now. Each zoom would add a wait
   to every click and need a close-up camera per item.
 
@@ -81,15 +81,16 @@ mirrors, which would cover its first letters. When something in the gym moves, l
 ## In the game
 
 `main.gd` makes the `GymView` and calls `GymView.add_office()`, which puts an `Office` in the gym's world. Tests that
-only need the gym leave it out. `Desk` is the flat layer on top: tags, HUD, fight and date chips, roster, speech bubbles,
+only need the gym leave it out. `Desk` is the flat layer on top: HUD, fight and date chips, roster, speech bubbles,
 messages and the End day buttons.
 
 - `Desk` has a full-screen control under all its other parts. A click that nothing flat has taken goes to `Office.pick()`.
   The cursor turns into a hand over anything that opens.
-- The tags are placed every frame from `Office.tag_at()`. The keys and words are in `Desk.LABELS`. They are small, so that they
-  do not hide the things they name.
-- The current fighter's own tag opens his page. It has no thing in the scene. It hangs below the clipboard, `Desk.NAME_TAG`
-  from the Train tag.
+- Nothing in the office has a label. The spot under the cursor is `Office.hovered`: it prints in full and brighter, and rises 3 cm.
+  The calendar and the corkboard come 4 cm off their walls. The window is a hole, so its frame lights up instead. Only the drawing
+  moves (`hover` and `lift` in the shader). The colliders stay, or a thing would slip from under the cursor.
+- `Desk.OPENS` says what each spot opens. The gloves open Train. The clipboard holds the report on the fighter, so it opens
+  his page.
 - `main._refresh()` runs on every `Game.changed` and after every action. It calls `Office.refresh()`, which redraws the
   calendar, report, blueprint, photos and cash. Nothing else has to call it.
 - `GymView.film()` hides the office, because the clip cameras stand where the desk is. `window_camera()` shows it again.
@@ -187,18 +188,17 @@ those shadows.
 
 ## Clickable spots
 
-- In Blender, add an empty named `spot_<key>` (key as in `Desk.LABELS`: `phone`, `training`, `money`,
-  ...). Put it where the item's tag pins.
+- In Blender, add an empty named `spot_<key>` (a key of `Desk.OPENS`: `phone`, `training`, `money`,
+  ...). Put it at the item.
 - Parent the item's meshes to that empty. They become its click target. A mesh named `hit_<anything>`
   is a hidden click target only. The window uses one (`hit_gym`) to fill the hole.
-- A second item that opens the same thing gets its own empty, `spot_<key>-<item>`. Clicks use the key before the `-`,
-  and the tag stays on the plain `spot_<key>`. The gloves use `spot_training-gloves`. Don't pick an item name that is
+- A second item that opens the same thing gets its own empty, `spot_<key>-<item>`. It is a spot of
+  its own in `Desk.OPENS`, and lights up alone. The gloves use `spot_training-gloves`. Don't pick an item name that is
   a Godot import suffix (`-col`, `-rigid`, `-loop`, ...).
 - `Office` gives every office mesh a collider on layer 2. Meshes with no spot (walls, the mullion) block
   the ray, so items behind them are not clicked by mistake.
-- `Office.pick(cam, screen_point)` returns the key or `""`. `Office.tag_at(cam, key)` gives the tag's
-  screen position. The tags stay 2D `Slab` buttons.
-- The blueprint and the window both open the gym. The blueprint has `spot_gym`, so the tag is there, and the left
+- `Office.pick(cam, screen_point)` returns the spot, without `spot_`, or `""`.
+- The blueprint and the window both open the gym. The blueprint has `spot_gym`, and the left
   pane of the window has `spot_gym-window`.
 
 ## The calendar
@@ -228,8 +228,8 @@ The spot key is `phone`. `Office.phone_ringing` (default off) says that somebody
 - The handset knocks in its cradle for 0.35 s, at once and then every 14 s (`Office.RING_GAP`). The origin of
   `phone_handset` is on its back edge, which is the hinge.
 
-`Desk.refresh()` sets it where it counts the calls for the badge (fight offers and `Fighter.invite` look the same). With every
-rattle `Office` emits `rang`, and `Desk` then shakes the phone's tag and plays the ring, so that they stay in step.
+`Desk.refresh()` sets it when there are calls (fight offers and `Fighter.invite` look the same). With every
+rattle `Office` emits `rang`, and `Desk` then plays the ring, so that they stay in step.
 
 ## The clipboard
 
@@ -246,7 +246,7 @@ is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones g
 ## The gloves and tape
 
 The collection `gloves` is a pair of red boxing gloves lying on the desk, and two rolls of tape in place of the poster's
-hand wraps. They are part of the training click target through `spot_training-gloves`; the tag stays on the clipboard. The
+hand wraps. They open Train through `spot_training-gloves`. The
 gloves lie with the fists and thumbs in view. Seen from behind, with the cuffs to the camera, they did not read as gloves.
 Keep detail that is only a few pixels high flush with its surface: grooves and small bevels give the ink lines more edges
 than there are pixels, and turn to noise.

@@ -14,7 +14,7 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 
 ## How to play
 
-- Tap an object on the desk to open it. Red **Train** is where most days start.
+- Tap an object on the desk to open it. Things you can open light up under the mouse. Most days start with the **boxing gloves**: they open Train.
 - Pick up the **Phone** to book a fight. Then hire up to three camp coaches for it.
 - Every fighter has 100% of a day. A coach session takes 25%, everyday things in **Life** take 15%. The day ends when nothing else fits, or when you press **End day**.
 - Your head coach trains one art for free. Everything else needs a camp coach.

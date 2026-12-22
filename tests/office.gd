@@ -15,11 +15,11 @@ func _ready() -> void:
 	var size := get_viewport().get_visible_rect().size
 	var window := gym.cam.unproject_position(Vector3(-0.35, 1.55, -1.02))
 	var bad := []
-	var plan := office.tag_at(gym.cam, "gym")
-	if not Rect2(0, 90, size.x, size.y - 210).has_point(plan): bad.append("gym tag under the HUD or off screen")
-	if plan.distance_to(gym.cam.unproject_position(Vector3(0.057, 0.80, -0.791))) > 2.0: bad.append("gym tag is not on the blueprint")
+	var plan := _spot_at(office, gym.cam, "gym")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(plan): bad.append("gym under the HUD or off screen")
+	if plan.distance_to(gym.cam.unproject_position(Vector3(0.057, 0.80, -0.791))) > 2.0: bad.append("gym spot is not on the blueprint")
 	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(0.075, 0.763, -0.645))) != "gym": bad.append("blueprint does not open the gym")
-	if office.pick(gym.cam, window) != "gym": bad.append("window does not open the gym")
+	if office.pick(gym.cam, window) != "gym-window": bad.append("window does not open the gym")
 	if office.pick(gym.cam, Vector2(size.x * 0.5, size.y * 0.92)) != "": bad.append("desk opens something")
 	if office.pick(gym.cam, Vector2(size.x * 0.1, size.y * 0.62)) != "": bad.append("wall opens something")
 	var desk_edge := gym.cam.unproject_position(Vector3(0, 0.714, 0.15)).y      # under the front of the desk top
@@ -31,25 +31,25 @@ func _ready() -> void:
 				bad.append(m.name + " covers the desk top")
 				break
 		if office._spot_of(m) != "": bad.append(m.name + " opens something")
-	var cal := office.tag_at(gym.cam, "calendar")
-	if not Rect2(0, 90, size.x, size.y - 210).has_point(cal): bad.append("calendar tag under the HUD or off screen")
+	var cal := _spot_at(office, gym.cam, "calendar")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(cal): bad.append("calendar under the HUD or off screen")
 	if office.pick(gym.cam, cal + Vector2(0, 60)) != "calendar": bad.append("calendar does not open")
-	var team := office.tag_at(gym.cam, "team")
-	if not Rect2(0, 90, size.x, size.y - 210).has_point(team): bad.append("corkboard tag under the HUD or off screen")
+	var team := _spot_at(office, gym.cam, "team")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(team): bad.append("corkboard under the HUD or off screen")
 	if office.pick(gym.cam, team + Vector2(0, 60)) != "team": bad.append("corkboard does not open the corner")
-	var phone := office.tag_at(gym.cam, "phone")
-	if not Rect2(0, 90, size.x, size.y - 210).has_point(phone): bad.append("phone tag under the HUD or off screen")
+	var phone := _spot_at(office, gym.cam, "phone")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(phone): bad.append("phone under the HUD or off screen")
 	if office.pick(gym.cam, phone + Vector2(20, 30)) != "phone": bad.append("phone does not open")
-	var training := office.tag_at(gym.cam, "training")
-	if not Rect2(0, 90, size.x, size.y - 210).has_point(training): bad.append("clipboard tag under the HUD or off screen")
-	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(-0.03, 0.77, -0.10))) != "training": bad.append("clipboard does not open training")
+	var training := _spot_at(office, gym.cam, "training")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(training): bad.append("clipboard under the HUD or off screen")
+	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(-0.03, 0.77, -0.10))) != "training": bad.append("clipboard is not clicked")
 	for part: String in ["glove_left_mitt", "glove_right_mitt", "glove_right_thumb", "sports_tape_0_roll"]:
 		var mesh := office.find_child(part, true, false) as MeshInstance3D
 		var middle := gym.cam.unproject_position(mesh.global_transform * mesh.get_aabb().get_center())
 		if not Rect2(0, 90, size.x, size.y - 210).has_point(middle): bad.append(part + " under the HUD or off screen")
-		if office.pick(gym.cam, middle) != "training": bad.append(part + " does not open training")
-	var scouting := office.tag_at(gym.cam, "scouting")
-	if not Rect2(0, 90, size.x, size.y - 210).has_point(scouting): bad.append("TV tag under the HUD or off screen")
+		if office.pick(gym.cam, middle) != "training-gloves": bad.append(part + " does not open training")
+	var scouting := _spot_at(office, gym.cam, "scouting")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(scouting): bad.append("TV under the HUD or off screen")
 	for part: String in ["tv_screen", "tape_1"]:
 		var m := office.find_child(part, true, false) as MeshInstance3D
 		if office.pick(gym.cam, gym.cam.unproject_position(m.global_transform * m.get_aabb().get_center())) != "scouting": bad.append(part + " does not open scouting")
@@ -60,7 +60,7 @@ func _ready() -> void:
 		if part == "kit_tape_roll": middle.y += 14      # its middle is a hole
 		if office.pick(gym.cam, middle) != opens: bad.append(part + " opens '%s'" % office.pick(gym.cam, middle))
 	for key: String in ["recovery", "money"]:
-		if not Rect2(0, 90, size.x, size.y - 210).has_point(office.tag_at(gym.cam, key)): bad.append(key + " tag under the HUD or off screen")
+		if not Rect2(0, 90, size.x, size.y - 210).has_point(_spot_at(office, gym.cam, key)): bad.append(key + " under the HUD or off screen")
 	# the bills follow the cash
 	var cash_now := Game.cash
 	for want: Array in [[-300, 0], [0, 0], [499, 1], [500, 3], [4200, 6], [50000, 12]]:
@@ -187,3 +187,6 @@ func _has(page: Image, d: int, color: Color) -> bool:
 			if Vector3(c.r - color.r, c.g - color.g, c.b - color.b).length() < 0.3:
 				return true
 	return false
+
+func _spot_at(office: Office, cam: Camera3D, key: String) -> Vector2:
+	return cam.unproject_position((office.find_child("spot_" + key, true, false) as Node3D).global_position)
