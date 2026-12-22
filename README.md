@@ -18,6 +18,7 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 - Pick up the **Phone** to book a fight. Then hire up to three camp coaches for it.
 - Every fighter has 100% of a day. A coach session takes 25%, everyday things in **Life** take 15%. The day ends when nothing else fits, or when you press **End day**.
 - Your head coach trains one art for free. Everything else needs a camp coach.
+- The **Calendar** on the wall plans whole days. **Play days** runs them until something needs you.
 - Press and **hold** a picture for the full numbers.
 - On fight night your corner works on its own. The only thing you can do is hold **Throw in the towel**.
 - The run ends if you go broke, or lose your last fighter.

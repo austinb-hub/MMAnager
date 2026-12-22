@@ -19,6 +19,7 @@
 - Every fighter has **100% of a day**. A coach session costs 25%, an everyday activity 15%, a special day all of it. That makes 4 or 5 picks.
 - Picks happen one at a time, and anything that does not fit cannot be picked. Unspent time becomes sleep.
 - **One button per coach.** Exercises are only the clip you watch.
+- A night gives back about 20 energy (`Game.SLEEP`), more with good food or an early night. Several Hard days in a row wear him down.
 - Low energy weakens a session, and so does the same coach twice in a day. The tile says it in one word: Fresh, Tired, Exhausted or Repeat.
 - The **head coach** is a long-term hire who trains one art for free and leads the corner. Up to three **camp coaches** are hired per fight, for a fee that grows with the promotion (`camp_fee` in `orgs.json`). Six sessions with a camp coach earn that coach's `signature` buff.
 - **Open gym** needs no coach: cardio and sharpness only.
@@ -30,14 +31,15 @@
 
 ## Several fighters
 
-Night falls when every fighter's day is done (`Game._advance()`). A fighter can be handed to the head coach (`Game.set_auto`), who fills his days at 88% of the gain.
-A calendar of routines is planned to replace that.
+Night falls when every fighter's day is done (`Game._advance()`).
+The **calendar** plans whole days for everyone and plays them until something needs you. A planned session is worth as much as one you pick. See [CALENDAR.md](CALENDAR.md).
 
 ## Adding things
 
 | To add | Do this |
 |---|---|
 | An everyday activity | One entry in `data/actions.json`, picture `assets/ui/act_<image>.jpg`. A new clip needs a case in `GymView.film()` |
+| A stamp or a ready-made week | One entry in `data/stamps.json` or `data/weeks.json` |
 | A special day | One entry in `data/events.json`, its questions in `data/questions.json` |
 | A coach or cornerman | One entry in `data/staff.json` (`skill` is the id of what he trains, empty for corner staff), picture `assets/ui/staff_<id>.jpg` |
 | An upgrade | One entry in `data/upgrades.json`, its look in `GymView.rebuild()`, picture `assets/ui/up_<id>.jpg` |
@@ -63,7 +65,7 @@ If the bones change, check `PARTS`: it says which bones hit and where the fist o
 ## Not in the demo yet
 
 - Weight cuts, injuries that last, contracts
-- The routine calendar
+- A live wall calendar on the desk, and the head coach introducing the calendar
 - Clinch work against the fence, more submissions, guard and side control
 - Portraits for staff are one model in different colours
 - Southpaws, women's models, more body types, hair and faces

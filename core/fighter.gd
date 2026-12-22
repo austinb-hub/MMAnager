@@ -37,7 +37,6 @@ var food := "takeaway"              ## id in data/food.json
 var meals := 0                      ## days of home cooking left in the fridge
 var fans := 100.0
 
-var auto := false                   ## the head coach picks his days
 var booking := {}                   ## the next fight, {} when none
 var scouted := 0.0
 var camp: Array = []                ## staff ids hired for this fight
@@ -46,7 +45,15 @@ var camp_buffs: Array = []
 var request := {}                   ## time off or today's special day, waiting for your answer
 var invite := {}                    ## a call about a special day some days ahead, {} when none
 var dates: Array = []               ## special days already agreed, soonest first
-var last_event := 0
+
+var week: Array = Data.weeks.balanced.days.duplicate()   ## his usual stamps, Monday first
+var marks := {}                     ## day as text -> stamp painted on that date only
+var focus := ""                     ## the art he trains every training day, "" for balanced
+var sessions := {}                  ## art -> day he last trained it
+var diary := {}                     ## day as text -> how it went, for the last two weeks
+var last_rest := -99                ## last day without training, fights and special days aside
+var ready_since := -1               ## the day he became free and fit to fight, -1 when he is not
+var ready_told := false             ## and you have heard about it
 
 func full_name() -> String:
 	return first_name + " " + last_name

@@ -1,0 +1,6 @@
+[
+ {"id": "push", "name": "Push hard", "days": ["hard", "hard", "normal", "hard", "hard", "normal", "rest"]},
+ {"id": "balanced", "name": "Balanced", "days": ["normal", "hard", "normal", "rest", "normal", "hard", "rest"]},
+ {"id": "recover", "name": "Recover", "days": ["rest", "normal", "rest", "normal", "rest", "normal", "rest"]},
+ {"id": "fame", "name": "Build fame", "days": ["normal", "fame", "normal", "fame", "normal", "fame", "rest"]}
+]

@@ -22,6 +22,8 @@ func _ready() -> void:
 	desk.opened.connect(open_menu)
 	desk.pick_fighter.connect(_sign_another)
 	desk.end_day.connect(_end_day)
+	desk.play_days.connect(_play_days)
+	desk.finish_day.connect(_finish_day)
 	desk.answered.connect(_answer)
 	layer = Control.new()
 	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,13 +38,18 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(_fade)
 	Game.changed.connect(_refresh)
-	Game.action_done.connect(func(f: Fighter, r: Dictionary) -> void: _reports.append([f, r, false]))
-	Game.day_done.connect(func(f: Fighter, r: Dictionary) -> void: _reports.append([f, r, true]))
+	Game.action_done.connect(_report.bind(false))
+	Game.day_done.connect(_report.bind(true))
 	Game.message.connect(func(t: String, good: bool) -> void: desk.toast(t, good))
 	Game.run_over.connect(func(why: String) -> void: _over.call_deferred(why, false))
 	Sfx.loop("room", -22.0)
 	_new_run_screen()
 	fade_to(0.0, 0.7)
+
+## The calendar shows its own results while it plays days.
+func _report(f: Fighter, r: Dictionary, whole_day: bool) -> void:
+	if not (menu is CalendarMenu):
+		_reports.append([f, r, whole_day])
 
 func fade_to(a: float, secs: float) -> void:
 	var t := create_tween()
@@ -147,6 +154,12 @@ func open_menu(what: String) -> void:
 				_swap_menu("gym")
 				(menu as GymMenu).tab = "staff"
 				menu.rebuild())
+		"calendar":
+			var m := CalendarMenu.new()
+			menu = m
+			layer.add_child(m)
+			m.open("Calendar", Kit.RED)
+			m.act.connect(_deal_with)
 		"gym":
 			var m := GymMenu.new()
 			menu = m
@@ -210,6 +223,33 @@ func _end_day() -> void:
 	Game.end_day(Game.current())
 	_carry_on()
 
+func _finish_day() -> void:
+	if menu != null or _filming or fight != null or Game.current() == null:
+		return
+	Game.finish_day(Game.current())
+	_carry_on()
+
+func _play_days() -> void:
+	open_menu("calendar")
+	if menu is CalendarMenu:
+		(menu as CalendarMenu).play()
+
+## Goes to whatever stopped the planned days.
+func _deal_with(kind: String, f: Fighter) -> void:
+	menu.queue_free()
+	menu = null
+	if Game.roster.has(f):
+		Game.select(f)
+	if not kind in ["fight", "dayoff", "date", "call"]:
+		Game.notices.pop_front()
+	_refresh()
+	match kind:
+		"fight": _carry_on()
+		"date": _answer(true)
+		"invite", "ready": open_menu("phone")
+		"hurt", "quitting": open_menu("life")
+		"cash": open_menu("money")
+
 func _answer(yes: bool) -> void:
 	var f := Game.current()
 	if not yes:
@@ -249,12 +289,12 @@ func _carry_on() -> void:
 		if r[2]:
 			if r[1].has("fight"):
 				continue
-			if r[1].auto:
+			if r[1].get("planned", false):
 				desk.toast("%s: %s" % [r[0].first_name, ", ".join(r[1].picks)], true)
 				continue
 			Screens.day_report(layer, r[0], r[1], _carry_on)
 			return
-		if r[1].auto:
+		if r[1].planned:
 			continue
 		if not r[1].notes.is_empty() or r[1].has("buff"):
 			Screens.report(layer, r[0], r[1], _carry_on)

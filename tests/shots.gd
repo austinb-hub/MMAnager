@@ -66,6 +66,66 @@ func _menus() -> void:
 		main.menu.close()
 		await _frames(2)
 
+func _calendar() -> void:
+	var f := _begin(6)
+	await _frames(4)
+	main.open_menu("calendar")
+	await _frames(26)
+	await _snap("cal_one")
+	main.menu.close()
+	await _frames(2)
+	Game.cash = 99999
+	for id in Data.upgrade_order:
+		Game.buy_upgrade(id)
+	while Game.roster.size() < Game.roster_cap():
+		Game.make_prospects(3)
+		Game.sign_prospect(0)
+	Game.accept_offer(Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id)[2])
+	Game.use_week(Game.roster[1], "push")
+	Game.use_week(Game.roster[2], "fame")
+	Game.set_focus(Game.roster[1], "wrestling")
+	for i in 4:
+		for x in Game.roster: x.request = {}
+		Game.play_day()
+	main._reports.clear()
+	Game.roster[2].dates = [Game._make_event(Game.roster[2], "podcast", 6)]
+	main._refresh()
+	await _frames(20)
+	await _snap("cal_desk")
+	main.open_menu("calendar")
+	var m: CalendarMenu = main.menu
+	m._brush = "hard"
+	m._paint(Vector2i(5, 3))
+	m._brush = "rest"
+	m._paint(Vector2i(5, 2))
+	m._paint(Vector2i(6, 3))
+	m._brush = "fame"
+	m._paint(Vector2i(6, 3))
+	await _frames(26)
+	await _snap("cal_four")
+	m._show(Vector2i(5, 1))
+	await _frames(4)
+	await _snap("cal_hold")
+	m._clear_info()
+	m._choose("week", Game.roster[1])
+	await _frames(4)
+	await _snap("cal_week")
+	m._choose("focus", Game.roster[1])
+	await _frames(4)
+	await _snap("cal_focus")
+	m._monday += 7
+	m._pick = {}
+	m._fill()
+	await _frames(4)
+	await _snap("cal_next")
+	m.play()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("cal_play")
+	while m.playing:
+		await _frames(5)
+	await _frames(5)
+	await _snap("cal_stop")
+
 func _gym() -> void:
 	_begin()
 	Game.cash = 99999
@@ -227,14 +287,14 @@ func _screens() -> void:
 	for c in main.layer.get_children(): c.queue_free()
 	f.request = {}
 	main._refresh()
-	Screens.report(main.layer, f, {"action": "boxing", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "auto": false}, func() -> void: pass)
+	Screens.report(main.layer, f, {"action": "boxing", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "planned": false}, func() -> void: pass)
 	await _frames(6)
 	await _snap("s3_report")
 	for c in main.layer.get_children(): c.queue_free()
 	for id in ["boxing", "cook", "open", "stream"]: Game._perform(f, id)
 	main._reports.clear()
 	f.today.notes.append({"text": "Camp buff earned: Slick", "good": true})
-	f.today.merge({"day": 0, "auto": false, "nutrition": "OK", "to": {"energy": 72.0, "health": 98.0, "mood": 64.0, "trust": 61.0}})
+	f.today.merge({"day": 0, "nutrition": "OK", "to": {"energy": 72.0, "health": 98.0, "mood": 64.0, "trust": 61.0}})
 	Screens.day_report(main.layer, f, f.today, func() -> void: pass)
 	await _frames(12)
 	await _snap("s3b_day")

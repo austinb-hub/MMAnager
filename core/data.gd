@@ -20,6 +20,10 @@ var food: Dictionary = {}
 var food_order: Array = []
 var events: Dictionary = {}
 var questions: Dictionary
+var stamps: Dictionary = {}      ## what a planned day looks like
+var stamp_order: Array = []
+var weeks: Dictionary = {}       ## ready-made weeks, Monday first
+var week_order: Array = []
 
 func _init() -> void:
 	stats = _read("res://data/stats.json")
@@ -44,6 +48,12 @@ func _init() -> void:
 	for e in _read("res://data/events.json"):
 		events[e.id] = e
 	questions = _read("res://data/questions.json")
+	for s in _read("res://data/stamps.json"):
+		stamps[s.id] = s
+		stamp_order.append(s.id)
+	for w in _read("res://data/weeks.json"):
+		weeks[w.id] = w
+		week_order.append(w.id)
 
 func _read(path: String) -> Variant:
 	var text := FileAccess.get_file_as_string(path)

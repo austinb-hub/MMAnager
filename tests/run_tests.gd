@@ -19,6 +19,9 @@ func _ready() -> void:
 	_test_camp()
 	_test_food()
 	_test_special()
+	_test_calendar()
+	_test_plan()
+	_test_stops()
 	_test_corner()
 	_test_fights()
 	_test_save()
@@ -78,14 +81,15 @@ func _test_multi() -> void:
 	check(G.day() == d and G.current() == b, "the night waits for the second fighter")
 	G.end_day(b)
 	check(G.day() == d + 1, "then the day turns")
-	G.set_auto(a, true)
+	for f in G.roster: _quiet(f)
 	var got := []
 	var cb := func(x: Fighter, r: Dictionary) -> void: got.append([x, r])
 	G.day_done.connect(cb)
-	G.select(b)
+	G.start_action(b, "stream")
 	G.end_day(b)
+	check(G.day() == d + 1 and G.play_day(), "one played by hand, the other on the plan")
 	G.day_done.disconnect(cb)
-	check(G.day() == d + 2 and got[0][0] == a and got[0][1].picks.size() >= 3, "the head coach fills a day on his own")
+	check(G.day() == d + 2 and got[0][0] == a and got[0][1].picks.size() >= 2 and got[1][1].picks == ["Stream"], "and the night comes for both")
 
 func _test_gym() -> void:
 	print("Gym")
@@ -178,7 +182,7 @@ func _test_special() -> void:
 	G.decline(f)
 	check(not f.request.is_empty(), "a promise cannot be broken")
 	f.request = {}
-	f.last_event = G.day()
+	G.last_ask = G.day()
 	f.invite = G._make_event(f, "paper", G.day() + 2)
 	G.end_day(f)
 	check(f.invite.is_empty(), "an ignored call lapses the day before")
@@ -200,6 +204,211 @@ func _test_special() -> void:
 		G.end_day(f)
 	check(f.sharp == 80.0, "but not in the last two days before a fight")
 	check(G.due_fighter() == f and G.blocked(f, "boxing") == "Fight night", "fight day goes straight to the fight")
+
+func _quiet(f: Fighter) -> void:
+	f.request = {}
+	f.invite = {}
+	G.last_ask = G.day()
+
+func _test_calendar() -> void:
+	print("Calendar")
+	G.new_run(20)
+	var f: Fighter = G.sign_prospect(0)
+	check(range(7).map(func(d: int) -> String: return G.stamp_for(f, d)) == D.weeks.balanced.days, "everyone starts on Balanced")
+	G.paint(f, 8, "fame")
+	check(G.stamp_for(f, 8) == "fame" and G.stamp_for(f, 1) == "hard" and G.stamp_for(f, 15) == "hard", "painting changes one date only")
+	G.repeat_week(f, 7)
+	check(G.stamp_for(f, 15) == "fame", "repeating makes it the usual week")
+	check(D.weeks.balanced.days[1] == "hard", "and leaves the ready-made week alone")
+	var o: Dictionary = G.offers[0]
+	o.tier = 1
+	o.day = 11
+	G.accept_offer(o)
+	check([9, 10, 12, 13].all(func(d: int) -> bool: return G.stamp_for(f, d) == "rest"), "rest on both sides of a fight")
+	check(G.locked_day(f, 11) == "Fight night" and G.locked_day(f, 9) == "Press conference", "the fight and its press conference are locked")
+	check(not G.paint(f, 11, "hard") and G.paint(f, 10, "normal"), "locked days cannot be painted, rest can")
+	G.use_week(f, "push")
+	check(G.stamp_for(f, 8) == "hard" and G.stamp_for(f, 10) == "rest", "a ready-made week clears the paint, not the rest before a fight")
+	G.save_run()
+	G.load_run()
+	f = G.current()
+	check(G.stamp_for(f, 8) == "hard" and G.stamp_for(f, 12) == "rest", "stamps survive a save")
+
+func _plan(f: Fighter, stamp: String) -> Array:
+	_quiet(f)
+	f.energy = 95.0
+	f.picks = []
+	f.used = 0
+	f.day_over = false
+	G._begin_report(f)
+	f.marks[str(G.day())] = stamp
+	G._plan_day(f)
+	return f.picks
+
+func _test_plan() -> void:
+	print("Planned days")
+	G.new_run(21)
+	var f: Fighter = G.sign_prospect(0)
+	var train := func(p: Array) -> int: return p.filter(func(x: String) -> bool: return D.actions[x].menu == "train").size()
+	for id in ["hard", "normal", "fame", "rest"]:
+		f.health = 100.0
+		var p := _plan(f, id)
+		check(train.call(p) == int(D.stamps[id].train), "%s trains %d times %s" % [id, D.stamps[id].train, p])
+		if id == "fame":
+			check(p.has("stream") and p.has("class"), "fame streams and teaches")
+		if id == "rest":
+			check(p.all(func(x: String) -> bool: return x in D.stamps.rest.only), "rest is only recovery and mood")
+	f.health = 40.0
+	check(train.call(_plan(f, "hard")) == 0 and f.today.why == ["Too hurt, skipped 3 sessions"], "too hurt means no training %s" % [f.today.why])
+	f.health = 100.0
+	f.food = "cook"
+	f.meals = 0
+	check(_plan(f, "hard")[0] == "cook", "an empty fridge gets filled")
+	f.food = "takeaway"
+	f.health = 60.0
+	G.cash = 30
+	check(not _plan(f, "rest").has("physio"), "no paid treatment when money is short")
+	G.cash = 99999
+	check(_plan(f, "rest").has("physio"), "but there is when it is not")
+	f.health = 100.0
+	G.accept_offer(G.offers[0])
+	G.hire_camp(f, "duda")
+	G.hire_camp(f, "amado")
+	G.set_focus(f, "wrestling")
+	var others := {}
+	var every := true
+	for i in 4:
+		var p := _plan(f, "normal")
+		every = every and p.count("wrestling") == 1
+		for x in p:
+			if D.actions[x].menu == "train" and x != "wrestling": others[x] = true
+		G.today += 1
+	check(every and others.size() == 2, "the focus every day, the other coaches in turn %s" % [others.keys()])
+	G.set_focus(f, "kicking")
+	_plan(f, "normal")
+	check(f.today.why == ["No kicking coach in camp"], "a missing focus coach is explained")
+	# same picks, same gain, whoever chose them
+	G.new_run(22)
+	f = G.sign_prospect(0)
+	var hand: float = G.preview(f, "boxing").gains.boxing
+	f.marks["0"] = "hard"
+	var got := []
+	var cb := func(_x: Fighter, r: Dictionary) -> void:
+		if r.action == "boxing" and got.is_empty(): got.append(r.gains.boxing)
+	G.action_done.connect(cb)
+	G.play_day()
+	G.action_done.disconnect(cb)
+	check(got[0] >= hand * 0.84, "a planned session is worth as much as one you pick")
+	check(f.diary["0"].stamp == "hard" and f.diary["0"].picks.size() >= 3 and G.day() == 1, "the day is written down")
+	# part of the day by hand, the plan does the rest
+	_quiet(f)
+	f.energy = 95.0
+	f.marks["1"] = "normal"
+	G.start_action(f, "boxing")
+	G.finish_day(f)
+	check(G.day() == 2 and f.diary["1"].picks.count("Boxing") + f.diary["1"].picks.count("Open gym") == 2, "finishing the day counts what you already did")
+
+	# the forecast leaves no trace, and comes close
+	G.new_run(24)
+	f = G.sign_prospect(0)
+	var before := JSON.stringify(f.to_dict())
+	var cash: int = G.cash
+	var see: Array = G.forecast(f, 5)
+	check(JSON.stringify(f.to_dict()) == before and G.cash == cash and G.day() == 0 and G.notices.is_empty(), "a forecast changes nothing")
+	var off := 0.0
+	for i in 5:
+		_quiet(f)
+		off = maxf(off, absf(f.energy - see[i].energy))
+		G.play_day()
+	check(off < 12.0, "and is close to what happens (%.1f energy off)" % off)
+
+func _test_stops() -> void:
+	print("When planned days stop")
+	G.new_run(23)
+	var f: Fighter = G.sign_prospect(0)
+	f.ready_told = true
+	G.paint(f, 1, "call")
+	check(G.play_day() and G.day() == 1 and G.stop().kind == "call", "your own day waits for you")
+	check(not G.play_day() and G.day() == 1, "and cannot be played over")
+	_quiet(f)
+	G.finish_day(f)
+	check(G.day() == 2, "until you finish it")
+	f.request = {"kind": "dayoff", "name": "Day off", "text": ""}
+	check(G.stop().kind == "dayoff" and not G.play_day(), "a request waits")
+	_quiet(f)
+	G.notices = []
+	f.trust = 15.2
+	G.change_trust(f, -1.0)
+	check(G.stop().kind == "quitting", "a fighter about to leave")
+	f.trust = 60.0
+	check(G.play_day() and G.day() == 3, "a notice stops play once")
+	_quiet(f)
+	G.notices = []
+	f.ready_told = false
+	f.ready_since = 3
+	G.play_day()
+	check(not G.notices.any(func(x: Dictionary) -> bool: return x.kind == "ready"), "a free fighter waits for a better reason to stop")
+	for i in 2:
+		_quiet(f)
+		G.play_day()
+	check(G.notices.any(func(x: Dictionary) -> bool: return x.kind == "ready"), "but not for more than three days")
+	# a full gym on a plan for a third of a year
+	var kinds := {}
+	var days := 0
+	var runs := 0
+	var going := false
+	var hard := {}
+	var note := func(x: Fighter, _r: Dictionary) -> void:
+		var e: Dictionary = x.diary[str(G.day())]
+		if e.stamp == "hard" and e.locked == "":
+			var w: Array = hard.get_or_add(x.week.count("hard"), [0, 0])
+			w[0] += 1
+			w[1] += 1 if not e.why.is_empty() else 0
+	G.day_done.connect(note)
+	for n in 6:
+		G.new_run(300 + n)
+		G.sign_prospect(0)
+		G.cash = 200000
+		for id in D.upgrade_order: G.buy_upgrade(id)
+		while G.roster.size() < G.roster_cap():
+			G.make_prospects(3)
+			G.sign_prospect(0)
+		for i in G.roster.size(): G.use_week(G.roster[i], D.week_order[i % 4])
+		var steps := 0
+		while G.active and G.day() < 120 and steps < 2000:
+			steps += 1
+			var s: Dictionary = G.stop()
+			if not s.is_empty():
+				going = false
+				kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
+				var x: Fighter = s.fighter
+				match s.kind:
+					"fight": G.finish_fight(x, G.make_fight(x).run_to_end())
+					"dayoff": G.take_special_day(x)
+					"date": G.take_special_day(x, G.event_questions(x.request).map(func(q: Dictionary) -> Dictionary: return q.answers[0]))
+					"invite": G.answer_invite(x, true)
+					"ready":
+						for o in G.offers:
+							if o.fighter == x.id:
+								G.accept_offer(o)
+								break
+				if s.kind in ["fight", "dayoff", "date"]:
+					continue
+				G.notices.erase(s)
+				continue
+			runs += 0 if going else 1
+			going = true
+			G.play_day()
+		check(G.day() >= 120, "a full gym runs for 120 days (%d steps, %d fighters left)" % [steps, G.roster.size()])
+		days += G.day()
+		for x in G.roster:
+			print("        %s, rating %.0f, trust %.0f, mood %.0f, health %.0f, sharp %.0f" % [x.record(), x.rating(), x.trust, x.mood, x.health, x.sharp])
+	G.day_done.disconnect(note)
+	print("        one press plays %.1f days, Hard days that eased off by Hard days a week %s" % [float(days) / runs, hard])
+	var surprises := 0
+	for k in ["dayoff", "invite", "hurt", "quitting", "cash"]: surprises += int(kinds.get(k, 0))
+	print("        stops %s, a surprise every %.1f days" % [kinds, float(days) / surprises])
+	check(float(days) / surprises > 4.0, "surprises at least four days apart on average")
 
 func _test_corner() -> void:
 	print("Corner")

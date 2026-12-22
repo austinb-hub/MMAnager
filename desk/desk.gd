@@ -5,10 +5,13 @@ extends Control
 
 signal opened(what: String)
 signal end_day
+signal play_days
+signal finish_day
 signal answered(yes: bool)
 signal pick_fighter
 
 const LABELS := {"training": "Train", "phone": "Phone", "cal": "", "recovery": "Life", "money": "Money", "scouting": "Scout", "team": "Corner", "gym": "Gym"}
+const CALENDAR := Rect2(150, 0, 265, 265)      ## the wall calendar in the picture
 
 var _spots := {}
 var _tags := {}
@@ -22,6 +25,7 @@ var _bubble_text: Label
 var _yes: Slab
 var _no: Slab
 var _end: Slab
+var _play: Slab
 var _roster: Control
 var _toast_y := 0
 var _glow: TextureRect
@@ -58,7 +62,9 @@ func _ready() -> void:
 	_tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var tv: Array = _spots.areas.tv
 	add_child(Kit.at(_tv, tv[0], tv[1], tv[2], tv[3]))
-	for k in LABELS:
+	_spots.areas["calendar"] = [CALENDAR.position.x, CALENDAR.position.y, CALENDAR.size.x, CALENDAR.size.y]
+	_spots["calendar"] = [300, 238]
+	for k in LABELS.keys() + ["calendar"]:
 		_make_spot(k)
 	_make_bubble()
 	_fight = Slab.new(Kit.RED)
@@ -80,7 +86,12 @@ func _ready() -> void:
 	_hud = Hud.new()
 	add_child(_hud)
 	_hud.setup()
-	_end = Slab.button("End day", 30, Kit.GOLD, Kit.INK)
+	_play = Slab.button("Finish day", 30, Kit.GOLD, Kit.INK)
+	add_child(Kit.at(_play, 868, 754, 206, 64))
+	_play.pressed.connect(func() -> void:
+		if _by_hand(): finish_day.emit()
+		else: play_days.emit())
+	_end = Slab.button("End day", 30)
 	add_child(Kit.at(_end, 868, 826, 196, 64))
 	_end.pressed.connect(func() -> void: end_day.emit())
 
@@ -95,7 +106,7 @@ func _make_spot(k: String) -> void:
 	add_child(Kit.at(b, r[0], r[1], r[2], r[3]))
 	b.pressed.connect(func() -> void: _open(k))
 	var a: Array = _spots[k]
-	var t := Slab.button(LABELS[k] if LABELS[k] != "" else "Fighter", 29, Kit.RED if k == "training" else Kit.INK)
+	var t := Slab.button("Calendar" if k == "calendar" else (LABELS[k] if LABELS[k] != "" else "Fighter"), 29, Kit.RED if k == "training" else Kit.INK)
 	t.shadow = 6.0
 	add_child(t)
 	t.position = Vector2(a[0], a[1]) - t.size / 2.0
@@ -134,6 +145,11 @@ func _make_bubble() -> void:
 	s.add_child(Kit.at(_no, 110, 126, 88, 50))
 	_no.pressed.connect(func() -> void: _answer(false))
 
+## He has started his day, or today is stamped as yours, so the plan only offers to finish it.
+func _by_hand() -> bool:
+	var f := Game.current()
+	return f.used > 0 or Game.stamp_for(f, Game.day()) == "call"
+
 func _answer(yes: bool) -> void:
 	_bubble.visible = false
 	answered.emit(yes)
@@ -150,6 +166,8 @@ func refresh() -> void:
 		_bubble_text.text = f.request.text
 		_no.visible = not f.request.get("required", false)
 	_end.visible = not _bubble.visible and not f.day_over
+	_play.visible = _end.visible
+	_play.set_text("Finish day" if _by_hand() else "Play days")
 	var calls := Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id).size()
 	if not f.booking.is_empty(): calls = 0
 	if not f.invite.is_empty(): calls += 1
@@ -196,7 +214,7 @@ func _draw_roster() -> void:
 		var ink := Kit.INK if on else Kit.CREAM
 		_roster.add_child(Kit.at(s, x - 250, y, 250, 62))
 		s.add_child(Kit.at(Kit.label(f.last_name, 28, "title", ink), 26, 6))
-		var status := "Coach picks" if f.auto else ("%d%% of day left" % f.left() if free else "Done for today")
+		var status := "%d%% of day left" % f.left() if free else "Done for today"
 		s.add_child(Kit.at(Kit.label(status, 18, "bold", ink), 20, 35))
 		s.pressed.connect(func() -> void: Game.select(f))
 		y += 70.0

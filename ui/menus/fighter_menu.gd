@@ -1,6 +1,6 @@
 class_name FighterMenu
 extends Menu
-## The fighter: skills, traits, camp buffs, food, fans, and who picks his days.
+## The fighter: skills, traits, camp buffs, food and fans.
 
 func build() -> void:
 	var f := Game.current()
@@ -35,15 +35,6 @@ func build() -> void:
 		life.add_child(Kit.at(Kit.label(r[0], 23, "bold", Kit.GOLD), ox, yy))
 		life.add_child(Kit.at(Kit.label(r[1], 23, "bold"), ox + 130, yy))
 		yy += 37.0
-	var hank := String(Data.staff[Game.head].name).split(" ")[-1]
-	if f.auto:
-		go_button("Take over", "Pick his days yourself", func() -> void:
-			Game.set_auto(f, false)
-			rebuild())
-	else:
-		go_button("Hand over", "%s picks his days\nTraining gives 12%% less" % hank, func() -> void:
-			Game.set_auto(f, true)
-			rebuild())
 
 func _stats(card: Slab, f: Fighter, full: bool) -> void:
 	for c in card.get_children():
