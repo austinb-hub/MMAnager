@@ -193,8 +193,8 @@ These replace `desk/spots.json`.
   the ray, so items behind them are not clicked by mistake.
 - `Office.pick(cam, screen_point)` returns the key or `""`. `Office.tag_at(cam, key)` gives the tag's
   screen position. The tags stay 2D `Slab` buttons.
-- The shell has one spot, `gym`, on the left pane of the window. The old poster opened the gym from the
-  blueprint. The blueprint thread decides whether both open it.
+- The blueprint and the window both open the gym. The blueprint has `spot_gym`, so the tag is there, and the left
+  pane of the window has `spot_gym-window`.
 
 ## The calendar
 
@@ -236,7 +236,7 @@ have no photo, so the portrait is a silhouette, and the handwriting says nothing
 record change. The spot key is `training`.
 
 A `SubViewport` texture has no mipmaps, so small print on a sheet that lies flat turns to noise. `Office` therefore copies
-the drawn report into an `ImageTexture` with mipmaps (`Office._print_report`), one drawn frame after `refresh()`. The board
+the drawn report into an `ImageTexture` with mipmaps (`Office._print_sheets`), one drawn frame after `refresh()`. A new flat sheet goes into `Office._sheets`. The board
 is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones got dashed ink lines.
 
 ## The gloves and tape
@@ -254,6 +254,17 @@ The screen shows a still picture with its PLAY tag drawn in, `assets/ui/tv_scree
 Everything in the collection `tv`, the three tapes included, opens the spot `scouting`. The grille slats, the bezel
 and the tapes are thicker than on the poster, to keep their ink lines whole. The antenna's rods are
 1.9 cm thick for the same reason: at 1.1 cm the ink lines swallowed them and they printed black.
+
+## The blueprint
+
+The sheet is a plan of the player's gym. `GymPlan` draws it, and the mesh `blueprint_sheet` prints it as
+`print_2a62a8_blueprint`, the same way as the clipboard's report. Equipment he owns is solid and filled, equipment he
+can still buy is dashed. The two old bags are always there. Each gym level after the first adds a room on the right, and
+the level's name stands next to "THE GYM". Call `Office.refresh()` when an upgrade is bought. New equipment in
+`data/upgrades.json` needs a place in `GymPlan.PLACES`. The spot key is `gym`.
+
+It lies 4.5 cm further back than on the poster, or the clipboard's clip covers the title. The pencil is 1.8 cm thick,
+like the clipboard's pen.
 
 ## The window
 
