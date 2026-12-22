@@ -151,8 +151,9 @@ poster did: it cuts one hard-edged pool out of the night.
 - In Blender, the empty `lamp_light` sits in the shade and points along its -Z. `Office` puts a `SpotLight3D`
   there (layer 2 only, so it never lights the gym).
 - The pool is a cone from `lamp_light`: 118 degrees wide (`Office.LAMP_CONE` is half of it), out to
-  `Office.LAMP_REACH` (5 m). The shader works it out from the position, so the edge is one hard ink edge. The
-  pool covers most of the desk top and a big oval on the right side wall.
+  `Office.LAMP_REACH` (1.8 m). The shader works it out from the position, so the edge is one hard ink edge. The
+  pool covers the middle and right of the desk top in one arc, as on the poster, and stops short of the side
+  walls. A desk lamp that floods a wall 2 m away reads as a floodlight, so keep the reach on the desk.
 - Inside the pool, inks print in full colour with no night tint, and never black. Shape shading still gives
   the shade tone. Sun shadows do not reach into the pool.
 - The lamp's own cast shadows, and faces turned away from it, print the shade tone inside the pool. Never
@@ -165,7 +166,7 @@ poster did: it cuts one hard-edged pool out of the night.
   both.
 
 For every later prop: look at it in both pictures, `office.png` and `office_lamp_off.png`. Most desk props
-and the corkboard sit in the pool. Anything outside the pool, or seen with the lamp off, must still read
+sit in the pool. The walls, the calendar and the corkboard do not. Anything outside the pool, or seen with the lamp off, must still read
 at the night tint. Props in the pool throw shade-tone shadows, so keep important printed detail out of
 those shadows.
 
