@@ -1,0 +1,21 @@
+{
+ "round_start": {"kind": "always", "lines": ["Round {n}!", "Here comes round {n}!", "Round {n} is under way!", "There's the bell for round {n}!", "Round {n} begins!"]},
+ "round_end": {"kind": "always", "lines": ["That's the end of round {n}!", "There's the bell!", "Round {n} is over!", "Time! That's round {n}!", "Round {n} is done!"]},
+ "heavy": {"kind": "comment", "chance": 0.45, "lines": ["Big {move} from {a}!", "{a} lands a hard {move}!", "{b} felt that {move}!", "Nice {move} from {a}!", "{a}'s {move} gets through!", "Clean {move} from {a}!"]},
+ "hurt": {"kind": "comment", "chance": 1.0, "lines": ["{b} is hurt by the {move}!", "{b} is in trouble!", "That {move} hurt {b}!", "{b} is rocked!", "{a} has {b} hurt!"]},
+ "takedown": {"kind": "comment", "chance": 0.8, "lines": ["{a} gets the takedown!", "{a} puts him down!", "{a} takes {b} down!", "{a} drives through for the takedown!", "Good takedown from {a}!"]},
+ "stuffed": {"kind": "comment", "chance": 0.4, "lines": ["{b} stuffs it!", "{b} stops the takedown!", "{a} can't get him down!", "{b} stays on his feet!", "{b} shuts down the shot!"]},
+ "ground_heavy": {"kind": "comment", "chance": 0.5, "lines": ["Heavy shots from the top!", "{a} is raining punches!", "{a} is landing from the top!", "{b} has to cover up!", "{b} is taking big shots!"]},
+ "standup": {"kind": "comment", "chance": 0.5, "lines": ["{a} gets back up!", "{a} is back on his feet!", "{a} works his way up!", "They're back on their feet!", "{a} gets out from underneath!"]},
+ "knockdown": {"kind": "big", "lines": ["{b} goes down!", "{b} is down!", "{a} drops him!", "Down goes {b}!", "{a} puts {b} down!"]},
+ "getup": {"kind": "always", "lines": ["{b} is up on shaky legs!", "{b} gets back up!", "{b} is up, but he's hurt!", "{b} survives!", "{b} makes it back up!"]},
+ "rnc": {"kind": "big", "lines": ["It's under the chin!", "{a} has the choke in!", "That choke is tight!", "{a} is squeezing!", "{b} can't breathe!"]},
+ "armbar": {"kind": "big", "lines": ["The arm is straight!", "{a} has the arm!", "That armbar is deep!", "{b}'s arm is caught!", "{a} is pulling on it!"]},
+ "triangle": {"kind": "big", "lines": ["The triangle is locked!", "{a} has the triangle!", "{b} is caught in it!", "That triangle is tight!", "{a} locks his legs!"]},
+ "escape": {"kind": "always", "lines": ["{b} fights his way out!", "{b} slips free!", "{b} is out of it!", "{b} gets out!", "Somehow {b} escapes!"]},
+ "ko": {"kind": "big", "lines": ["KO!", "Knockout!", "{a} knocks him out!", "It's over! Knockout!", "{b} is out!"]},
+ "tko": {"kind": "big", "lines": ["TKO!", "The referee stops it!", "It's stopped!", "That's enough! TKO!", "The referee has seen enough!"]},
+ "tap": {"kind": "big", "lines": ["He taps!", "{b} taps!", "{b} taps out!", "{a} gets the tap!", "That's the tap!"]},
+ "towel": {"kind": "big", "lines": ["The towel is in!", "In comes the towel!", "{b}'s corner stops it!", "The corner stops the fight!", "{b}'s corner has seen enough!"]},
+ "judges": {"kind": "always", "lines": ["We go to the scorecards!", "It's up to the judges!", "The judges will decide this!", "This one goes to the judges!", "Let's hear the scorecards!"]}
+}

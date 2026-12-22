@@ -38,21 +38,6 @@ im=Image.new('L',(1024,1024),0);dr=ImageDraw.Draw(im)
 for i in range(-4,8):
     dr.line((i*256,0,i*256+1024,1024),fill=255,width=26);dr.line((i*256+1024,0,i*256,1024),fill=255,width=26)
 im=im.resize((512,512),Image.LANCZOS);a=np.array(im);save('fence.png',np.dstack([np.full_like(a,38)]*3+[a]))
-# arena canvas, 9.6 m
-C=2048;im=Image.new('RGB',(C,C),(198,200,201));dr=ImageDraw.Draw(im);c=C//2
-def ring(r,w,col):dr.ellipse((c-r,c-r,c+r,c+r),outline=col,width=w)
-ring(905,16,(28,38,56));ring(360,9,(28,38,56))
-def word(t,s,y,col,ang=0):
-    f=F(s);w=dr.textlength(t,font=f);l=Image.new('RGBA',(int(w)+60,int(s*1.3)),(0,0,0,0));ImageDraw.Draw(l).text((30,0),t,font=f,fill=col);im.paste(l,(int(c-w/2-30),int(y)),l)
-word('IRONWORKS',210,c-150,(28,38,56,255));word('FIGHTING CHAMPIONSHIP',74,c+58,(176,40,32,255))
-for a,t in((0,'GABLE TAPE'),(90,'NORTHLINE'),(180,'GABLE TAPE'),(270,'NORTHLINE')):
-    f=F(96);w=int(dr.textlength(t,font=f));l=Image.new('RGBA',(C,C),(0,0,0,0));ImageDraw.Draw(l).text((c-w/2,c+500),t,font=f,fill=(28,38,56,205));l=l.rotate(a);im.paste(l,(0,0),l)
-sm=Image.new('RGBA',(C,C),(0,0,0,0));s=ImageDraw.Draw(sm)
-for _ in range(160):
-    x,y=random.gauss(c,380),random.gauss(c,380);a=random.random()*6.3;l=random.randint(20,130);s.line((x,y,x+l*np.cos(a),y+l*np.sin(a)),fill=(80,82,88,random.randint(12,34)),width=random.randint(3,12))
-for _ in range(30):
-    x,y=random.gauss(c,220),random.gauss(c,220);r=random.choice([2,3,3,5]);s.ellipse((x-r,y-r,x+r,y+r),fill=(110,24,20,130))
-sm=sm.filter(ImageFilter.GaussianBlur(1.5));im.paste(sm,(0,0),sm);a=np.array(im).astype(np.float32)*(.93+.12*noise(C,7,11))[...,None];save('canvas.png',np.clip(a,0,255).astype(np.uint8))
 # soft round sprite, dust, halo
 yy,xx=np.mgrid[-1:1:128j,-1:1:128j];r=np.sqrt(xx*xx+yy*yy);a=(np.clip(1-r,0,1)**2*255).astype(np.uint8);save('soft.png',np.dstack([np.full_like(a,255)]*3+[a]))
 # blueprint sheet

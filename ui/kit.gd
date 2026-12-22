@@ -19,6 +19,7 @@ static func font(kind := "title") -> Font:
 			"title": preload("res://assets/fonts/Archivo-CondensedBlackItalic.ttf"),
 			"bold": preload("res://assets/fonts/Archivo-SemiCondensedBold.ttf"),
 			"text": preload("res://assets/fonts/Archivo-SemiCondensedMedium.ttf"),
+			"comic": preload("res://assets/fonts/Bangers-Regular.ttf"),
 		}
 	return _fonts[kind]
 

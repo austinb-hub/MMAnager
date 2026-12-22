@@ -133,7 +133,7 @@ func open_menu(what: String) -> void:
 			if not f.invite.is_empty():
 				menu.open("Phone", Kit.RED, "Someone wants %s." % f.first_name)
 			else:
-				menu.open("Phone", Kit.RED, "" if not f.booking.is_empty() else "%d calls for %s. The hard ones pay." % [Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id).size(), f.first_name], "" if not f.booking.is_empty() else "Hold a picture for the details.")
+				menu.open("Phone", Kit.RED, "" if not f.booking.is_empty() else "%d calls for %s." % [Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id).size(), f.first_name], "" if not f.booking.is_empty() else "Hold a picture for the details.")
 		"scout":
 			var m := ScoutMenu.new()
 			menu = m

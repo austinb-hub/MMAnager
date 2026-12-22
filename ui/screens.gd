@@ -217,7 +217,7 @@ static func fight_result(parent: Control, f: Fighter, o: Dictionary, done: Calla
 	root.add_child(Kit.at(t, -60, 0, 1040, 176))
 	t.add_child(Kit.at(Kit.label("%s wins" % f.last_name if won else "%s loses" % f.last_name, 130, "title", Kit.INK if won else Kit.CREAM), 116, 12))
 	var how := String(o.entry.method)
-	root.add_child(Kit.at(Kit.label("%s, round %d, %s" % [{"KO": "Knockout", "TKO": "Stopped on the ground", "Submission": "Submission", "Decision": "Judges' decision", "Towel": "You threw in the towel"}[how], o.entry.round, o.entry.time], 34, "bold"), 1000, 40))
+	root.add_child(Kit.at(Kit.label("%s, round %d, %s" % [{"KO": "Knockout", "TKO": "Stopped on the ground", "Submission": "Submission", "Decision": ("Split" if o.res.get("split", false) else "Unanimous") + " decision", "Towel": "You threw in the towel"}[how], o.entry.round, o.entry.time], 34, "bold"), 1000, 40))
 	root.add_child(Kit.at(Kit.label("%s, now %s" % [o.entry.opponent + " beaten" if won else "Beaten by " + o.entry.opponent, f.record()], 28, "text"), 1000, 88))
 	var st := Studio.make(f.look, 480, 640, false, "celebrate" if won else "dejected")
 	root.add_child(Kit.at(st, 20, 180))
@@ -232,7 +232,7 @@ static func fight_result(parent: Control, f: Fighter, o: Dictionary, done: Calla
 	card.add_child(Kit.at(on, 340, 18, 266, 36))
 	var y := 74.0
 	for r in [["Strikes landed", "%d of %d" % [s[0].landed, s[0].thrown], "%d of %d" % [s[1].landed, s[1].thrown]], ["Knockdowns", s[0].knockdowns, s[1].knockdowns], ["Takedowns", "%d of %d" % [s[0].takedowns, s[0].shots], "%d of %d" % [s[1].takedowns, s[1].shots]],
-		["Time on top", _mmss(s[0].control), _mmss(s[1].control)], ["Damage taken", roundi(s[0].damage_taken), roundi(s[1].damage_taken)], ["Judges", s[0].points if how == "Decision" else "–", s[1].points if how == "Decision" else "–"]]:
+		["Time on top", _mmss(s[0].control), _mmss(s[1].control)], ["Damage taken", roundi(s[0].damage_taken), roundi(s[1].damage_taken)], ["Judges", _cards(s[0], how), _cards(s[1], how)]]:
 		var x := (556.0 - y) * Kit.SLANT + 24.0
 		var line := ColorRect.new()
 		line.color = Kit.DIM
@@ -243,6 +243,11 @@ static func fight_result(parent: Control, f: Fighter, o: Dictionary, done: Calla
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		card.add_child(Kit.at(v, x + 270, y + 24, 250, 34))
 		y += 78.0
+	# what the other man brought with him. Until now nobody told you
+	var his: Array = s[1].get("buffs", [])
+	root.add_child(Kit.at(Kit.label("%s had" % o.entry.opponent.split(" ")[-1] if not his.is_empty() else "%s had no buffs" % o.entry.opponent.split(" ")[-1], 24, "bold"), 462, 786))
+	for i in his.size():
+		root.add_child(Kit.at(Badge.make(his[i], 50.0), 460 + i * 58, 820))
 	var side := Slab.new(Color(Kit.INK, 0.95))
 	root.add_child(Kit.at(side, 1040, 204, 520, 556))
 	var rows := [["Gym's cut", Kit.money(o.money), Kit.GOLD], ["Health", "%d of 100" % roundi(o.health), Kit.METERS.health], ["Fans", "%+d" % o.fans, Kit.METERS.trust]]
@@ -265,6 +270,9 @@ static func fight_result(parent: Control, f: Fighter, o: Dictionary, done: Calla
 		done.call())
 	Sfx.play("good" if won else "bad", -6.0)
 	return root
+
+static func _cards(s: Dictionary, how: String) -> String:
+	return "%d, %d, %d" % s.cards if how == "Decision" else "–"
 
 static func _mmss(n: int) -> String:
 	return "%d:%02d" % [n / 60, n % 60]

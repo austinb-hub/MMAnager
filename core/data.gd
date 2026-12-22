@@ -16,6 +16,7 @@ var moves: Dictionary      ## fight rules for each move
 var clips: Dictionary      ## animation lengths and hit times, written by the character exporter
 var people: Dictionary
 var orgs: Array
+var announcer: Dictionary  ## what he says, by event
 var food: Dictionary = {}
 var food_order: Array = []
 var events: Dictionary = {}
@@ -42,6 +43,7 @@ func _init() -> void:
 	clips = _read("res://assets/characters/moves.json")
 	people = _read("res://data/people.json")
 	orgs = _read("res://data/orgs.json")
+	announcer = _read("res://data/announcer.json")
 	for p in _read("res://data/food.json"):
 		food[p.id] = p
 		food_order.append(p.id)

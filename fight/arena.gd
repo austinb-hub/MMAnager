@@ -8,6 +8,7 @@ const SIDES := 10
 
 var env: Environment
 var title := false            ## set before adding to the scene
+var org := {}                 ## the promotion, from data/orgs.json. Set before adding too
 var crowd := Crowd.new()
 var _excite := 0.15
 var _target := 0.15
@@ -83,8 +84,11 @@ func _floor() -> void:
 			st.add_vertex(p)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://fight/canvas.gdshader")
-	mat.set_shader_parameter("art", preload("res://assets/textures/canvas.png"))
-	mat.set_shader_parameter("paper", Color("e9d9b2") if title else Crowd.PAPER)
+	var look: Dictionary = org.get("mat", Data.orgs[1].mat)
+	mat.set_shader_parameter("art", load("res://assets/textures/mats/%s.png" % org.get("id", "ironworks")))
+	mat.set_shader_parameter("paper", Color(String(look.paper)).darkened(0.05 if title else 0.0))
+	mat.set_shader_parameter("first", Color(String(look.ink)))
+	mat.set_shader_parameter("second", Color(String(look.second)))
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	m.material_override = mat
