@@ -31,11 +31,13 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 | `desk/`, `ui/` | The desk, menus and the shared look (`ui/kit.gd`) |
 | `characters/` | The people: faces, bodies, skin, hair, sweat, damage and expressions |
 | `tools/` | Python and C scripts that made the models, moves, pictures and sounds. `tools/characters/README.md` explains the people |
-| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
+| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Smooth movement over whole fights: `godot --headless --path . --fixed-fps 60 res://tests/smooth.tscn -- 3`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design and what comes next.
 
 ## Credits
 
 - Body, face shapes and rig weights are built from MakeHuman's CC0 data.
+- Stance, strikes, footwork and walking use motion from the Open Motion Data Project by ACCAD, The Ohio State University (https://accad.osu.edu/research/motion-lab/mocap-system-and-data), under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), adapted for this game.
+- Reactions, knockouts and grappling are worked out with the MuJoCo physics engine.
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

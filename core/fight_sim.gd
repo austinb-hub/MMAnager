@@ -6,6 +6,8 @@ extends RefCounted
 
 const ROUND_SECS := 30.0
 const BREAK_SECS := 7.0
+## Each one has clips named <hold>_top, <hold>_bottom, both again with _esc, and <hold>_up.
+const SUBMISSIONS := ["rnc", "armbar", "triangle"]
 
 class Fighting extends RefCounted:
 	var f: Fighter
@@ -369,8 +371,8 @@ func _after_knockdown(who: int) -> Dictionary:
 	# Follow him down, or let him up.
 	var me := sides[who]
 	if rng.randf() < 0.35 + 0.5 * me.s.ground:
-		return {"type": "knockdown_wait", "side": who, "dur": 1.7, "follow": false}
-	return {"type": "knockdown_wait", "side": who, "dur": 1.7, "follow": false}
+		return {"type": "knockdown_wait", "side": who, "dur": 2.6, "follow": false}
+	return {"type": "knockdown_wait", "side": who, "dur": 2.6, "follow": false}
 
 # ------------------------------------------------------------------ grappling
 
@@ -391,7 +393,7 @@ func _takedown(who: int) -> Dictionary:
 		ground_time = 0.0
 	else:
 		him.round_score += 1.5
-	return {"type": "takedown", "side": who, "ok": ok, "dur": 1.6 if ok else 1.7}
+	return {"type": "takedown", "side": who, "ok": ok, "dur": 1.8 if ok else 1.9}
 
 func _ground_exchange() -> Dictionary:
 	var me := sides[top]
@@ -401,16 +403,18 @@ func _ground_exchange() -> Dictionary:
 	if ground_time > 2.5 and rng.randf() < clampf(esc, 0.04, 0.65):
 		ground = false
 		him.stamina = maxf(0.0, him.stamina - 4.0)
-		return {"type": "standup", "side": 1 - top, "dur": 1.7}
+		return {"type": "standup", "side": 1 - top, "dur": 2.0}
 	var sub: float = 0.03 + 0.24 * clampf(me.s.ground - him.s.ground * 0.72, 0.0, 1.0) + (0.05 if me.f.style == "grappler" else 0.0)
 	if ground_time > 2.0 and rng.randf() < sub:
 		var tap := clampf(0.22 + (me.s.ground - him.s.ground) * 1.0 + (1.0 - him.gas()) * 0.42 + hurt_level(1 - top) * 0.25, 0.04, 0.88) / him.mod("composure")
 		me.stamina = maxf(0.0, me.stamina - 7.0)
+		var hold: String = SUBMISSIONS[rng.randi() % SUBMISSIONS.size()]
 		if rng.randf() < tap:
-			_finish(top, "Submission", clock - 2.4)
-			return {"type": "submission", "side": top, "ok": true, "dur": 2.6}
+			_finish(top, "Submission", clock - 3.0)
+			result["hold"] = hold
+			return {"type": "submission", "side": top, "ok": true, "hold": hold, "dur": 3.4}
 		me.round_score += 4.0
-		return {"type": "submission", "side": top, "ok": false, "dur": 2.0}
+		return {"type": "submission", "side": top, "ok": false, "hold": hold, "dur": 3.3}
 	if rng.randf() < 0.24 + 0.2 * (1.0 - me.gas()):
 		return {"type": "hold", "side": top, "dur": rng.randf_range(0.7, 1.2)}
 	var n := 1

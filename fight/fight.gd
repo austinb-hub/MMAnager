@@ -5,7 +5,8 @@ extends Node3D
 signal finished(result: Dictionary)
 
 const PAIR := 1.05            ## distance the wrestling moves are made for
-const APART := 1.42
+const APART := 1.66            ## where they stand when nobody is throwing
+const RUSH := 1.18             ## how close the referee gets when he jumps in
 
 var sim: FightSim
 var fighters: Array[Fighter] = []
@@ -18,12 +19,10 @@ var cam: Camera3D
 var hud: FightHud
 var speed := 1.0
 
-var mid := Vector3.ZERO          ## point between them
+var at: Array[Vector3] = [Vector3(-0.95, 0, 0), Vector3(0.95, 0, 0)]  ## where each of them stands
 var angle := 0.0                 ## direction from side 0 to side 1
-var gap := 1.9
-var _mid_to := Vector3.ZERO
-var _angle_to := 0.0
-var _gap_tw: Tween
+var _go := [{}, {}]              ## the step each of them is taking: from, to, t, dur
+var _stance := {}                ## where the parts of a man in his stance are, in his own frame
 var _ground := false
 var _top := 0
 var _shake := 0.0
@@ -34,7 +33,11 @@ var _cam_fov := 40.0
 var _t := 0.0
 var _busy := false
 var _towel := false
-var _ref_angle := 0.0
+var _orbit := 0.0                ## how far the camera has swung round for a hold on the ground
+var _orbit_to := 0.0
+var _down := -1                  ## who the referee is protecting
+var _ref_job := "watch"          ## watch, rush, stop, raise
+var _ref_vel := Vector3.ZERO
 var _sparks: Array[GPUParticles3D] = []
 
 func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void:
@@ -47,9 +50,14 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 		look["shorts"] = "8f1410" if i == 0 else "0f3a86"
 		var a := Actor.fighter(look)
 		add_child(a)
+		a.plant = true
 		actors.append(a)
-	ref = Actor.crew({"skin": "c08a64", "hair": "2b1a12", "bald": true}, Color("17181c"), Color("1c1d22"))
+	for b in ["head", "chest", "shin_l"]:
+		_stance[b] = actors[0].stance_point(b)
+	ref = Actor.referee({"skin": "b98566", "hair": "3a3230", "beard": 0.35, "style": 1, "eyes": "3a2110", "face": {"square": 0.6, "old": 0.55, "brow": 0.4}})
 	add_child(ref)
+	ref.plant = true
+	ref.position = Vector3(0, 0, -2.3)
 	props = Node3D.new()
 	add_child(props)
 	var stool: Node3D = preload("res://assets/models/stool.glb").instantiate()
@@ -75,9 +83,10 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 	hud.setup(fighters, sim, info)
 	hud.towel.connect(_on_towel)
 	hud.speed_changed.connect(func(v: float) -> void: speed = v)
-	_place(true)
-	for a in actors:
-		a.play("idle", 0.0)
+	_place(0.0)
+	_aim_camera(1000.0)
+	actors[0].play("idle", 0.0)
+	actors[1].play("idle", 0.0, 1.0, 0.6)
 	ref.play("ref_idle", 0.0)
 	Sfx.loop("crowd", -14.0)
 
@@ -118,7 +127,7 @@ func wait(t: float) -> void:
 
 func _intro() -> void:
 	_cam_mode = "intro"
-	gap = 3.0
+	at = [Vector3(-1.5, 0, 0), Vector3(1.5, 0, 0)]
 	hud.big("%s\nv\n%s" % [fighters[0].last_name, fighters[1].last_name], 2.2)
 	arena.set_excitement(0.8)
 	Sfx.play("roar", -8.0)
@@ -131,18 +140,15 @@ func _show(ev: Dictionary) -> void:
 			_stand_them_up()
 			hud.round_label(ev.round)
 			hud.big("Round %d" % ev.round, 1.1)
-			_set_gap(APART + 0.25, 0.9)
-			await wait(0.9)
+			_ref_job = "watch"
+			ref.play("ref_go", 0.25)
+			await wait(0.6)
 			Sfx.play("bell", -6.0)
-			await wait(maxf(0.0, float(ev.dur) - 0.9))
+			_close_to(APART + 0.1, 0.8)
+			await wait(maxf(0.0, float(ev.dur) - 0.6))
+			_idle(0.2)
 		"circle":
-			_angle_to += float(ev.dir) * randf_range(0.25, 0.55)
-			_mid_to = _clamp_mid(_mid_to + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)))
-			for i in 2:
-				actors[i].play("step_left" if ev.dir > 0 else "step_right", 0.18, 0.9)
-			_set_gap(APART + randf_range(-0.05, 0.22), 0.4)
-			await wait(ev.dur)
-			_idle(0.18)
+			await _circle(ev)
 		"strikes":
 			await _strikes(ev)
 		"takedown":
@@ -155,19 +161,22 @@ func _show(ev: Dictionary) -> void:
 			actors[_top].play("standup_top", 0.15)
 			actors[1 - _top].play("standup_bottom", 0.15)
 			hud.say("%s gets back up!" % fighters[ev.side].last_name)
-			await wait(1.45)
+			await wait(1.75)
 			_ground = false
-			_idle(0.15)
-			_set_gap(APART + 0.2, 0.4)
-			await wait(0.25)
+			_step(_top, _off(1 - _top, APART), 0.35)
+			await wait(0.3)
+			_idle(0.2)
 		"submission":
 			await _submission(ev)
 		"knockdown_wait":
-			await wait(0.2)
+			var up := "get_up_body" if actors[1 - ev.side].current == "ko_body" else "get_up"
+			_step(ev.side, _off(1 - ev.side, APART + 0.25), 0.5)
+			await wait(0.35)
 			_idle(0.2, ev.side)
-			actors[1 - ev.side].play("get_up", 0.2, 1.05)
+			actors[1 - ev.side].play(up, 0.15, 1.12)
 			hud.say("%s is up on shaky legs" % fighters[1 - ev.side].last_name)
-			await wait(1.5)
+			await wait(actors[1 - ev.side].length(up) / 1.12)
+			_down = -1
 			_idle(0.2)
 		"buff":
 			hud.buff(ev.buff)
@@ -194,53 +203,110 @@ func _idle(blend := 0.2, only := -1) -> void:
 
 # ------------------------------------------------------------------ striking
 
+## Circling: each of them takes small steps around the other, one leads and one gives ground.
+func _circle(ev: Dictionary) -> void:
+	var left := float(ev.dur)
+	var turn := float(ev.dir)
+	while left > 0.05:
+		var t := minf(left, randf_range(0.55, 0.8))
+		var m := (at[0] + at[1]) * 0.5
+		var d := (at[1] - at[0]).normalized().rotated(Vector3.UP, turn * randf_range(0.16, 0.30))
+		var g := clampf(at[0].distance_to(at[1]) + randf_range(-0.22, 0.22), APART - 0.12, APART + 0.28)
+		m = (m * 0.9 + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12))).limit_length(1.5)
+		var lead := randi() % 2
+		var late := randf_range(0.0, 0.12)
+		_step(lead, m + d * g * (-0.5 if lead == 0 else 0.5), t)
+		_later(late, func() -> void: _step(1 - lead, m + d * g * (0.5 if lead == 0 else -0.5), t - late))
+		await wait(t)
+		left -= t
+	_idle(0.18)
+
 func _strikes(ev: Dictionary) -> void:
-	var me := actors[ev.side]
-	var him := actors[1 - ev.side]
-	var first: Dictionary = Data.moves[ev.seq[0].move]
-	me.play("step_fwd", 0.1, 1.5)
-	_set_gap(float(first.range) + 0.02, 0.20)
-	await wait(0.18)
+	var s: int = ev.side
+	var me := actors[s]
+	var him := actors[1 - s]
 	for i in ev.seq.size():
 		var hit: Dictionary = ev.seq[i]
 		var m: Dictionary = Data.moves[hit.move]
-		_set_gap(float(m.range), 0.12)
-		me.play(hit.move, 0.07)
-		if hit.res == "miss":
-			_later(me.hit_time(hit.move) - 0.12, func() -> void:
-				him.play("slip" if m.target == "head" else "step_back", 0.06, 1.1))
-		if hit.res == "block":
-			_later(me.hit_time(hit.move) - 0.09, func() -> void:
-				him.play("check" if m.target == "legs" else "block", 0.05))
-		_later(me.hit_time(hit.move) - 0.10, func() -> void: Sfx.play("whoosh", -16.0, randf_range(0.9, 1.2)))
-		await wait(me.hit_time(hit.move))
-		_impact(ev.side, hit, m)
+		var land := me.hit_time(hit.move)
+		var far := at[s].distance_to(at[1 - s]) - float(m.range)
+		if i == 0 and far > 0.16:
+			# close the distance first, on his feet
+			var t := clampf(far / 2.6, 0.14, 0.30)
+			_step(s, _off(1 - s, float(m.range) + 0.06), t)
+			await wait(t * 0.8)
+			far = 0.06
+		var after_kick: bool = i > 0 and _is_kick(ev.seq[i - 1].move)
+		me.play(hit.move, 0.24 if after_kick else 0.09)
+		_step(s, _off(1 - s, float(m.range)), land * 0.85, false)
+		var kind := _answer(s, hit, m, land)
+		if kind == "":
+			me.aim(hit.move, Vector3.ZERO)
+		_aiming = [s, hit.move, m] if kind != "miss" else []
+		_later(land - 0.10, func() -> void: Sfx.play("whoosh", -16.0, randf_range(0.9, 1.2)))
+		await wait(land)
+		_aiming = []
+		_impact(s, hit, m)
 		if hit.res in ["down", "ko"]:
-			await _drop(1 - ev.side, hit)
+			await _drop(1 - s, hit, m)
 			return
-		await wait(0.14)
-	await wait(0.10)
-	_set_gap(APART + randf_range(0.0, 0.15), 0.34)
+		var rest := me.length(hit.move) - land
+		await wait(rest * 0.62 if i == ev.seq.size() - 1 else (rest * 0.5 if _is_kick(hit.move) else 0.15))
+	_step(s, _off(1 - s, APART + randf_range(-0.05, 0.12)), 0.36)
 	await wait(0.16)
-	_idle(0.22)
+	if him.current != "idle":
+		await wait(maxf(0.0, minf(0.3, him.length(him.current) - him.at_time() - 0.1)))
+	_idle(0.22, 1 - s)
+	await wait(0.12)
+	_idle(0.2)
+
+var _aiming := []
+
+func _is_kick(move: String) -> bool:
+	return String(Data.clips[move].get("limb", "")).begins_with("foot") or move == "knee"
+
+## What the other man does about a strike that is on its way.
+func _answer(s: int, hit: Dictionary, m: Dictionary, land: float) -> String:
+	var o := 1 - s
+	var him := actors[o]
+	if hit.res == "miss":
+		var how: String = m.evade[randi() % m.evade.size()]
+		if how == "back":
+			var away := _off(s, float(m.range) + 0.45)
+			_later(land - 0.20, func() -> void: _step(o, away, 0.24))
+		else:
+			_later(land - 0.21, func() -> void: him.play(how, 0.07, 1.15))
+		return "miss"
+	if hit.res == "block":
+		var how: String = {"legs": "check", "body": "block_body", "head": "block"}[m.target]
+		_later(land - 0.17, func() -> void: him.play(how, 0.07))
+		return "block"
+	return "hit"
 
 func _impact(side: int, hit: Dictionary, m: Dictionary) -> void:
-	var him := actors[1 - side]
-	var where: Vector3 = him.bone_position({"head": "head", "body": "chest", "legs": "shin_l"}[m.target])
+	var o := 1 - side
+	var him := actors[o]
+	var where := him.bone_position({"head": "head", "body": "chest", "legs": "shin_l"}[m.target])
+	var dir := (at[o] - at[side]).normalized()
 	match String(hit.res):
 		"miss":
 			return
 		"block":
 			Sfx.play("block", -8.0, randf_range(0.9, 1.1))
 			_shake = maxf(_shake, 0.12)
+			_step(o, at[o] + dir * float(m.push) * 0.45, 0.2, false)
 			return
-	if hit.res in ["hit"]:
-		him.play({"head": "hit_heavy" if hit.heavy else "hit_head", "body": "hit_body", "legs": "hit_leg"}[m.target], 0.04)
+	if hit.res == "hit":
+		var big := 1.0 if hit.heavy else 0.8
+		him.play(m.react, 0.07, 1.0 if hit.heavy else 1.12)
+		if m.target == "head":
+			him.layer.jolt(dir + Vector3(0, 0.1, 0), 0.7 if hit.heavy else 0.3)
+		_step(o, at[o] + dir * float(m.push) * big, 0.30, false)
 	if m.target == "head":
 		Sfx.hit(hit.heavy or hit.res != "hit")
 	else:
 		Sfx.play("body", -3.0 if hit.heavy else -7.0, randf_range(0.9, 1.1))
-	_spray(where, (him.global_position - actors[side].global_position).normalized(), hit.heavy or hit.res != "hit", sim.sides[1 - side].cut > 0.2)
+	_spray(where, dir, hit.heavy or hit.res != "hit", sim.sides[o].cut > 0.2)
 	_shake = maxf(_shake, 0.75 if hit.heavy else 0.3)
 	if hit.heavy:
 		arena.set_excitement(0.65)
@@ -258,11 +324,14 @@ func _call(side: int, m: Dictionary, hit: Dictionary) -> String:
 		return "%s is hurt by the %s!" % [b, m.name]
 	return ["Big %s from %s" % [m.name, a], "%s lands a hard %s" % [a, m.name], "%s felt that %s" % [b, m.name]][randi() % 3]
 
-func _drop(side: int, hit: Dictionary) -> void:
+func _drop(side: int, hit: Dictionary, m: Dictionary) -> void:
 	var a := actors[side]
-	var clip := "ko_front" if randf() < 0.32 else "ko_back"
-	if hit.move in ["head_kick", "uppercut", "front_kick"]:
-		clip = "ko_back"
+	var clip := String(m.fall)
+	if hit.res == "down" and clip != "ko_body":
+		clip = "ko_flash"
+	_down = side
+	if hit.res == "ko":
+		_ref_job = "rush"
 	a.play(clip, 0.05)
 	arena.set_excitement(1.0)
 	Sfx.play("roar", -3.0)
@@ -273,38 +342,46 @@ func _drop(side: int, hit: Dictionary) -> void:
 	_later(0.62, func() -> void:
 		Sfx.play("slam", -4.0)
 		_shake = maxf(_shake, 0.6))
-	await wait(1.25)
+	_later(0.35, func() -> void: _step(1 - side, _off(side, APART + 0.15), 0.6))
+	await wait(1.35)
+	_idle(0.25, 1 - side)
 	if hit.res == "down":
 		_cam_mode = "side"
 
 # ------------------------------------------------------------------ grappling
 
 func _takedown(ev: Dictionary) -> void:
-	var me := actors[ev.side]
-	var him := actors[1 - ev.side]
-	_set_gap(PAIR, 0.16)
-	await wait(0.12)
+	var s: int = ev.side
+	var me := actors[s]
+	var him := actors[1 - s]
+	_step(s, _off(1 - s, PAIR), 0.2)
+	await wait(0.2)
+	at[s] = _off(1 - s, PAIR)
+	_go[0] = {}
+	_go[1] = {}
 	if ev.ok:
-		me.play("takedown_att", 0.1)
-		him.play("takedown_def", 0.1)
-		hud.say("%s shoots..." % fighters[ev.side].last_name)
-		await wait(1.08)
+		me.play("takedown_att", 0.12)
+		him.play("takedown_def", 0.12)
+		hud.say("%s shoots..." % fighters[s].last_name)
+		_later(0.75, func() -> void:
+			_ground = true
+			_top = s)
+		await wait(me.hit_time("takedown_att"))
 		Sfx.play("slam", -2.0)
 		_shake = maxf(_shake, 0.7)
 		arena.set_excitement(0.6)
-		hud.say("%s gets the takedown!" % fighters[ev.side].last_name)
-		_ground = true
-		_top = ev.side
-		await wait(0.32)
+		hud.say("%s gets the takedown!" % fighters[s].last_name)
+		await wait(me.length("takedown_att") - me.hit_time("takedown_att") - 0.02)
 		me.play("mount_top_idle", 0.12)
 		him.play("mount_bottom_idle", 0.12)
 	else:
-		me.play("sprawl_att", 0.1)
-		him.play("sprawl_def", 0.1)
-		hud.say("%s stuffs it" % fighters[1 - ev.side].last_name)
-		await wait(1.45)
-		_idle(0.15)
-		_set_gap(APART, 0.3)
+		me.play("sprawl_att", 0.12)
+		him.play("sprawl_def", 0.12)
+		hud.say("%s stuffs it" % fighters[1 - s].last_name)
+		await wait(me.length("sprawl_att") - 0.08)
+		_step(s, _off(1 - s, APART), 0.4)
+		await wait(0.25)
+		_idle(0.2)
 
 func _ground_strikes(ev: Dictionary) -> void:
 	var me := actors[ev.side]
@@ -312,12 +389,12 @@ func _ground_strikes(ev: Dictionary) -> void:
 	for hit in ev.seq:
 		me.play(hit.move, 0.08)
 		if hit.res == "block":
-			_later(me.hit_time(hit.move) - 0.14, func() -> void: him.play("mount_bottom_cover", 0.07))
+			_later(me.hit_time(hit.move) - 0.18, func() -> void: him.play("mount_bottom_cover", 0.08))
 		await wait(me.hit_time(hit.move))
 		if hit.res == "block":
 			Sfx.play("block", -8.0)
 		elif hit.res != "miss":
-			him.play("mount_bottom_hit", 0.03)
+			him.play("mount_bottom_out" if hit.res == "ko" else ("mount_bottom_hit_l" if hit.move == "mount_punch_l" else "mount_bottom_hit"), 0.05)
 			Sfx.hit(hit.heavy)
 			_spray(him.bone_position("head"), Vector3.UP * 0.4, hit.heavy, sim.sides[1 - ev.side].cut > 0.2)
 			_shake = maxf(_shake, 0.55 if hit.heavy else 0.25)
@@ -329,89 +406,156 @@ func _ground_strikes(ev: Dictionary) -> void:
 			arena.set_excitement(1.0)
 			Sfx.play("roar", -3.0)
 			_slow(0.4, 0.5)
-			await wait(0.5)
+			_down = 1 - ev.side
+			_ref_job = "rush"
+			await wait(0.6)
 			return
-		await wait(0.14)
-	await wait(0.2)
+		await wait(0.16)
+	await wait(0.22)
 	me.play("mount_top_idle", 0.2)
 	him.play("mount_bottom_idle", 0.2)
 
 func _submission(ev: Dictionary) -> void:
-	actors[ev.side].play("choke_top", 0.15)
-	actors[1 - ev.side].play("choke_bottom", 0.15)
-	hud.say("%s goes for the choke!" % fighters[ev.side].last_name)
+	var s: int = ev.side
+	var me := actors[s]
+	var him := actors[1 - s]
+	var hold: String = ev.get("hold", "rnc")
+	var end := "" if ev.ok else "_esc"
+	me.play(hold + "_top" + end, 0.15)
+	him.play(hold + "_bottom" + end, 0.15)
+	hud.say({"rnc": "%s takes the back!", "armbar": "%s wants the arm!", "triangle": "%s wraps up head and arm!"}[hold] % fighters[s].last_name)
 	arena.set_excitement(0.8)
 	_cam_mode = "tight"
+	_orbit_to = 0.0 if s == 0 else PI
 	if ev.ok:
-		await wait(2.4)
+		await wait(1.75)
+		hud.say({"rnc": "It's under the chin!", "armbar": "The arm is straight!", "triangle": "It's tight!"}[hold])
+		_ref_job = "low"
+		await wait(me.hit_time(hold + "_top") - 1.75)
+		for i in 3:
+			_later(0.2 * i, func() -> void: Sfx.play("block", -10.0, 0.8))
+		_down = 1 - s
+		_ref_job = "rush"
+		await wait(0.55)
 		return
-	await wait(1.25)
-	actors[ev.side].play("mount_top_idle", 0.3)
-	actors[1 - ev.side].play("mount_bottom_idle", 0.3)
-	hud.say("%s survives it" % fighters[1 - ev.side].last_name)
-	await wait(0.6)
+	await wait(2.1)
+	hud.say("%s fights his way out" % fighters[1 - s].last_name)
+	await wait(me.length(hold + "_top_esc") - 2.1)
+	me.play("mount_top_idle", 0.15)
+	him.play("mount_bottom_idle", 0.15)
 	_cam_mode = "side"
 
 # ------------------------------------------------------------------ endings and breaks
 
+## The winner gets off the man he has beaten and walks away from him.
+func _rise(winner: int, clip: String) -> void:
+	var a := actors[winner]
+	a.play(clip, 0.2)
+	await wait(a.length(clip))
+	var r: Array = Data.clips[clip].root
+	var f := Vector3(sin(a.rotation.y), 0, cos(a.rotation.y))
+	var right := f.cross(Vector3.UP)
+	a.set_meta("free", true)
+	at[winner] = a.position + (f * float(r[0]) + right * float(r[1])) * a.scale.x
+	a.position = at[winner]
+	_ground = false
+
 func _show_stoppage(winner: int) -> void:
 	hud.stop_clock()
-	ref.play("ref_stop", 0.2)
 	_cam_mode = "drop"
 	await wait(0.7)
 	hud.big("%s!" % sim.result.method, 2.4)
 	if _ground:
-		actors[winner].play("standup_top", 0.2)
-		await wait(1.4)
+		await _rise(winner, "mount_up")
+	else:
+		await wait(0.5)
 	_celebrate(winner)
-	await wait(2.6)
+	await wait(2.8)
 
 func _show_tap(winner: int) -> void:
 	hud.stop_clock()
-	ref.play("ref_stop", 0.2)
 	Sfx.play("roar", -3.0)
 	arena.set_excitement(1.0)
 	hud.big("He taps!", 2.0)
-	await wait(1.2)
-	actors[winner].play("standup_top", 0.25)
-	await wait(1.4)
+	await wait(0.7)
+	_cam_mode = "drop"
+	await _rise(winner, String(sim.result.get("hold", "rnc")) + "_up")
 	_celebrate(winner)
-	await wait(2.2)
+	await wait(2.4)
 
 func _show_towel() -> void:
 	hud.stop_clock()
 	Sfx.play("bell", -4.0)
 	hud.big("Towel!", 2.0)
 	hud.say("%s's corner has seen enough" % fighters[0].last_name)
-	ref.play("ref_stop", 0.2)
+	_down = 0
+	_ref_job = "rush"
 	if _ground and _top == 1:
-		actors[1].play("standup_top", 0.25)
+		await _rise(1, "mount_up")
 	elif not _ground:
 		actors[0].play("dejected", 0.4)
-	await wait(1.5)
+		await wait(1.5)
 	_celebrate(1)
 	await wait(1.6)
 
 func _decision(ev: Dictionary) -> void:
 	hud.stop_clock()
 	_stand_them_up()
-	_set_gap(1.5, 0.8)
-	for a in actors:
-		a.play("stand", 0.4)
+	_line_up()
 	_cam_mode = "front"
 	hud.big("Judges' decision", 1.8)
 	await wait(2.2)
+	ref.play("ref_raise" if ev.winner == 0 else "ref_raise_l", 0.3)
+	actors[ev.winner].play("raised_r" if ev.winner == 1 else "raised", 0.3)
 	Sfx.play("roar", -4.0)
 	arena.set_excitement(1.0)
 	hud.big("%s wins" % fighters[ev.winner].last_name, 2.2)
-	_celebrate(ev.winner)
 	actors[1 - ev.winner].play("dejected", 0.5)
-	await wait(2.4)
+	await wait(3.0)
 
+## Everyone faces the cameras for the verdict, the referee between them.
+func _line_up() -> void:
+	_ref_job = "line"
+	_down = -1
+	ref.layer.look = Vector3.INF
+	var side := angle - PI / 2.0
+	var out := Vector3(cos(side), 0, -sin(side))
+	var right := Vector3.UP.cross(out)
+	var c := ((at[0] + at[1]) * 0.5).limit_length(1.0)
+	for i in 2:
+		var a := actors[i]
+		a.set_meta("free", true)
+		at[i] = c + right * (-0.62 if i == 0 else 0.62)
+		a.play("stand", 0.4)
+		var tw := create_tween().set_parallel().set_speed_scale(speed)
+		tw.tween_property(a, "position", at[i], 0.9).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(a, "rotation:y", a.rotation.y + angle_difference(a.rotation.y, atan2(out.x, out.z)), 0.8).set_trans(Tween.TRANS_SINE)
+	ref.play("stand", 0.4)
+	var tw := create_tween().set_parallel().set_speed_scale(speed)
+	tw.tween_property(ref, "position", c - out * 0.10, 1.0).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(ref, "rotation:y", ref.rotation.y + angle_difference(ref.rotation.y, atan2(out.x, out.z)), 0.8).set_trans(Tween.TRANS_SINE)
+
+## He walks off with his arms up, then turns to the crowd.
 func _celebrate(who: int) -> void:
 	_cam_mode = "winner%d" % who
-	actors[who].play("celebrate", 0.35)
 	arena.set_excitement(1.0)
+	var a := actors[who]
+	a.set_meta("free", true)
+	a.play("win_walk", 0.4)
+	var from := at[1 - who]
+	var away := (a.position - from) * Vector3(1, 0, 1)
+	away = away.normalized() if away.length() > 0.1 else Vector3.RIGHT
+	var to := (a.position + away * 1.5).limit_length(2.9)
+	if to.distance_to(a.position) < 0.8:
+		to = (a.position + away.rotated(Vector3.UP, 1.9) * 1.6).limit_length(2.9)
+	var d := to - a.position
+	var secs := d.length() / 1.35
+	var tw := create_tween().set_parallel().set_speed_scale(speed)
+	tw.tween_property(a, "rotation:y", a.rotation.y + angle_difference(a.rotation.y, atan2(d.x, d.z)), 0.35)
+	tw.tween_property(a, "position", to, secs)
+	await wait(secs)
+	if is_instance_valid(a) and a.current == "win_walk":
+		a.play("celebrate", 0.3)
 
 func _break(ev: Dictionary) -> void:
 	await hud.fade(true, 0.25)
@@ -453,11 +597,14 @@ func _break(ev: Dictionary) -> void:
 	man.visible = false
 	props.visible = false
 	ref.visible = true
-	gap = 2.6
-	mid = Vector3.ZERO
-	_mid_to = Vector3.ZERO
+	at = [Vector3(-1.3, 0, 0), Vector3(1.3, 0, 0)]
+	ref.position = Vector3(0, 0, -2.3)
+	ref.layer.replant()
+	ref.play("ref_idle", 0.0)
+	_ref_vel = Vector3.ZERO
 	_cam_mode = "side"
-	_place(true)
+	_place(0.0)
+	_aim_camera(1000.0)
 	_idle(0.0)
 	hud.corner_done()
 	hud.fade(false, 0.25)
@@ -480,6 +627,10 @@ func _corner_man(id: String) -> Actor:
 
 func _stand_them_up() -> void:
 	_ground = false
+	_down = -1
+	_orbit_to = 0.0
+	for a in actors:
+		a.remove_meta("free")
 	_idle(0.3)
 
 func _on_towel() -> void:
@@ -487,14 +638,36 @@ func _on_towel() -> void:
 
 # ------------------------------------------------------------------ motion, camera, effects
 
-func _clamp_mid(p: Vector3) -> Vector3:
-	return p.limit_length(1.25)
+## A spot `g` metres from side `o`, on the line to the other man.
+func _off(o: int, g: float) -> Vector3:
+	var d := (at[1 - o] - at[o]) * Vector3(1, 0, 1)
+	return at[o] + (d.normalized() if d.length() > 0.01 else Vector3.RIGHT) * g
 
-func _set_gap(g: float, t: float) -> void:
-	if _gap_tw:
-		_gap_tw.kill()
-	_gap_tw = create_tween().set_speed_scale(speed)
-	_gap_tw.tween_property(self, "gap", g, t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+func _close_to(g: float, t: float) -> void:
+	var m := ((at[0] + at[1]) * 0.5).limit_length(1.4)
+	var d := (at[1] - at[0]).normalized()
+	_step(0, m - d * g * 0.5, t)
+	_step(1, m + d * g * 0.5, t)
+
+## Moves one of them, on his own feet when `walk` is on: the footwork is picked by direction and timed to the distance.
+func _step(i: int, to: Vector3, t: float, walk := true) -> void:
+	to = to.limit_length(3.35)
+	var d := (to - at[i]) * Vector3(1, 0, 1)
+	_go[i] = {"from": at[i], "to": to, "t": 0.0, "dur": maxf(t, 0.05)}
+	if not walk or d.length() < 0.07:
+		return
+	var f := (at[1 - i] - at[i]).normalized()
+	var ahead := d.dot(f)
+	var right := d.dot(f.cross(Vector3.UP))
+	var quick := d.length() / t > 1.15
+	var clip := ("dash_fwd" if quick else "step_fwd") if ahead > 0.0 else ("dash_back" if quick else "step_back")
+	if absf(right) > absf(ahead) * 1.2:
+		clip = "step_right" if right > 0.0 else "step_left"
+	var r: Array = Data.clips[clip].root
+	var stride := Vector2(r[0], r[1]).length()
+	var pace := clampf(d.length() / stride * actors[i].length(clip) / t, 0.75, 1.9)
+	if actors[i].current != clip:
+		actors[i].play(clip, 0.12, pace)
 
 func _later(t: float, what: Callable) -> void:
 	get_tree().create_timer(maxf(0.01, t / speed), false).timeout.connect(what)
@@ -507,17 +680,24 @@ func _hit_stop(secs: float) -> void:
 	if Engine.time_scale == 1.0:
 		_slow(0.08, secs)
 
-func _place(now := false) -> void:
-	var d := Vector3(cos(angle), 0, -sin(angle))
+func _place(delta: float) -> void:
+	for i in 2:
+		var g: Dictionary = _go[i]
+		if not g.is_empty():
+			g.t = minf(1.0, g.t + delta * speed / float(g.dur))
+			at[i] = (g.from as Vector3).lerp(g.to, 1.0 - pow(1.0 - float(g.t), 1.7))
+			if g.t >= 1.0:
+				_go[i] = {}
+	var d := (at[1] - at[0]) * Vector3(1, 0, 1)
+	d = d.normalized() if d.length() > 0.02 else Vector3.RIGHT
+	angle = atan2(-d.z, d.x)
 	for i in 2:
 		var a := actors[i]
 		if a.has_meta("free"):
 			continue
-		var s := -1.0 if i == 0 else 1.0
-		a.position = mid + d * s * gap * 0.5
-		a.rotation.y = atan2(-d.x * s, -d.z * s)
-	if now:
-		_aim_camera(1000.0)
+		a.position = at[i]
+		var want := atan2(d.x, d.z) if i == 0 else atan2(-d.x, -d.z)
+		a.rotation.y = lerp_angle(a.rotation.y, want, 1.0 if delta <= 0.0 or not a.layer.feet else 1.0 - exp(-delta * 14.0))
 
 func _process(delta: float) -> void:
 	if sim == null:
@@ -525,33 +705,97 @@ func _process(delta: float) -> void:
 	_t += delta
 	for a in actors:
 		a.anim.speed_scale = speed
-	mid = mid.lerp(_mid_to, 1.0 - exp(-delta * 1.6))
-	if not _ground:
-		angle = lerp_angle(angle, _angle_to, 1.0 - exp(-delta * 1.8))
-	_place()
+	ref.anim.speed_scale = speed
+	_place(delta)
+	_aim_strike()
 	_move_ref(delta)
 	_aim_camera(delta)
 
+## Keeps a strike on the man it is thrown at, wherever he is now.
+func _aim_strike() -> void:
+	if _aiming.is_empty():
+		return
+	var s: int = _aiming[0]
+	var m: Dictionary = _aiming[2]
+	var bone: String = {"head": "head", "body": "chest", "legs": "shin_l"}[m.target]
+	var me := actors[s]
+	var p: Vector3 = _stance[bone]
+	var f := (at[1 - s] - at[s]).normalized()
+	# where the clip expects that part of him: a man in his stance, `range` away, facing back
+	var back := Basis(Vector3.UP, atan2(-f.x, -f.z))
+	var there := at[s] + f * float(m.range) + back * p
+	var now := actors[1 - s].bone_position(bone)
+	var d := now - there
+	me.aim(_aiming[1], d.limit_length(0.24))
+
 func _focus() -> Vector3:
 	if _ground:
-		var d := (actors[1 - _top].position - actors[_top].position).normalized()
-		return actors[_top].position + d * 1.42
-	return mid
+		return at[_top] + (at[1 - _top] - at[_top]).normalized() * 1.5
+	var m := (at[0] + at[1]) * 0.5
+	if _down >= 0:
+		m = m.lerp(actors[_down].bone_position("chest") * Vector3(1, 0, 1), 0.55)
+	return m
 
+## The referee walks where he has to be, faces the fight, bends down when it is on the floor and jumps in when it is over.
 func _move_ref(delta: float) -> void:
-	if not ref.visible:
+	if not ref.visible or _ref_job in ["line"]:
 		return
 	var f := _focus()
-	var side := angle + PI / 2.0 + 0.55 * sin(_t * 0.23)
-	var r := 1.75 if ref.current == "ref_stop" else 2.35
-	var want := f + Vector3(cos(side), 0, -sin(side)) * r
-	want = want.limit_length(3.9)
-	ref.position = ref.position.lerp(want, 1.0 - exp(-delta * 1.7))
-	ref.face(f)
+	var side := angle + PI / 2.0 + 0.5 * sin(_t * 0.23) + _orbit
+	var out := Vector3(cos(side), 0, -sin(side))
+	var want := f + out * (2.05 if _ground else 2.15)
+	var eyes := f + Vector3.UP * (0.4 if _ground else 1.25)
+	var top := 1.5
+	if _ref_job in ["rush", "stop"] and _down >= 0:
+		var body := actors[_down].bone_position("chest") * Vector3(1, 0, 1)
+		want = body + (ref.position - body).normalized() * (0.95 if not _ground else RUSH)
+		eyes = body + Vector3.UP * 0.3
+		top = 3.6
+	elif _ref_job == "low":
+		want = f + out * 1.75
+		eyes = f + Vector3.UP * 0.25
+	want = want.limit_length(3.7)
+	ref.layer.look = eyes
+	if _ref_job == "stop":
+		return
+	var d := (want - ref.position) * Vector3(1, 0, 1)
+	var moving := ref.current in ["ref_walk", "ref_back", "ref_run"]
+	var goal := Vector3.ZERO
+	if d.length() > (0.12 if moving else 0.42):
+		goal = d.normalized() * minf(top, d.length() * 2.2 + 0.25)
+	elif _ref_job == "rush":
+		_ref_job = "stop"
+		_ref_vel = Vector3.ZERO
+		ref.play("ref_stop", 0.15)
+		_face_ref(eyes, 1.0)
+		return
+	_ref_vel = _ref_vel.move_toward(goal, delta * (9.0 if _ref_job == "rush" else 3.0))
+	ref.position += _ref_vel * delta * speed
+	var fight := (eyes - ref.position) * Vector3(1, 0, 1)
+	var v := _ref_vel.length()
+	if v < 0.22:
+		var rest := "ref_low" if _ground else "ref_idle"
+		if ref.current != rest and not (ref.current == "ref_go" and ref.at_time() < ref.length("ref_go") - 0.05):
+			ref.play(rest, 0.4)
+		_face_ref(eyes, 1.0 - exp(-delta * 5.0))
+		return
+	# backing away from them he walks backwards, otherwise he walks the way he is going with his eyes on them
+	var back := _ref_vel.normalized().dot(fight.normalized()) < -0.45
+	var clip := "ref_back" if back else ("ref_run" if v > 2.3 else "ref_walk")
+	if ref.current != clip:
+		ref.play(clip, 0.25)
+	var r: Array = Data.clips[clip].root
+	ref.anim.speed_scale = speed * clampf(v / (absf(float(r[0])) / ref.length(clip)), 0.55, 1.6)
+	_face_ref(ref.position + _ref_vel * (-1.0 if back else 1.0), 1.0 - exp(-delta * 6.0))
+
+func _face_ref(p: Vector3, k: float) -> void:
+	var d := p - ref.position
+	ref.rotation.y = lerp_angle(ref.rotation.y, atan2(d.x, d.z), k)
 
 func _aim_camera(delta: float) -> void:
 	var f := _focus()
-	var side := angle - PI / 2.0 + 0.20 * sin(_t * 0.17)
+	_orbit = lerpf(_orbit, _orbit_to, 1.0 - exp(-delta * 1.5))
+	var side := angle - PI / 2.0 + 0.20 * sin(_t * 0.17) + _orbit
 	var out := Vector3(cos(side), 0, -sin(side))
 	var pos := _cam_pos
 	var look := _cam_look
@@ -564,13 +808,13 @@ func _aim_camera(delta: float) -> void:
 				look = f + Vector3.UP * 0.46
 				fov = 40.0
 			else:
-				pos = f + out * (2.75 + gap * 0.45) + Vector3.UP * 1.34
+				pos = f + out * (2.75 + at[0].distance_to(at[1]) * 0.45) + Vector3.UP * 1.34
 				look = f + Vector3.UP * 1.08
 				fov = 37.0
 		"tight":
-			pos = f + out * 1.75 + Vector3.UP * 0.85
-			look = f + Vector3.UP * 0.36
-			fov = 36.0
+			pos = f + out.rotated(Vector3.UP, 0.25) * 2.45 + Vector3.UP * 1.22
+			look = f + Vector3.UP * 0.40
+			fov = 37.0
 			rate = 2.2
 		"drop":
 			pos = f + out.rotated(Vector3.UP, 0.30) * 3.3 + Vector3.UP * 0.85
@@ -602,6 +846,12 @@ func _aim_camera(delta: float) -> void:
 	pos = Vector3(flat.x, pos.y, flat.y)
 	var k := 1.0 - exp(-delta * rate)
 	cam.position = cam.position.lerp(pos, k)
+	if _cam_mode != "corner":
+		# it goes around people, not through them
+		for a: Node3D in [actors[0], actors[1], ref]:
+			var away := (cam.position - a.global_position) * Vector3(1, 0, 1)
+			if a.visible and away.length() < 1.45 and cam.position.y < 2.2:
+				cam.position += away.normalized() * (1.45 - away.length()) * (1.0 - exp(-delta * 12.0))
 	_smooth_look = _smooth_look.lerp(look, 1.0 - exp(-delta * rate * 1.5))
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	var j := _shake * _shake * 0.05

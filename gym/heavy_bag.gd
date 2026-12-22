@@ -33,6 +33,8 @@ const PARTS := [
 	["foot_r", Vector3(0, -0.035, 0.115), 0.045, 600.0],      # ball of the foot
 	["foot_r", Vector3(0, -0.015, 0.030), 0.045, 600.0],      # instep
 	["shin2_r", Vector3(0, 0.090, -0.010), 0.050, 600.0],     # lower shin
+	["foot_l", Vector3(0, -0.035, 0.115), 0.045, 600.0],      # the front kick is thrown with the left
+	["foot_l", Vector3(0, -0.015, 0.030), 0.045, 600.0],
 ]
 static var _reach := {}               ## what reach() has measured so far
 
@@ -170,8 +172,9 @@ func reach(a: Actor, move: String) -> Vector2:
 		var best := Vector2.ZERO
 		var hit := a.hit_time(move)
 		a.play(move, 0.0)
-		for i in 26:
-			a.anim.seek(clampf(hit + (i - 10) * 0.01, 0.0, a.length(move) - 0.001), true)
+		# only around the moment it lands: a kick reaches further on its way down, but that is not the hit
+		for i in 9:
+			a.anim.seek(clampf(hit + (i - 4) * 0.01, 0.0, a.length(move) - 0.001), true)
 			for part in PARTS:
 				var at := a.skeleton.get_bone_global_pose(a.skeleton.find_bone(part[0])) * Vector3(part[1])
 				var gap: float = radius + part[2] - SINK
