@@ -1,0 +1,7 @@
+[
+ {"id": "podcast", "kind": "press", "name": "Podcast interview", "text": "A podcast wants me on. It's the whole day. Shall I?", "chance": 3, "questions": "press"},
+ {"id": "paper", "kind": "press", "name": "Local paper", "text": "The paper wants a story on me. It's the whole day. OK?", "chance": 3, "questions": "press"},
+ {"id": "sponsor_gloves", "kind": "sponsor", "name": "Glove advert", "text": "A glove brand wants photos all day. It pays %s.", "chance": 2, "cash": 220, "questions": "sponsor"},
+ {"id": "sponsor_drink", "kind": "sponsor", "name": "Energy drink day", "text": "A drinks brand wants me all day. It pays %s.", "chance": 2, "cash": 260, "questions": "sponsor"},
+ {"id": "press_conference", "kind": "press", "name": "Press conference", "text": "Press conference today. It's in the contract.", "chance": 0, "required": true, "questions": "fight"}
+]

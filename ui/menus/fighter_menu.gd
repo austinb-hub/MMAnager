@@ -1,8 +1,6 @@
 class_name FighterMenu
 extends Menu
-## The fighter: skills, traits, camp buffs, and who is in charge of him.
-
-signal start(id: String)
+## The fighter: skills, traits, camp buffs, food, fans, and who picks his days.
 
 func build() -> void:
 	var f := Game.current()
@@ -29,27 +27,23 @@ func build() -> void:
 	camp.add_child(Kit.at(Kit.wrap(Kit.label(", ".join(names) if not names.is_empty() else ("Earn some before the fight" if not f.booking.is_empty() else "Start when a fight is booked"), 24, "bold"), 400), 38, 46))
 	y += 162.0
 	x -= 162.0 * Kit.SLANT
-	var who := Slab.new(Color(Kit.INK, 0.94))
-	body.add_child(Kit.at(who, x - 6, y + 4, 470, 168))
-	who.add_child(Kit.at(Kit.label("In charge", 24, "bold", Kit.GOLD), 46, 12))
-	var c := Slab.button("You" if f.coach == "" else Data.staff[f.coach].name, 30, Kit.DIM)
-	who.add_child(Kit.at(c, 30, 48, 400, 54))
-	c.pressed.connect(func() -> void:
-		var ids: Array = [""] + Game.staff
-		var nxt: String = ids[(ids.find(f.coach) + 1) % ids.size()]
-		Game.set_coach(f, nxt, false)
-		rebuild())
-	who.add_child(Kit.at(Kit.wrap(Kit.label("You pick every session. Tap to hand him to a coach." if f.coach == "" else "He picks the sessions. Weaker results, and the bond is theirs.", 20, "text"), 390), 24, 110))
-	var why := Game.blocked(f, "talk")
-	if f.coach != "":
-		go_button("Hand over", "Until you take him back", func() -> void:
-			close()
-			Game.set_coach(f, f.coach, not f.auto), Game.roster.size() < 2 and not f.auto)
-		if Game.roster.size() < 2:
-			var g: Slab = body.get_child(-1)
-			(g.get_child(1) as Label).text = "Needs a second fighter"
+	var life := Slab.new(Color(Kit.INK, 0.94))
+	body.add_child(Kit.at(life, x - 6, y + 4, 470, 168))
+	var yy := 14.0
+	for r in [["Fans", Kit.money(int(f.fans)).trim_prefix("$")], ["Nutrition", f.nutrition_word()], ["Food plan", Data.food[f.food].name], ["Sharpness", "%d" % roundi(f.sharp)]]:
+		var ox := (168.0 - yy) * Kit.SLANT + 18.0
+		life.add_child(Kit.at(Kit.label(r[0], 23, "bold", Kit.GOLD), ox, yy))
+		life.add_child(Kit.at(Kit.label(r[1], 23, "bold"), ox + 130, yy))
+		yy += 37.0
+	var hank := String(Data.staff[Game.head].name).split(" ")[-1]
+	if f.auto:
+		go_button("Take over", "Pick his days yourself", func() -> void:
+			Game.set_auto(f, false)
+			rebuild())
 	else:
-		go_button("Have a talk", "Trust +4, 1 hr" if why == "" else why, func() -> void: start.emit("talk"), why != "")
+		go_button("Hand over", "%s picks his days\nTraining gives 12%% less" % hank, func() -> void:
+			Game.set_auto(f, true)
+			rebuild())
 
 func _stats(card: Slab, f: Fighter, full: bool) -> void:
 	for c in card.get_children():

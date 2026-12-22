@@ -31,10 +31,10 @@ func build() -> void:
 		for id in Data.staff_order:
 			var s: Dictionary = Data.staff[id]
 			_ids.append(id)
-			var hired := Game.staff.has(id)
-			items.append({"title": String(s.name).split(" ")[-1], "picture": Kit.pic("staff_" + id), "owned": hired, "locked": "On the team" if hired else "",
+			var hired := Game.corner.has(id)
+			items.append({"title": String(s.name).split(" ")[-1], "picture": Kit.pic("staff_" + id), "owned": hired, "locked": ("Head coach" if id == Game.head else "In your corner") if hired else "",
 				"facts": [s.role, "%s a week" % Kit.money(int(s.wage))],
-				"rows": [["Name", s.name], ["Teaches", s.role], ["Skill level", "%d of 5" % int(s.level) if s.skill != "" else "Not a trainer"], ["Fight IQ", str(int(s.iq))], ["Inspiration", str(int(s.insp))], ["Medical", str(int(s.med))], ["Gets on with", _names(s.likes)], ["Clashes with", _names(s.clashes)]]})
+				"rows": [["Name", s.name], ["Job", "Head coach, " + String(s.role).to_lower() if s.skill != "" else s.role], ["Skill level", "%d of 5" % int(s.level) if s.skill != "" else "Not a trainer"], ["Fight IQ", str(int(s.iq))], ["Inspiration", str(int(s.insp))], ["Medical", str(int(s.med))], ["Gets on with", _names(s.likes)], ["Clashes with", _names(s.clashes)]]})
 	else:
 		for id in Data.upgrade_order:
 			var u: Dictionary = Data.upgrades[id]
@@ -69,10 +69,16 @@ func _on_chosen(i: int) -> void:
 	var b: Slab
 	if tab == "staff":
 		var s: Dictionary = Data.staff[id]
-		if Game.staff.has(id):
+		if s.skill != "":
+			var no := Game.head_blocked(id)
+			b = go_button("Head coach", "%s a week\nReplaces %s" % [Kit.money(int(s.wage)), String(Data.staff[Game.head].name).split(" ")[-1]] if no == "" else no, func() -> void:
+				if Game.set_head(id):
+					Sfx.play("cash", -6.0)
+					rebuild(), no != "")
+		elif Game.staff.has(id):
 			b = go_button("Let go", s.name, func() -> void:
 				Game.release(id)
-				rebuild(), Game.staff.size() < 2)
+				rebuild())
 		else:
 			b = go_button("Hire", "%s a week\nYou have %s" % [Kit.money(int(s.wage)), Kit.money(Game.cash)], func() -> void:
 				if Game.hire(id):

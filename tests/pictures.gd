@@ -41,6 +41,14 @@ func _ready() -> void:
 	for id in SHIRTS:
 		var f: float = float(Actor.complete(Data.staff[id].look).get("height", 1.0)) * (0.955 if Data.staff[id].look.get("woman", false) else 1.0)
 		shots["staff_" + id] = [[[id, mid, 0.18, "stand", 1.0]], Vector3(1.78, 1.52 * f, -2.75), Vector3(1.6, 1.36 * f, -4.4), 32.0]
+	# everyday life: the same people with a few plain props, built in _dress()
+	var front := Vector3(1.6, 0, -4.4)
+	shots["act_cook"] = [[["hero", front, 0.15, "stand", 1.0]], Vector3(1.95, 1.75, -2.35), Vector3(1.62, 1.12, -4.2), 40.0]
+	shots["act_stream"] = [[["hero", front, -0.25, "stand", 1.6]], Vector3(1.75, 1.5, -2.2), Vector3(1.50, 1.32, -4.3), 40.0]
+	shots["act_class"] = [[["hero", mid, 0.0, "idle", 0.3], ["marsh", mid + Vector3(-0.42, 0, 0.95), PI, "stand", 0.6], ["cho", mid + Vector3(0.62, 0, 0.85), PI, "stand", 1.9]], Vector3(1.75, 1.9, -0.75), Vector3(1.7, 1.02, -4.2), 42.0]
+	for n in ["food_noodles", "food_delivery"]:
+		shots[n] = [[], Vector3(1.55, 1.72, -2.85), Vector3(1.55, 0.99, -4.05), 34.0]
+	shots["food_nutritionist"] = [[["cho", front, 0.2, "stand", 1.0]], Vector3(1.85, 1.65, -2.6), Vector3(1.62, 1.18, -4.2), 38.0]
 	var want := args.slice(1)
 	for n in shots:
 		if want.is_empty() or want.has(n) or (want.has("staff") and n.begins_with("staff")):
@@ -65,11 +73,14 @@ func _take(n: String, s: Array) -> void:
 		a._next_blink = 99.0
 		for _k in 20:
 			a._process(0.05)
+	_dress(n)
 	var cool := n in ["act_sleep"]
 	gym._lights.visible = not cool
 	var key := SpotLight3D.new()
 	key.light_color = Color("ffe2c0") if not cool else Color("7f9fe0")
 	key.light_energy = 3.2 if not cool else 4.2
+	if n.begins_with("food"):
+		key.light_energy = 1.1
 	key.spot_angle = 40.0
 	key.spot_range = 8.0
 	key.shadow_enabled = true
@@ -94,6 +105,93 @@ func _take(n: String, s: Array) -> void:
 	for m in _made:
 		m.queue_free()
 	_made.clear()
+
+func _prop(mesh: Mesh, pos: Vector3, color: Color, glow := 0.0, turn := Vector3.ZERO) -> void:
+	var m := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.45
+	if glow > 0.0:
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = glow
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = pos
+	m.rotation = turn
+	add_child(m)
+	_made.append(m)
+
+func _block(pos: Vector3, dims: Vector3, color: Color, glow := 0.0, turn := Vector3.ZERO) -> void:
+	var b := BoxMesh.new()
+	b.size = dims
+	_prop(b, pos, color, glow, turn)
+
+func _can(pos: Vector3, top: float, bottom: float, h: float, color: Color, turn := Vector3.ZERO) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = h
+	_prop(c, pos, color, 0.0, turn)
+
+func _ball(pos: Vector3, r: float, color: Color, squash := 1.0) -> void:
+	var b := SphereMesh.new()
+	b.radius = r
+	b.height = r * 2.0 * squash
+	_prop(b, pos, color)
+
+func _counter() -> void:
+	_block(Vector3(1.6, 0.86, -4.02), Vector3(2.4, 0.06, 0.62), Color("6a4326"))
+	_block(Vector3(1.6, 0.42, -4.05), Vector3(2.4, 0.84, 0.5), Color("24343a"))
+
+func _greens(at: Vector3) -> void:
+	for i in 9:
+		_ball(at + Vector3(sin(i * 2.4) * 0.07, 0.02 * (i % 3), cos(i * 2.4) * 0.05), 0.035, Color("3f8a3a") if i % 3 else Color("d8412e"), 0.7)
+
+func _dress(n: String) -> void:
+	match n:
+		"act_cook":
+			_counter()
+			_can(Vector3(1.45, 0.95, -3.98), 0.15, 0.12, 0.08, Color("22242a"))
+			_block(Vector3(1.22, 0.97, -3.86), Vector3(0.24, 0.025, 0.035), Color("3a2a20"), 0.0, Vector3(0, 0.45, 0))
+			_greens(Vector3(1.45, 0.99, -3.98))
+			_block(Vector3(1.95, 0.905, -3.96), Vector3(0.40, 0.03, 0.26), Color("c89a5c"))
+			for i in 5: _can(Vector3(1.84 + i * 0.05, 0.935, -3.94), 0.03, 0.03, 0.02, Color("e8842c"))
+			_ball(Vector3(2.08, 0.96, -4.0), 0.045, Color("d8412e"))
+		"act_stream":
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.19
+			ring.outer_radius = 0.235
+			_prop(ring, Vector3(1.44, 1.10, -3.45), Color("fff0d8"), 1.6, Vector3(PI / 2.0, 0, 0))
+			_block(Vector3(1.44, 1.10, -3.45), Vector3(0.10, 0.19, 0.012), Color("15171b"))
+			_can(Vector3(1.44, 0.45, -3.45), 0.012, 0.012, 0.9, Color("15171b"))
+			var l := OmniLight3D.new()
+			l.light_color = Color("fff0d8")
+			l.light_energy = 1.6
+			l.omni_range = 2.5
+			add_child(l)
+			l.position = Vector3(1.3, 1.45, -3.5)
+			_made.append(l)
+		"food_noodles":
+			_counter()
+			_can(Vector3(1.48, 0.98, -3.98), 0.10, 0.07, 0.18, Color("d8362a"))
+			_can(Vector3(1.48, 1.072, -3.98), 0.092, 0.092, 0.01, Color("e9c36a"))
+			for i in 2: _can(Vector3(1.53 + i * 0.03, 1.15, -3.98), 0.005, 0.004, 0.28, Color("caa06a"), Vector3(0.15, 0, -0.55 + i * 0.1))
+			_block(Vector3(1.78, 0.93, -4.02), Vector3(0.32, 0.05, 0.32), Color("c9a77a"), 0.0, Vector3(0, 0.3, 0))
+			_can(Vector3(1.70, 0.96, -3.80), 0.033, 0.033, 0.13, Color("2f6bb0"))
+		"food_delivery":
+			_counter()
+			for i in 3:
+				_block(Vector3(1.60, 0.925 + i * 0.075, -3.98), Vector3(0.36, 0.06, 0.25), Color("22242a"), 0.0, Vector3(0, 0.12 * (i - 1), 0))
+				_block(Vector3(1.60, 0.957 + i * 0.075, -3.98), Vector3(0.365, 0.012, 0.255), Color("FFC65C"), 0.0, Vector3(0, 0.12 * (i - 1), 0))
+			_block(Vector3(1.24, 0.92, -3.92), Vector3(0.26, 0.05, 0.2), Color("22242a"))
+			_greens(Vector3(1.24, 0.955, -3.92))
+		"food_nutritionist":
+			_counter()
+			_can(Vector3(1.40, 0.93, -3.92), 0.17, 0.11, 0.07, Color("f3ead8"))
+			_greens(Vector3(1.40, 0.975, -3.92))
+			_can(Vector3(1.88, 0.99, -3.95), 0.045, 0.038, 0.2, Color("7fae3c"))
+			_block(Vector3(1.66, 0.90, -3.80), Vector3(0.18, 0.015, 0.24), Color("fff3dc"), 0.0, Vector3(0, 0.2, 0))
 
 func _frames(k: int) -> void:
 	for _i in k:

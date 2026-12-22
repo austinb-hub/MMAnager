@@ -16,6 +16,10 @@ var moves: Dictionary      ## fight rules for each move
 var clips: Dictionary      ## animation lengths and hit times, written by the character exporter
 var people: Dictionary
 var orgs: Array
+var food: Dictionary = {}
+var food_order: Array = []
+var events: Dictionary = {}
+var questions: Dictionary
 
 func _init() -> void:
 	stats = _read("res://data/stats.json")
@@ -34,6 +38,12 @@ func _init() -> void:
 	clips = _read("res://assets/characters/moves.json")
 	people = _read("res://data/people.json")
 	orgs = _read("res://data/orgs.json")
+	for p in _read("res://data/food.json"):
+		food[p.id] = p
+		food_order.append(p.id)
+	for e in _read("res://data/events.json"):
+		events[e.id] = e
+	questions = _read("res://data/questions.json")
 
 func _read(path: String) -> Variant:
 	var text := FileAccess.get_file_as_string(path)

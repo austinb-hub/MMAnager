@@ -1,30 +1,29 @@
 extends Node
-## The whole run: clock, money, gym, staff and roster. No visuals in here.
-## Time only moves when every fighter is busy, so you always choose for whoever is free next.
+## The whole run: days, money, gym, staff and roster. No visuals in here.
+## Every fighter has 100% of a day to spend. Night falls when all of them are done.
 
 signal changed                                  ## anything the screens show has changed
 signal action_done(fighter: Fighter, report: Dictionary)
-signal fight_due(fighter: Fighter)
+signal day_done(fighter: Fighter, report: Dictionary)
 signal message(text: String, good: bool)
 signal run_over(reason: String)
 
 const SAVE_PATH := "user://run.json"
-const DAY := 1440
-const OPEN_FROM := 6
-const OPEN_TO := 22
-const FIGHT_HOUR := 19
-const MAX_SEATS := 3
+const SAVE_VERSION := 2          ## older saves are from the hour-by-hour game
+const MAX_CAMP := 3
 const START_CASH := 4200
-const FIRST_DAY := 0             ## Monday 4 January
 
 var rng := RandomNumberGenerator.new()
 var active := false
-var now := 0                     ## minutes since the run began
+var today := 0                   ## days since Monday 4 January
 var cash := 0
 var ledger: Array = []
 var upgrades: Array = []
-var staff: Array = []            ## hired staff ids
-var corner: Array = []           ## staff ids in the corner on fight night
+var head := "hank"               ## staff id: trains his own art for free and leads the corner
+var staff: Array = []            ## hired corner staff ids
+var corner: Array:               ## who stands in the corner on fight night
+	get: return [head] + staff
+var food_bill := 0               ## eaten since the last weekly bill
 var roster: Array[Fighter] = []
 var selected := 0                ## index in roster
 var offers: Array = []
@@ -33,7 +32,6 @@ var next_id := 1
 var fights_total := 0
 var champion := false
 var refused_offers := 0
-var last_day := 0
 
 # ------------------------------------------------------------------ run
 
@@ -43,12 +41,13 @@ func new_run(seed_value := -1) -> void:
 	else:
 		rng.randomize()
 	active = true
-	now = FIRST_DAY * DAY + 9 * 60
+	today = 0
 	cash = START_CASH
 	ledger = [{"day": 0, "text": "Savings", "amount": START_CASH}]
 	upgrades = []
+	head = "hank"
 	staff = []
-	corner = []
+	food_bill = 0
 	roster = []
 	selected = 0
 	offers = []
@@ -56,11 +55,9 @@ func new_run(seed_value := -1) -> void:
 	fights_total = 0
 	champion = false
 	refused_offers = 0
-	last_day = day()
 	for id in Data.staff_order:
 		if Data.staff[id].get("start", false):
 			staff.append(id)
-			corner.append(id)
 	make_prospects(3)
 
 func make_prospects(n: int, target := 37.0) -> void:
@@ -87,8 +84,7 @@ func sign_prospect(i: int) -> Fighter:
 	var f := prospects[i]
 	f.id = next_id
 	next_id += 1
-	f.busy_until = now
-	f.last_trained = now
+	_begin_report(f)
 	roster.append(f)
 	prospects = []
 	selected = roster.size() - 1
@@ -106,14 +102,7 @@ func select(f: Fighter) -> void:
 # ------------------------------------------------------------------ time
 
 func day() -> int:
-	return int(floor(float(now) / DAY))
-
-func hour() -> float:
-	return fmod(now, DAY) / 60.0
-
-func clock_text(t := -1) -> String:
-	var m := posmod(now if t < 0 else t, DAY)
-	return "%d:%02d" % [m / 60, m % 60]
+	return today
 
 func date_text(d := -1) -> String:
 	var names := ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -126,42 +115,55 @@ func date_text(d := -1) -> String:
 		n -= m[1]
 	return ""
 
-func fight_time(f: Fighter) -> int:
-	return int(f.booking.day) * DAY + FIGHT_HOUR * 60 if not f.booking.is_empty() else -1
-
 func days_to_fight(f: Fighter) -> int:
 	return int(f.booking.day) - day() if not f.booking.is_empty() else -1
 
-## Minutes an action takes if it starts now.
-func action_minutes(a: Dictionary) -> int:
-	if a.has("until"):
-		var target := int(a.until) * 60
-		var t := posmod(now, DAY)
-		return target - t if t < target else DAY - t + target
-	return int(float(a.hours) * 60.0)
+## The fighter who walks out tonight, or null. His fight comes before anyone's training.
+func due_fighter() -> Fighter:
+	for f in roster:
+		if not f.booking.is_empty() and days_to_fight(f) <= 0:
+			return f
+	return null
 
 # ------------------------------------------------------------------ actions
+
+## The staff id who teaches this to him, or "" when nobody does.
+func coach_for(f: Fighter, id: String) -> String:
+	for s in [head] + f.camp:
+		if Data.staff[s].skill == id:
+			return s
+	return ""
+
+## What he can train today: one entry per coach, plus the open gym.
+func trainings(f: Fighter) -> Array:
+	var out := []
+	for s in [head] + f.camp:
+		out.append(Data.staff[s].skill)
+	return out + Data.actions_for("train").filter(func(id: String) -> bool: return Data.actions[id].has("open"))
 
 ## Why an action cannot start now, or "" when it can.
 func blocked(f: Fighter, id: String) -> String:
 	var a: Dictionary = Data.actions[id]
-	if a.has("needs") and not upgrades.has(a.needs):
-		return "Needs " + String(Data.upgrades[a.needs].name).to_lower()
-	if not f.is_free(now):
-		return "Busy until " + clock_text(f.busy_until)
-	if a.has("to_fight") and days_to_fight(f) != 0:
-		return "Not today"
-	var mins := action_minutes(a) if not a.has("to_fight") else fight_time(f) - now
-	var h := hour()
-	if a.has("from") and h < float(a.from) and h >= float(a.until):
-		return "From %d:00" % int(a.from)
+	if not f.request.is_empty():
+		return "Answer him first"
+	if f.auto:
+		return Data.staff[head].name + " picks"
+	return _blocked(f, a)
+
+func _blocked(f: Fighter, a: Dictionary) -> String:
+	if days_to_fight(f) == 0:
+		return "Fight night"
+	if f.left() < int(a.share):
+		return "No time left today"
 	if a.menu == "train":
-		if h < OPEN_FROM or h + mins / 60.0 > OPEN_TO:
-			return "Gym closes at %d:00" % OPEN_TO
-		if f.energy < 12.0 - float(a.get("energy", 0)) * 0.6:
-			return "Too tired"
+		if not a.has("open") and coach_for(f, a.id) == "":
+			return "Needs a coach"
 		if f.health < 25.0:
 			return "Too hurt"
+	elif f.picks.has(a.id):
+		return "Done today"
+	if f.energy < -float(a.get("energy", 0)):
+		return "Too tired"
 	if a.has("cash") and cash < -int(a.cash):
 		return "Costs $%d" % -int(a.cash)
 	if a.has("scout"):
@@ -169,163 +171,101 @@ func blocked(f: Fighter, id: String) -> String:
 			return "No fight booked"
 		if f.scouted >= 100.0:
 			return "Seen it all"
-	var ft := fight_time(f)
-	if ft > 0 and now + mins > ft:
-		return "Fight night"
-	var free := station_free(String(a.get("station", "")), f)
-	if not free:
-		return "In use"
+	if a.has("meals"):
+		if Data.food[f.food].id in ["delivery", "nutritionist"]:
+			return "Meals are sorted"
+		if f.meals >= 2:
+			return "Fridge is full"
 	return ""
 
-func station_capacity(station: String) -> int:
-	var n := 1
-	for u in upgrades:
-		n += int(Data.upgrades[u].get("station", {}).get(station, 0))
-	return n
-
-func station_free(station: String, who: Fighter) -> bool:
-	if station == "" or station == "floor":
-		return true
-	var used := 0
-	for f in roster:
-		if f != who and not f.is_free(now) and Data.actions[f.action].get("station", "") == station:
-			used += 1
-	return used < station_capacity(station)
-
-## Best hired coach for a skill, or {}.
-func coach_for(skill: String) -> Dictionary:
-	var best := {}
-	for id in staff:
-		var s: Dictionary = Data.staff[id]
-		if s.skill == skill and (best.is_empty() or s.level > best.level):
-			best = s
-	return best
-
-func _coach_share(skill: String, who: Fighter) -> float:
-	for f in roster:
-		if f != who and not f.is_free(now) and Data.actions[f.action].get("skill", "-") == skill:
-			return 0.75
-	return 1.0
+## One word for how much a session is worth right now.
+func form(f: Fighter, id: String) -> String:
+	if f.picks.has(id):
+		return "Repeat"
+	return "Exhausted" if f.energy < 28.0 else ("Tired" if f.energy < 50.0 else "Fresh")
 
 ## Everything the player can know before choosing. The result uses the same numbers.
 func preview(f: Fighter, id: String) -> Dictionary:
 	var a: Dictionary = Data.actions[id]
-	var boost := 1.0
+	var c := coach_for(f, id)
 	var risk := float(a.get("risk", 0))
+	var mult := 1.0
+	if a.menu == "train":
+		mult *= 0.8 + 0.14 * float(Data.staff[c].level) if c != "" else 1.0
+		if c != "" and clash(c):
+			mult *= 0.8
+		mult *= [1.0, 0.65, 0.4, 0.3][mini(3, f.picks.count(id))]
+		mult *= lerpf(0.55, 1.0, clampf((f.energy - 12.0) / 38.0, 0.0, 1.0))
+		mult *= 0.75 + 0.25 * clampf(f.mood / 70.0, 0.4, 1.2)
+		mult *= [0.9, 1.0, 1.08, 1.15][f.nutrition_level()]
+		mult *= f.trait_mult("learn")
+		if f.auto:
+			mult *= 0.88
+	var by_stat := {}
 	for u in upgrades:
-		boost *= float(Data.upgrades[u].get("boost", {}).get(id, 1.0))
-		risk += float(Data.upgrades[u].get("risk", {}).get(id, 0.0))
-	var c := coach_for(String(a.get("skill", "-")))
-	var teach := 0.8 + (0.14 * float(c.level) if not c.is_empty() else 0.0)
-	teach *= _coach_share(String(a.get("skill", "-")), f)
-	var feel := 0.75 + 0.25 * clampf(f.mood / 70.0, 0.4, 1.2)
-	if f.auto:
-		feel *= 0.88
+		mult *= float(Data.upgrades[u].get("boost", {}).get(id, 1.0))
+		for k in Data.upgrades[u].get("boost_stat", {}):
+			by_stat[k] = float(by_stat.get(k, 1.0)) * float(Data.upgrades[u].boost_stat[k])
 	var gains := {}
 	for k in a.get("gains", {}):
 		var room := clampf((f.potential[k] - f.stats[k]) / 22.0, 0.05, 1.25)
-		gains[k] = float(a.gains[k]) * boost * teach * feel * room * f.trait_mult("learn")
+		gains[k] = float(a.gains[k]) * mult * room * float(by_stat.get(k, 1.0))
 	if risk > 0.0:
-		risk = maxf(0.5, risk * f.trait_mult("risk") * (1.0 + clampf((45.0 - f.energy + absf(minf(0.0, float(a.get("energy", 0))))) / 45.0, 0.0, 1.6)))
+		risk *= f.trait_mult("risk") * (1.0 + clampf((50.0 - f.energy) / 38.0, 0.0, 1.0) * 1.6)
 		risk *= 1.0 + clampf((60.0 - f.health) / 60.0, 0.0, 1.0)
+		if coach_for(f, "fitness") != "":
+			risk *= 0.7
 	var heal := float(a.get("health", 0))
 	if heal > 0.0:
-		var med := coach_for("fitness")
-		heal *= 1.0 + (0.08 * float(med.level) if not med.is_empty() else 0.0)
+		for u in upgrades:
+			heal *= float(Data.upgrades[u].get("physio", 1.0))
+	var earns := int(a.get("cash", 0))
+	var fans := 0
+	if a.has("fans"):
+		fans = fan_gain(f, float(a.fans) * (0.7 + 0.3 * f.mood / 60.0))
+		earns += 8 + int(f.fans * 0.01)
 	return {
-		"minutes": action_minutes(a), "gains": gains, "risk": risk, "coach": c.get("name", ""),
+		"share": int(a.share), "gains": gains, "risk": risk, "coach": Data.staff[c].name if c != "" else "", "fans": fans,
 		"energy": float(a.get("energy", 0)), "health": heal, "mood": float(a.get("mood", 0)),
-		"trust": float(a.get("trust", 0)), "sharp": float(a.get("sharp", 0)), "scout": _scout_gain(a),
-		"end": now + action_minutes(a), "cash": int(a.get("cash", 0)),
+		"trust": float(a.get("trust", 0)), "sharp": float(a.get("sharp", 0)), "scout": _scout_gain(a), "cash": earns,
 	}
+
+func clash(id: String) -> bool:
+	return id != head and (Data.staff[id].clashes.has(head) or Data.staff[head].clashes.has(id))
+
+## Bigger names win bigger crowds from the same effort.
+func fan_gain(f: Fighter, points: float) -> int:
+	return roundi(points * (5.0 + 0.35 * pow(f.fans, 0.55)))
 
 func _scout_gain(a: Dictionary) -> float:
 	var g := float(a.get("scout", 0))
-	for id in staff:
+	for id in corner:
 		g *= float(Data.staff[id].get("scout", 1.0))
 	return g
 
+## Does one thing now. When nothing else fits, his day ends by itself.
 func start_action(f: Fighter, id: String) -> bool:
 	if blocked(f, id) != "":
 		return false
-	var a: Dictionary = Data.actions[id]
-	f.action = id
-	f.action_from = now
-	f.busy_until = fight_time(f) if a.has("to_fight") else now + action_minutes(a)
-	if a.has("cash"):
-		pay(String(a.name), int(a.cash))
-	advance()
+	_perform(f, id)
+	if not Data.actions.keys().any(func(x: String) -> bool: return _blocked(f, Data.actions[x]) == ""):
+		f.day_over = true
+	_advance()
 	return true
 
-## Moves the clock on until someone needs a decision or a fight is due.
-func advance() -> void:
-	var guard := 0
-	while active and guard < 400:
-		guard += 1
-		for f in roster:
-			var ft := fight_time(f)
-			if ft >= 0 and now >= ft:
-				changed.emit()
-				fight_due.emit(f)
-				return
-		var free := roster.filter(func(q: Fighter) -> bool: return q.action == "")
-		var waiting := false
-		for f in free:
-			if f.auto and f.request.is_empty():
-				if not _coach_picks(f):
-					waiting = true
-			else:
-				waiting = true
-				selected = roster.find(f)
-		if waiting or roster.is_empty():
-			break
-		var soonest := 1 << 60
-		for f in roster:
-			if f.action != "":
-				soonest = mini(soonest, f.busy_until)
-			var ft := fight_time(f)
-			if ft >= 0:
-				soonest = mini(soonest, ft)
-		_move_clock(soonest)
-		for f in roster.duplicate():
-			if f.action != "" and f.busy_until <= now:
-				_finish_action(f)
-	if active:
-		save_run()
-		changed.emit()
-
-func _coach_picks(f: Fighter) -> bool:
-	var order: Array
-	if f.energy < 38.0 or hour() >= 20.0:
-		order = ["sleep", "nap"]
-	elif f.health < 55.0:
-		order = ["ice", "physio", "nap"]
-	else:
-		var skill: String = Data.staff[f.coach].skill if f.coach != "" else "boxing"
-		order = Data.actions_for("train")
-		order.sort_custom(func(x: String, y: String) -> bool:
-			var ax := 2.0 if Data.actions[x].skill == skill else 0.0
-			var ay := 2.0 if Data.actions[y].skill == skill else 0.0
-			return ax + rng.randf() * 2.4 > ay + rng.randf() * 2.4)
-		order.append_array(["nap", "sleep"])
-	for id in order:
-		if blocked(f, id) == "":
-			f.action = id
-			f.action_from = now
-			f.busy_until = now + action_minutes(Data.actions[id])
-			if Data.actions[id].has("cash"):
-				pay(String(Data.actions[id].name), int(Data.actions[id].cash))
-			return true
-	return false
-
-func _finish_action(f: Fighter) -> void:
-	var id := f.action
-	var a: Dictionary = Data.actions[id]
-	f.action = ""
-	if a.has("to_fight"):
+func end_day(f: Fighter) -> void:
+	if not f.request.is_empty():
 		return
+	f.day_over = true
+	_advance()
+
+func _begin_report(f: Fighter) -> void:
+	f.today = {"gains": {}, "notes": [], "picks": [], "cash": 0, "fans": 0, "from": {"energy": f.energy, "health": f.health, "mood": f.mood, "trust": f.trust}}
+
+func _perform(f: Fighter, id: String) -> void:
+	var a: Dictionary = Data.actions[id]
 	var p := preview(f, id)
-	var report := {"action": id, "gains": {}, "energy": p.energy, "health": p.health, "mood": p.mood, "trust": p.trust, "notes": [], "auto": f.auto}
+	var report := {"action": id, "gains": {}, "energy": p.energy, "health": p.health, "mood": p.mood, "trust": p.trust, "cash": p.cash, "fans": p.fans, "notes": [], "auto": f.auto}
 	var lucky: bool = rng.randf() < 0.07 and not p.gains.is_empty()
 	for k in p.gains:
 		var g: float = p.gains[k] * (2.2 if lucky else rng.randf_range(0.85, 1.15))
@@ -333,35 +273,50 @@ func _finish_action(f: Fighter) -> void:
 		report.gains[k] = g
 	if lucky:
 		report.notes.append({"text": "Breakthrough! It finally clicked.", "good": true})
-		f.mood = minf(100.0, f.mood + 6.0)
+		report.mood += 6.0
 	if rng.randf() * 100.0 < p.risk:
-		var dmg := rng.randf_range(10.0, 26.0)
-		report.health -= dmg
+		report.health -= rng.randf_range(10.0, 26.0)
 		report.notes.append({"text": ["Tweaked his knee.", "Jammed his shoulder.", "Rolled an ankle.", "Took one on the nose."][rng.randi() % 4], "good": false})
-	f.energy = clampf(f.energy + report.energy, 0.0, 100.0)
-	f.health = clampf(f.health + report.health, 1.0, 100.0)
-	var m: float = report.mood
-	if m < 0.0:
-		m *= f.trait_mult("mood_loss")
-	f.mood = clampf(f.mood + m, 0.0, 100.0)
-	change_trust(f, report.trust)
+	if p.cash != 0:
+		pay(String(a.name), p.cash)
+	_apply(f, report)
 	f.sharp = clampf(f.sharp + p.sharp, 0.0, 100.0)
+	f.picks.append(id)
+	f.used += p.share
+	f.action = id
 	if a.menu == "train":
-		f.last_trained = now
 		f.remember_stats()
+	if a.has("meals"):
+		f.food = "cook"
+		f.meals = int(a.meals)
 	if p.scout > 0.0:
 		f.scouted = minf(100.0, f.scouted + p.scout)
 		report["scouted"] = f.scouted
 	if not f.booking.is_empty():
 		_count_camp(f, a, report)
-	if f.auto and f.coach != "":
-		change_trust(f, -0.4)
+	for k in report.gains:
+		f.today.gains[k] = float(f.today.gains.get(k, 0.0)) + report.gains[k]
+	f.today.picks.append(a.name)
+	f.today.notes.append_array(report.notes)
 	action_done.emit(f, report)
+
+func _apply(f: Fighter, r: Dictionary) -> void:
+	f.energy = clampf(f.energy + float(r.get("energy", 0)), 0.0, 100.0)
+	f.health = clampf(f.health + float(r.get("health", 0)), 1.0, 100.0)
+	var m := float(r.get("mood", 0))
+	f.mood = clampf(f.mood + (m * f.trait_mult("mood_loss") if m < 0.0 else m), 0.0, 100.0)
+	change_trust(f, float(r.get("trust", 0)))
+	f.fans = maxf(0.0, f.fans + float(r.get("fans", 0)))
+	f.today.cash += int(r.get("cash", 0))
+	f.today.fans += int(r.get("fans", 0))
 
 func _count_camp(f: Fighter, a: Dictionary, report: Dictionary) -> void:
 	var earned := ""
-	if a.has("camp"):
-		var b: String = a.camp
+	var b := String(a.get("camp", ""))
+	var c := coach_for(f, a.id)
+	if f.camp.has(c):
+		b = Data.staff[c].signature
+	if b != "":
 		f.camp_counts[b] = int(f.camp_counts.get(b, 0)) + 1
 		if int(f.camp_counts[b]) >= int(Data.buffs[b].need) and not f.camp_buffs.has(b):
 			earned = b
@@ -370,6 +325,7 @@ func _count_camp(f: Fighter, a: Dictionary, report: Dictionary) -> void:
 	if earned != "":
 		f.camp_buffs.append(earned)
 		report["buff"] = earned
+		f.today.notes.append({"text": "Camp buff earned: " + String(Data.buffs[earned].name), "good": true})
 
 func change_trust(f: Fighter, amount: float) -> void:
 	if amount < 0.0:
@@ -378,41 +334,186 @@ func change_trust(f: Fighter, amount: float) -> void:
 
 # ------------------------------------------------------------------ days
 
-func _move_clock(to: int) -> void:
-	now = maxi(now, to)
-	while last_day < day():
-		last_day += 1
-		_new_day()
+## Hands over to the next fighter with time left, or turns the page when there is none.
+func _advance() -> void:
+	if not active:
+		return
+	if _waiting().is_empty():
+		_night()
+	var waiting := _waiting()
+	if not waiting.is_empty() and not waiting.has(current()):
+		selected = roster.find(waiting[0])
+	if active:
+		save_run()
+		changed.emit()
+
+## Fighters who need you: time left and nobody else in charge, or a question to answer.
+func _waiting() -> Array:
+	return roster.filter(func(f: Fighter) -> bool: return not f.day_over and (not f.auto or not f.request.is_empty()))
+
+func _night() -> void:
+	for f in roster:
+		if f.auto and not f.day_over:
+			_coach_day(f)
+		_sleep(f)
+	today += 1
+	_new_day()
+
+## The head coach fills a whole day for a fighter you handed over.
+func _coach_day(f: Fighter) -> void:
+	var sessions := 0
+	while sessions < 9:
+		sessions += 1
+		var trained := f.picks.filter(func(x: String) -> bool: return Data.actions[x].menu == "train").size()
+		var order := []
+		if f.health < 60.0: order.append("physio")
+		if f.food == "cook" and f.meals < 1: order.append("cook")
+		if f.energy < 45.0: order.append("nap")
+		if trained < (3 if f.energy > 75.0 else 2) and f.energy > 32.0 and f.health > 45.0:
+			var t := trainings(f)
+			t.sort_custom(func(x: String, y: String) -> bool: return f.picks.count(x) < f.picks.count(y))
+			order.append_array(t)
+		if f.scouted < 60.0: order.append("tape")
+		if f.mood < 55.0: order.append("social")
+		order.append_array(["stream", "nap"])
+		var ok := order.filter(func(x: String) -> bool: return _blocked(f, Data.actions[x]) == "")
+		if ok.is_empty():
+			break
+		_perform(f, ok[0])
+	change_trust(f, -0.8)
+
+## Overnight: food, sleep and healing. Then the day's report goes out.
+func _sleep(f: Fighter) -> void:
+	var slept := 100.0 - f.used
+	var plan: Dictionary = Data.food[f.food]
+	var target := float(plan.target)
+	if f.food == "cook":
+		if f.meals > 0: f.meals -= 1
+		else: target = float(Data.food.takeaway.target)
+	food_bill += int(plan.day)
+	f.nutrition = move_toward(f.nutrition, target, 11.0)
+	var n := f.nutrition_level()
+	f.energy = clampf(f.energy + 44.0 + slept * 0.35 + [-8.0, 0.0, 5.0, 10.0][n], 0.0, 100.0)
+	f.health = clampf(f.health + 4.0 * [0.5, 1.0, 1.4, 1.8][n], 1.0, 100.0)
+	var trained := f.picks.any(func(x: String) -> bool: return Data.actions[x].menu == "train")
+	f.idle_days = 0 if trained else f.idle_days + 1
+	f.sharp = maxf(0.0, f.sharp - (3.0 if f.idle_days < 2 else 6.0))
+	f.mood = clampf(f.mood + (60.0 - f.mood) * 0.05 + _mood_bonus(), 0.0, 100.0)
+	if roster.size() > 1 and not f.auto and f.idle_days > 3:
+		change_trust(f, -3.0)
+	change_trust(f, -0.6)
+	var r := f.today
+	r["day"] = today
+	r["auto"] = f.auto
+	r["slept"] = slept
+	r["nutrition"] = f.nutrition_word()
+	r["to"] = {"energy": f.energy, "health": f.health, "mood": f.mood, "trust": f.trust}
+	day_done.emit(f, r)
+	_fresh_day(f)
+
+func _fresh_day(f: Fighter) -> void:
+	f.used = 0
+	f.day_over = false
+	f.action = ""
+	f.picks = []
+	_begin_report(f)
 
 func _new_day() -> void:
-	var d := last_day
 	for f in roster:
-		if now - f.last_trained > DAY * 3 / 2:
-			f.sharp = maxf(0.0, f.sharp - 6.0)
-		f.mood = clampf(f.mood + (60.0 - f.mood) * 0.05 + _mood_bonus(), 0.0, 100.0)
-		if roster.size() > 1 and not f.auto and now - f.last_trained > DAY * 3:
-			change_trust(f, -3.0)
-		change_trust(f, -0.6)
-		if f.request.is_empty() and d > 2 and rng.randf() < 0.10 * f.trait_mult("asks") * (1.6 if f.mood < 45.0 else 1.0):
-			var r: Array = Data.people.requests
-			f.request = r[rng.randi() % r.size()].duplicate()
-			f.request["day"] = d
-		elif not f.request.is_empty() and d - int(f.request.day) >= 2:
-			f.request = {}
-			change_trust(f, -7.0)
-			message.emit(f.first_name + " gave up asking for time off.", false)
-	if posmod(d, 7) == 0:
+		if f.food == "cook" and f.meals < 1 and not f.auto:
+			message.emit("%s's fridge is empty" % f.first_name, false)
+		f.request = _morning_request(f)
+	if posmod(today, 7) == 0:
 		_weekly_bills()
-	if posmod(d, 3) == 0:
+	if posmod(today, 3) == 0:
 		refresh_offers()
 	for f in roster.duplicate():
 		if f.trust <= 0.0:
 			lose_fighter(f, "%s has fired you." % f.full_name())
-	if cash < 0:
-		if cash < -1500:
-			end_run("You ran out of money.")
-		else:
-			message.emit("You're in the red. The bank stops at −$1,500.", false)
+	if cash < -1500:
+		end_run("You ran out of money.")
+	elif cash < 0:
+		message.emit("You're in the red. The bank stops at −$1,500.", false)
+
+# ------------------------------------------------------------------ special days
+
+func _morning_request(f: Fighter) -> Dictionary:
+	var d := days_to_fight(f)
+	if d == 0:
+		return {}
+	if d == 2 and int(f.booking.tier) >= 1:
+		return _make_event(f, "press_conference")
+	if today < 3 or d == 1 or today - f.last_event < 4:
+		return {}
+	if rng.randf() < 0.05 * f.trait_mult("asks") * (1.6 if f.mood < 45.0 else 1.0):
+		var r: Array = Data.people.requests
+		return {"kind": "dayoff", "name": "Day off", "text": r[rng.randi() % r.size()].text}
+	if rng.randf() < 0.08 + 0.10 * f.fame():
+		var bag := []
+		for id in Data.events:
+			for i in int(Data.events[id].chance):
+				bag.append(id)
+		return _make_event(f, bag[rng.randi() % bag.size()])
+	return {}
+
+func _make_event(f: Fighter, id: String) -> Dictionary:
+	var e: Dictionary = Data.events[id]
+	var pay_day := int(snappedf(float(e.get("cash", 0)) * (1.0 + 7.0 * f.fame()), 10.0))
+	var pool: Array = range(Data.questions[e.questions].size())
+	var picked := []
+	for i in 3:
+		picked.append(pool.pop_at(rng.randi() % pool.size()))
+	return {"kind": e.kind, "id": id, "name": e.name, "text": String(e.text) % ("$%d" % pay_day) if pay_day > 0 else e.text, "cash": pay_day, "required": e.get("required", false), "questions": picked}
+
+## The three questions of a special day, ready to show.
+func event_questions(r: Dictionary) -> Array:
+	var pool: Array = Data.questions[Data.events[r.id].questions]
+	return r.questions.map(func(i: Variant) -> Dictionary: return pool[int(i)])
+
+func decline(f: Fighter) -> void:
+	if f.request.is_empty() or f.request.get("required", false):
+		return
+	if f.request.kind == "dayoff":
+		change_trust(f, -9.0)
+		_apply(f, {"mood": -10.0})
+	f.last_event = today
+	f.request = {}
+	_advance()
+
+## What one answer is worth to him, in real numbers.
+func answer_effects(f: Fighter, answer: Dictionary) -> Dictionary:
+	var out := {}
+	for k in ["energy", "health", "mood", "trust"]:
+		if answer.has(k): out[k] = float(answer[k])
+	if answer.has("fans"): out["fans"] = fan_gain(f, float(answer.fans))
+	if answer.has("cash"): out["cash"] = int(snappedf(float(answer.cash) * (1.0 + 7.0 * f.fame()), 10.0))
+	return out
+
+## Spends the whole day on the request. answers holds one chosen answer per question.
+func take_special_day(f: Fighter, answers: Array = []) -> void:
+	var r := f.request
+	if r.is_empty():
+		return
+	var effects := []
+	if r.kind == "dayoff":
+		effects = [{"mood": 22.0, "trust": 7.0, "energy": 16.0, "health": 4.0}]
+	else:
+		effects = [{"cash": int(r.cash), "energy": -12.0, "fans": fan_gain(f, 4.0)}]
+		for a in answers:
+			effects.append(answer_effects(f, a))
+	var earned := 0
+	for e in effects:
+		_apply(f, e)
+		earned += int(e.get("cash", 0))
+	if earned != 0:
+		pay(r.name, earned)
+	f.today.picks.append(r.name)
+	f.used = 100
+	f.action = "social"
+	f.request = {}
+	f.last_event = today
+	f.day_over = true
+	_advance()
 
 func _mood_bonus() -> float:
 	var m := 0.0
@@ -428,39 +529,31 @@ func weekly_income() -> int:
 
 func weekly_wages() -> int:
 	var n := 0
-	for id in staff:
+	for id in corner:
 		n += int(Data.staff[id].wage)
 	return n
 
 func weekly_rent() -> int:
 	return 220 + (180 if upgrades.has("lease") else 0)
 
+func weekly_food() -> int:
+	var n := 0
+	for f in roster:
+		n += int(Data.food[f.food].day) * 7
+	return n
+
 func _weekly_bills() -> void:
 	pay("Gym members", weekly_income())
 	pay("Staff wages", -weekly_wages())
 	pay("Rent", -weekly_rent())
+	pay("Food", -food_bill)
+	food_bill = 0
 
 func pay(text: String, amount: int) -> void:
 	cash += amount
 	ledger.append({"day": day(), "text": text, "amount": amount})
 	if ledger.size() > 60:
 		ledger.pop_front()
-
-func answer_request(f: Fighter, yes: bool) -> void:
-	if f.request.is_empty():
-		return
-	f.request = {}
-	if yes:
-		change_trust(f, 5.0)
-		if blocked(f, "day_off") == "":
-			start_action(f, "day_off")
-			return
-		message.emit("No time today, but he appreciates it.", true)
-	else:
-		change_trust(f, -9.0)
-		f.mood = maxf(0.0, f.mood - 10.0 * f.trait_mult("mood_loss"))
-	save_run()
-	changed.emit()
 
 func lose_fighter(f: Fighter, why: String) -> void:
 	roster.erase(f)
@@ -527,41 +620,68 @@ func buy_upgrade(id: String) -> bool:
 	return true
 
 func hire(id: String) -> bool:
-	if staff.has(id) or cash < int(Data.staff[id].wage):
+	if staff.has(id) or Data.staff[id].skill != "" or cash < int(Data.staff[id].wage):
 		return false
 	pay("Signed " + String(Data.staff[id].name), -int(Data.staff[id].wage))
 	staff.append(id)
-	if corner.size() < MAX_SEATS:
-		corner.append(id)
 	save_run()
 	changed.emit()
 	return true
 
 func release(id: String) -> void:
 	staff.erase(id)
-	corner.erase(id)
-	for f in roster:
-		if f.coach == id:
-			f.coach = ""
-			f.auto = false
 	save_run()
 	changed.emit()
 
-func set_coach(f: Fighter, id: String, auto: bool) -> void:
-	f.coach = id
-	f.auto = auto and id != ""
-	save_run()
-	changed.emit()
-	if f.auto:
-		advance()
+func head_blocked(id: String) -> String:
+	if id == head:
+		return "Your head coach"
+	if roster.any(func(f: Fighter) -> bool: return f.camp.has(id)):
+		return "Busy in a camp"
+	if cash < int(Data.staff[id].wage):
+		return "Not enough cash"
+	return ""
 
-func toggle_corner(id: String) -> void:
-	if corner.has(id):
-		corner.erase(id)
-	elif corner.size() < MAX_SEATS:
-		corner.append(id)
+func set_head(id: String, free := false) -> bool:
+	if not free:
+		if head_blocked(id) != "":
+			return false
+		pay("Signed " + String(Data.staff[id].name), -int(Data.staff[id].wage))
+	head = id
 	save_run()
 	changed.emit()
+	return true
+
+func set_auto(f: Fighter, on: bool) -> void:
+	f.auto = on
+	save_run()
+	changed.emit()
+
+func set_food(f: Fighter, id: String) -> void:
+	f.food = id
+	save_run()
+	changed.emit()
+
+func camp_fee(f: Fighter, id: String) -> int:
+	return int(snappedf(float(Data.staff[id].wage) * float(Data.orgs[int(f.booking.tier)].camp_fee), 5.0))
+
+func camp_blocked(f: Fighter, id: String) -> String:
+	if f.camp.has(id):
+		return "In camp"
+	if f.camp.size() >= MAX_CAMP:
+		return "Camp is full"
+	if cash < camp_fee(f, id):
+		return "Not enough cash"
+	return ""
+
+func hire_camp(f: Fighter, id: String) -> bool:
+	if f.booking.is_empty() or id == head or camp_blocked(f, id) != "":
+		return false
+	pay("%s, camp fee" % Data.staff[id].name, -camp_fee(f, id))
+	f.camp.append(id)
+	save_run()
+	changed.emit()
+	return true
 
 ## Three stats plus chemistry. This is what the corner brings to the fight.
 func corner_stats(ids: Array = corner) -> Dictionary:
@@ -614,6 +734,7 @@ func _make_offer(f: Fighter, slot: int) -> Dictionary:
 	opp.losses = rng.randi_range(0, 2 + opp.wins / 3)
 	var hard := inverse_lerp(-6.0, 7.0, target - base)
 	var purse := int(snappedf(lerpf(float(org.purse[0]), float(org.purse[1]), clampf(hard, 0.0, 1.0)), 50.0))
+	purse = int(snappedf(purse * (1.0 + 0.6 * f.fame()), 50.0))
 	var title := int(org.tier) >= 1 and slot == 2 and f.wins >= int(org.wins) + 3
 	var est := estimate(f, opp)
 	return {"fighter": f.id, "opponent": opp, "org": org.name, "tier": org.tier, "rounds": 5 if title else int(org.rounds),
@@ -636,6 +757,7 @@ func accept_offer(o: Dictionary) -> void:
 	var f := fighter_by_id(int(o.fighter))
 	f.booking = o
 	f.scouted = 0.0
+	f.camp = []
 	f.camp_counts = {}
 	f.camp_buffs = []
 	offers = offers.filter(func(x: Dictionary) -> bool: return x.fighter != o.fighter)
@@ -674,6 +796,8 @@ func finish_fight(f: Fighter, res: Dictionary) -> Dictionary:
 		f.stats[k] = minf(f.potential[k], f.stats[k] + g)
 		learned[k] = g
 	var took: float = res.stats[0].damage_taken
+	var crowd := fan_gain(f, (8.0 if won else 2.0) * (1.5 if won and res.method in ["KO", "TKO", "Submission"] else 1.0) * (1.0 + int(b.tier)))
+	f.fans += crowd
 	f.health = clampf(f.health - took * 0.62, 5.0, 100.0)
 	f.energy = 22.0
 	f.sharp = clampf(f.sharp + 10.0, 0.0, 100.0)
@@ -687,23 +811,28 @@ func finish_fight(f: Fighter, res: Dictionary) -> Dictionary:
 	f.remember_stats()
 	var entry := {"opponent": opp.full_name(), "won": won, "method": res.method, "round": res.round, "time": res.time, "org": b.org, "day": day()}
 	f.log.append(entry)
-	var out := {"won": won, "entry": entry, "money": cash - before, "purse": purse, "trust": trust, "learned": learned, "health": f.health, "title": b.title and won, "res": res}
+	var out := {"won": won, "entry": entry, "money": cash - before, "purse": purse, "trust": trust, "learned": learned, "health": f.health, "fans": crowd, "title": b.title and won, "res": res}
 	if b.title and won and int(b.tier) >= 3:
 		champion = true
 	f.booking = {}
 	f.scouted = 0.0
 	f.camp_buffs = []
 	f.camp_counts = {}
-	f.action = ""
+	f.camp = []
 	f.request = {}
-	_move_clock((day() + 1) * DAY + 10 * 60)
-	f.busy_until = now
-	f.last_trained = now
+	f.idle_days = 0
+	_fresh_day(f)
+	f.today["fight"] = true
+	f.day_over = true
+	f.used = 100
 	if active:
 		if f.trust <= 0.0:
 			lose_fighter(f, "%s has fired you." % f.full_name())
 		refresh_offers()
-		save_run()
+		if due_fighter() == null:
+			_advance()
+		else:
+			save_run()
 	changed.emit()
 	return out
 
@@ -722,20 +851,24 @@ func save_run() -> void:
 		var d := f.to_dict()
 		d.booking = pack.call(f.booking)
 		fs.append(d)
-	var data := {"version": 1, "now": now, "cash": cash, "ledger": ledger, "upgrades": upgrades, "staff": staff, "corner": corner, "roster": fs, "selected": selected,
-		"offers": offers.map(pack), "next_id": next_id, "fights_total": fights_total, "champion": champion, "last_day": last_day}
+	var data := {"version": SAVE_VERSION, "today": today, "cash": cash, "ledger": ledger, "upgrades": upgrades, "staff": staff, "head": head, "food_bill": food_bill, "roster": fs, "selected": selected,
+		"offers": offers.map(pack), "next_id": next_id, "fights_total": fights_total, "champion": champion}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return not _read_save().is_empty()
+
+func _read_save() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return d if d is Dictionary and int(d.get("version", 0)) == SAVE_VERSION else {}
 
 func load_run() -> bool:
-	if not has_save():
-		return false
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if not d is Dictionary or int(d.get("version", 0)) != 1:
+	var d := _read_save()
+	if d.is_empty():
 		return false
 	rng.randomize()
 	var unpack := func(o: Dictionary) -> Dictionary:
@@ -744,8 +877,8 @@ func load_run() -> bool:
 			for k in ["fighter", "day", "purse", "bonus", "rounds", "tier"]:
 				o[k] = int(o[k])
 		return o
-	now = int(d.now); cash = int(d.cash); ledger = d.ledger; upgrades = d.upgrades; staff = d.staff; corner = d.corner
-	next_id = int(d.next_id); fights_total = int(d.fights_total); champion = d.champion; last_day = int(d.last_day)
+	today = int(d.today); cash = int(d.cash); ledger = d.ledger; upgrades = d.upgrades; staff = d.staff; head = d.head; food_bill = int(d.food_bill)
+	next_id = int(d.next_id); fights_total = int(d.fights_total); champion = d.champion
 	roster = []
 	for x in d.roster:
 		var f := Fighter.from_dict(x)

@@ -46,7 +46,7 @@ func _desk() -> void:
 
 func _menus() -> void:
 	var f := _begin()
-	for m in ["train", "recover", "phone", "gym", "corner", "money"]:
+	for m in ["train", "life", "food", "phone", "gym", "corner", "money"]:
 		main.open_menu(m)
 		await _frames(26)
 		await _snap("menu_" + m)
@@ -55,7 +55,11 @@ func _menus() -> void:
 	Game.accept_offer(Game.offers[1])
 	f.scouted = 40.0
 	f.camp_buffs = ["clear_head", "strong_hips"]
-	for m in ["fighter", "scout", "phone"]:
+	Game.hire_camp(f, "duda")
+	Game.hire_camp(f, "cho")
+	f.picks = ["boxing", "cook"]
+	f.used = 40
+	for m in ["camp", "train", "life", "fighter", "scout", "phone"]:
 		main.open_menu(m)
 		await _frames(26)
 		await _snap("menu2_" + m)
@@ -196,15 +200,31 @@ func _screens() -> void:
 		await _snap("s1_" + c)
 		await _frames(50)
 	main._refresh()
-	f.request = {"id": "birthday", "text": "It's Dana's birthday. Can I have the day off?", "hours": 8, "day": 0}
+	f.request = Game._make_event(f, "sponsor_gloves")
 	main._refresh()
 	await _frames(4)
 	await _snap("s2_ask")
+	Screens.special_day(main.layer, f, func(_a: Array) -> void: pass)
+	await _frames(12)
+	await _snap("s2b_event")
+	for c in main.layer.get_children(): c.queue_free()
+	Screens.head_coach(main.layer, f, func(_a: String) -> void: pass)
+	await _frames(12)
+	await _snap("s2c_head")
+	for c in main.layer.get_children(): c.queue_free()
 	f.request = {}
 	main._refresh()
-	Screens.report(main.layer, f, {"action": "spar", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "auto": false}, func() -> void: pass)
+	Screens.report(main.layer, f, {"action": "boxing", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "auto": false}, func() -> void: pass)
 	await _frames(6)
 	await _snap("s3_report")
+	for c in main.layer.get_children(): c.queue_free()
+	for id in ["boxing", "cook", "open", "stream"]: Game._perform(f, id)
+	main._reports.clear()
+	f.today.notes.append({"text": "Camp buff earned: Slick", "good": true})
+	f.today.merge({"day": 0, "auto": false, "nutrition": "OK", "to": {"energy": 72.0, "health": 98.0, "mood": 64.0, "trust": 61.0}})
+	Screens.day_report(main.layer, f, f.today, func() -> void: pass)
+	await _frames(12)
+	await _snap("s3b_day")
 	for c in main.layer.get_children(): c.queue_free()
 	var out2 := Game.finish_fight(f, Game.make_fight(f).run_to_end())
 	Screens.fight_result(main.layer, f, out2, func() -> void: pass)
@@ -219,7 +239,7 @@ func _screens() -> void:
 	main._refresh()
 	await _frames(12)
 	await _snap("s5_big_gym")
-	for id in ["duda", "rosa", "cho", "amado"]: Game.hire(id)
+	Game.hire("rosa")
 	main.open_menu("corner")
 	await _frames(12)
 	await _snap("s6_corner")

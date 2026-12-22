@@ -15,7 +15,9 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 ## How to play
 
 - Tap an object on the desk to open it. Red **Train** is where most days start.
-- Pick up the **Phone** to book a fight. The clock only moves when your fighter does something.
+- Pick up the **Phone** to book a fight. Then hire up to three camp coaches for it.
+- Every fighter has 100% of a day. A coach session takes 25%, everyday things in **Life** take 15%. The day ends when nothing else fits, or when you press **End day**.
+- Your head coach trains one art for free. Everything else needs a camp coach.
 - Press and **hold** a picture for the full numbers.
 - On fight night your corner works on its own. The only thing you can do is hold **Throw in the towel**.
 - The run ends if you go broke, or lose your last fighter.
@@ -24,8 +26,8 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 
 | Folder | What's in it |
 |---|---|
-| `data/` | Actions, staff, upgrades, buffs, moves, promotions. **Add content here first**, most of it needs no code |
-| `core/` | The rules: `game.gd` (clock, money, roster), `fight_sim.gd` (who wins), `fighter.gd`. No visuals |
+| `data/` | Actions, staff, food, special days, upgrades, buffs, moves, promotions. **Add content here first**, most of it needs no code |
+| `core/` | The rules: `game.gd` (days, money, roster), `fight_sim.gd` (who wins), `fighter.gd`. No visuals |
 | `fight/` | Shows a fight: arena, camera, moves, corner scenes |
 | `gym/` | The live gym behind the window, upgrades, training clips |
 | `desk/`, `ui/` | The desk, menus and the shared look (`ui/kit.gd`) |

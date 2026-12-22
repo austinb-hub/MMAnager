@@ -2,7 +2,7 @@ class_name PhoneMenu
 extends Menu
 ## Fight offers, or the fight you already took.
 
-signal start(id: String)
+signal camp
 
 var _sel := 0
 var _mine: Array = []
@@ -19,7 +19,7 @@ func build() -> void:
 		var r: Array = Game.estimate_range(f, o.estimate)
 		items.append({"title": opp.last_name, "look": opp.look, "picture": Kit.pic("up_lights"),
 			"facts": ["Win %d–%d%%" % r, Kit.money(o.purse), "%d days" % (int(o.day) - Game.day()), "Title fight" if o.title else opp.style.capitalize()],
-			"rows": [["Record", opp.record()], ["Style", opp.style.capitalize()], ["Age", str(opp.age)], ["Promotion", o.org], ["Date", Game.date_text(o.day)], ["Rounds", str(o.rounds)], ["Purse", Kit.money(o.purse)], ["Win bonus", Kit.money(o.bonus)], ["Your chance", "%d–%d%%" % r]]})
+			"rows": [["Record", opp.record()], ["Style", opp.style.capitalize()], ["Age", str(opp.age)], ["Promotion", o.org], ["Date", Game.date_text(o.day)], ["Rounds", str(o.rounds)], ["Purse", Kit.money(o.purse)], ["Win bonus", Kit.money(o.bonus)], ["Bonus for fans", "+%d%%" % roundi(60.0 * f.fame())], ["Your chance", "%d–%d%%" % r]]})
 	if items.is_empty():
 		body.add_child(Kit.at(Kit.label("No calls yet. Give it a day or two.", 44, "title"), 110, 380))
 		return
@@ -39,7 +39,7 @@ func _on_chosen(i: int) -> void:
 	var b := go_button("Take it", "%s, %s" % [o.opponent.last_name, Game.date_text(o.day)], func() -> void:
 		Game.accept_offer(o)
 		Sfx.play("good", -6.0)
-		rebuild())
+		camp.emit())
 	b.name = "Go"
 
 func _booked(f: Fighter) -> void:
@@ -57,6 +57,5 @@ func _booked(f: Fighter) -> void:
 		y += 46.0
 	var r: Array = Game.estimate_range(f, o.estimate)
 	mid.add_child(Kit.at(Kit.label("Chance to win %d–%d%%" % r, 31, "bold", Kit.GOLD), 74, y))
-	mid.add_child(Kit.at(Kit.label("Watch his tape to sharpen this", 22, "text"), 62, y + 44))
-	if d == 0:
-		go_button("Go", "Head to the arena\nNo more training today", func() -> void: start.emit("arena"))
+	mid.add_child(Kit.at(Kit.label("Study him to sharpen this", 22, "text"), 62, y + 44))
+	go_button("Camp", "%d of %d coaches hired\nAdd another" % [f.camp.size(), Game.MAX_CAMP], func() -> void: camp.emit(), f.camp.size() >= Game.MAX_CAMP)

@@ -25,18 +25,26 @@ var losses := 0
 var log: Array = []                 ## finished fights, newest last
 var history := {}                   ## stat id -> last values, for the graphs
 
-var action := ""                    ## what he is doing now, "" when free
-var action_from := 0
-var busy_until := 0
-var last_trained := 0
+var used := 0                       ## share of today already spent, 0..100
+var day_over := false
+var action := ""                    ## the last thing he did today, "" in the morning
+var picks: Array = []               ## action ids done today
+var today := {}                     ## running totals for the day's report
+var idle_days := 0                  ## days in a row without training
 
-var coach := ""                     ## staff id in charge, "" when you decide
-var auto := false                   ## the coach picks his sessions
+var nutrition := 40.0
+var food := "takeaway"              ## id in data/food.json
+var meals := 0                      ## days of home cooking left in the fridge
+var fans := 100.0
+
+var auto := false                   ## the head coach picks his days
 var booking := {}                   ## the next fight, {} when none
 var scouted := 0.0
+var camp: Array = []                ## staff ids hired for this fight
 var camp_counts := {}               ## buff id -> sessions done this camp
 var camp_buffs: Array = []
-var request := {}                   ## waiting time off request
+var request := {}                   ## time off or a special day, waiting for your answer
+var last_event := 0
 
 func full_name() -> String:
 	return first_name + " " + last_name
@@ -50,8 +58,18 @@ func rating() -> float:
 		total += stats[k]
 	return total / Data.STAT_IDS.size()
 
-func is_free(now: int) -> bool:
-	return action == "" or busy_until <= now
+func left() -> int:
+	return 0 if day_over else 100 - used
+
+## 0 for an unknown, 1 for a star with 100,000 fans.
+func fame() -> float:
+	return clampf(log(maxf(fans, 100.0) / 100.0) / log(1000.0), 0.0, 1.0)
+
+func nutrition_word() -> String:
+	return ["Poor", "OK", "Good", "Great"][nutrition_level()]
+
+func nutrition_level() -> int:
+	return 0 if nutrition < 35.0 else (1 if nutrition < 60.0 else (2 if nutrition < 85.0 else 3))
 
 func trait_mult(key: String) -> float:
 	var m := 1.0

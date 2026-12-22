@@ -9,7 +9,7 @@ var fight: Fight
 var menu: Menu
 var _skip := false
 var _filming := false
-var _reports: Array = []
+var _reports: Array = []      ## [fighter, report, whole day?], shown one at a time
 var _fade: ColorRect
 
 func _ready() -> void:
@@ -21,6 +21,8 @@ func _ready() -> void:
 	ui.add_child(desk)
 	desk.opened.connect(open_menu)
 	desk.pick_fighter.connect(_sign_another)
+	desk.end_day.connect(_end_day)
+	desk.answered.connect(_answer)
 	layer = Control.new()
 	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -34,9 +36,9 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(_fade)
 	Game.changed.connect(_refresh)
-	Game.action_done.connect(func(f: Fighter, r: Dictionary) -> void: _reports.append([f, r]))
+	Game.action_done.connect(func(f: Fighter, r: Dictionary) -> void: _reports.append([f, r, false]))
+	Game.day_done.connect(func(f: Fighter, r: Dictionary) -> void: _reports.append([f, r, true]))
 	Game.message.connect(func(t: String, good: bool) -> void: desk.toast(t, good))
-	Game.fight_due.connect(func(f: Fighter) -> void: _fight_night.call_deferred(f))
 	Game.run_over.connect(func(why: String) -> void: _over.call_deferred(why, false))
 	Sfx.loop("room", -22.0)
 	_new_run_screen()
@@ -57,6 +59,7 @@ func _refresh() -> void:
 		gym.update_people()
 
 func _new_run_screen() -> void:
+	_reports.clear()
 	desk.visible = false
 	var can := Game.has_save()
 	Game.new_run()
@@ -64,14 +67,15 @@ func _new_run_screen() -> void:
 	var cont := func() -> void:
 		scr[0].queue_free()
 		if Game.load_run():
-			_refresh()
-			Game.advance()
+			_carry_on()
 		else:
 			_new_run_screen()
 	scr[0] = Screens.prospects(layer, func(i: int) -> void:
-		Game.sign_prospect(i)
-		_refresh()
-		desk.toast("Pick up the phone to book a fight", true), cont if can else Callable())
+		var f := Game.sign_prospect(i)
+		Screens.head_coach(layer, f, func(id: String) -> void:
+			Game.set_head(id, true)
+			_refresh()
+			desk.toast("Pick up the phone to book a fight", true)), cont if can else Callable())
 
 func _sign_another() -> void:
 	if menu:
@@ -96,37 +100,50 @@ func open_menu(what: String) -> void:
 			m.menu = "train"
 			menu = m
 			layer.add_child(m)
-			m.open("Train", Kit.RED, _advice(f), "Hold a picture for the full numbers.")
+			m.open("Train", Kit.RED, _advice(f), "Hold a picture for the full numbers." if not f.booking.is_empty() else "Book a fight to bring in camp coaches.")
 			m.start.connect(_do)
-		"recover":
+		"life":
 			var m := ActionMenu.new()
-			m.menu = "recover"
+			m.menu = "life"
 			menu = m
 			layer.add_child(m)
-			m.open("Recover", Color("2f7f78"), _advice(f), "Hold a picture for the full numbers.")
+			m.open("Life", Color("2f7f78"), "Nutrition: %s. %s" % [f.nutrition_word(), "%d day%s of home cooking left." % [f.meals, "" if f.meals == 1 else "s"] if f.food == "cook" else "On %s." % String(Data.food[f.food].name).to_lower()], "Hold a picture for the full numbers.")
 			m.start.connect(_do)
+			m.food.connect(_swap_menu.bind("food"))
+		"food":
+			menu = FoodMenu.new()
+			layer.add_child(menu)
+			menu.open("Food", Kit.GREEN, "Good food means better sleep, faster healing and better training.")
+		"camp":
+			menu = CampMenu.new()
+			layer.add_child(menu)
+			menu.open("Camp", Kit.RED, "%s is a %s. Pick up to three coaches for this fight." % [f.booking.opponent.last_name, f.booking.opponent.style], "One fee each. %s trains him for free." % Data.staff[Game.head].name)
 		"phone":
 			var m := PhoneMenu.new()
 			menu = m
 			layer.add_child(m)
-			m.start.connect(_do)
+			m.camp.connect(_swap_menu.bind("camp"))
 			menu.open("Phone", Kit.RED, "" if not f.booking.is_empty() else "%d calls for %s. The hard ones pay." % [Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id).size(), f.first_name], "" if not f.booking.is_empty() else "Hold a picture for the details.")
 		"scout":
 			var m := ScoutMenu.new()
 			menu = m
 			layer.add_child(m)
-			m.open("Scout", Color("1F4E96"), "Study 60% of his tape to earn a camp buff.")
+			m.open("Scout", Color("1F4E96"), "Know 60% of him to earn a camp buff.")
 			m.start.connect(_do)
 		"fighter":
 			var m := FighterMenu.new()
 			menu = m
 			layer.add_child(m)
 			m.open(f.last_name, Kit.RED)
-			m.start.connect(_do)
 		"corner":
-			menu = CornerMenu.new()
-			layer.add_child(menu)
-			menu.open("Corner", Kit.RED, "Pick three for fight night. They work on their own once the bell goes.")
+			var m := CornerMenu.new()
+			menu = m
+			layer.add_child(m)
+			m.open("Corner", Kit.RED, "They work on their own once the bell goes.")
+			m.hire.connect(func() -> void:
+				_swap_menu("gym")
+				(menu as GymMenu).tab = "staff"
+				menu.rebuild())
 		"gym":
 			var m := GymMenu.new()
 			menu = m
@@ -142,9 +159,14 @@ func open_menu(what: String) -> void:
 			menu = null
 			_refresh())
 
+func _swap_menu(what: String) -> void:
+	menu.queue_free()
+	menu = null
+	open_menu(what)
+
 func _advice(f: Fighter) -> String:
-	var who := "Hank" if Game.staff.has("hank") else f.first_name
-	if f.energy < 30.0: return "%s says: “He's running on fumes. Put him to bed.”" % who
+	var who := String(Data.staff[Game.head].name).trim_prefix("Dr. ").split(" ")[0]
+	if f.energy < 30.0: return "%s says: “He's running on fumes. Let him rest.”" % who
 	if f.health < 50.0: return "%s says: “He's banged up. Look after him.”" % who
 	var d := Game.days_to_fight(f)
 	if d >= 0 and d <= 2: return "%s says: “Too late to get better. Get him fresh.”" % who
@@ -162,21 +184,41 @@ func _do(id: String) -> void:
 		menu.queue_free()
 		menu = null
 	_filming = true
-	_reports.clear()
 	desk.visible = false
-	var clip: String = Data.actions[id].get("clip", "")
-	if clip in ["bag", "kicks", "spar", "wrestle", "run", "rest", "ice"]:
+	var clips: Array = Data.actions[id].get("clips", [])
+	if id == "physio" and not Game.upgrades.has("ice_bath"):
+		clips = ["rest"]
+	if not clips.is_empty():
 		_skip = false
 		var tap := _tap_catcher(f, id)
 		await fade_to(0.0, 0.01)
-		await gym.film(f, clip, func() -> bool: return _skip)
+		await gym.film(f, clips[randi() % clips.size()], func() -> bool: return _skip)
 		tap.queue_free()
 	else:
-		await fade_to(1.0, 0.25)
-		fade_to(0.0, 0.35)
+		await fade_to(1.0, 0.2)
+		fade_to(0.0, 0.3)
 	_filming = false
 	Game.start_action(f, id)
-	_show_reports()
+	_carry_on()
+
+func _end_day() -> void:
+	if menu != null or _filming or fight != null or Game.current() == null:
+		return
+	Game.end_day(Game.current())
+	_carry_on()
+
+func _answer(yes: bool) -> void:
+	var f := Game.current()
+	if not yes:
+		Game.decline(f)
+		_carry_on()
+	elif f.request.kind == "dayoff":
+		Game.take_special_day(f)
+		_carry_on()
+	else:
+		Screens.special_day(layer, f, func(answers: Array) -> void:
+			Game.take_special_day(f, answers)
+			_carry_on())
 
 func _tap_catcher(f: Fighter, id: String) -> Control:
 	var c := Control.new()
@@ -186,24 +228,51 @@ func _tap_catcher(f: Fighter, id: String) -> Control:
 	var s := Slab.new(Kit.RED)
 	c.add_child(Kit.at(s, -30, 790, 90 + Kit.font("title").get_string_size(String(Data.actions[id].name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x + 40, 84))
 	s.add_child(Kit.at(Kit.label(Data.actions[id].name, 58, "title"), 66, 10))
-	c.add_child(Kit.at(Kit.label("%s, %s to %s. Tap to skip" % [f.first_name, Game.clock_text(), Game.clock_text(Game.now + Game.action_minutes(Data.actions[id]))], 24, "bold"), s.size.x + 4, 822))
+	var coach := Game.coach_for(f, id)
+	c.add_child(Kit.at(Kit.label("%s%s. Tap to skip" % [f.first_name, " with " + Data.staff[coach].name if coach != "" else ""], 24, "bold"), s.size.x + 4, 822))
 	c.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
 			_skip = true)
 	return c
 
-## Shows results one at a time. Coach-run sessions only get a small note.
-func _show_reports() -> void:
+## Shows what happened, then the next thing that needs you: a report, a fight, or the desk.
+## Ordinary sessions only pop up on the desk. Injuries, breakthroughs and buffs stop you.
+func _carry_on() -> void:
 	_refresh()
 	if fight != null or not Game.active:
 		return
 	while not _reports.is_empty():
 		var r: Array = _reports.pop_front()
+		if r[2]:
+			if r[1].has("fight"):
+				continue
+			if r[1].auto:
+				desk.toast("%s: %s" % [r[0].first_name, ", ".join(r[1].picks)], true)
+				continue
+			Screens.day_report(layer, r[0], r[1], _carry_on)
+			return
 		if r[1].auto:
-			desk.toast("%s: %s done" % [r[0].first_name, Data.actions[r[1].action].name], true)
 			continue
-		Screens.report(layer, r[0], r[1], _show_reports)
-		return
+		if not r[1].notes.is_empty() or r[1].has("buff"):
+			Screens.report(layer, r[0], r[1], _carry_on)
+			return
+		if _reports.is_empty():
+			desk.toast(_summary(r[1]), true)
+	var due := Game.due_fighter()
+	if due:
+		_fight_night(due)
+
+func _summary(r: Dictionary) -> String:
+	var parts := []
+	for k in r.gains:
+		parts.append("%s +%.1f" % [Data.stat_name(k), r.gains[k]])
+	if r.has("scouted"): parts.append("%d%% known" % roundi(r.scouted))
+	if r.fans != 0: parts.append("%+d fans" % r.fans)
+	if r.cash != 0: parts.append(("+" if r.cash > 0 else "") + Kit.money(r.cash))
+	if parts.is_empty() or r.gains.is_empty():
+		for k in ["health", "trust", "mood", "energy"]:
+			if absf(r[k]) >= 1.0 and parts.size() < 3: parts.append("%s %+d" % [String(k).capitalize(), roundi(r[k])])
+	return ",  ".join(parts)
 
 # ------------------------------------------------------------------ fight night
 
@@ -243,8 +312,7 @@ func _fight_done(f: Fighter, res: Dictionary) -> void:
 		if Game.champion and out.title:
 			_over("%s is champion of the world." % f.full_name(), true)
 		else:
-			Game.advance()
-			_refresh())
+			_carry_on())
 
 func _over(why: String, won: bool) -> void:
 	if fight != null:
@@ -254,7 +322,6 @@ func _over(why: String, won: bool) -> void:
 		menu = null
 	Screens.run_over(layer, why, won, func() -> void:
 		if won:
-			Game.advance()
-			_refresh()
+			_carry_on()
 		else:
 			_new_run_screen())

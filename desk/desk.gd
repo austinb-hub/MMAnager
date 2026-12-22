@@ -4,9 +4,11 @@ extends Control
 ## Object positions come from desk/spots.json, written by the same script that renders the picture.
 
 signal opened(what: String)
+signal end_day
+signal answered(yes: bool)
 signal pick_fighter
 
-const LABELS := {"training": "Train", "phone": "Phone", "cal": "", "recovery": "Recover", "money": "Money", "scouting": "Scout", "team": "Corner team", "gym": "Gym"}
+const LABELS := {"training": "Train", "phone": "Phone", "cal": "", "recovery": "Life", "money": "Money", "scouting": "Scout", "team": "Corner", "gym": "Gym"}
 
 var _spots := {}
 var _tags := {}
@@ -16,6 +18,9 @@ var _fight_n: Label
 var _fight_t: Label
 var _bubble: Control
 var _bubble_text: Label
+var _yes: Slab
+var _no: Slab
+var _end: Slab
 var _roster: Control
 var _toast_y := 0
 var _glow: TextureRect
@@ -70,6 +75,9 @@ func _ready() -> void:
 	_hud = Hud.new()
 	add_child(_hud)
 	_hud.setup()
+	_end = Slab.button("End day", 30, Kit.GOLD, Kit.INK)
+	add_child(Kit.at(_end, 868, 826, 196, 64))
+	_end.pressed.connect(func() -> void: end_day.emit())
 
 func _make_spot(k: String) -> void:
 	var r: Array = _spots.areas[k]
@@ -97,7 +105,7 @@ func _make_spot(k: String) -> void:
 
 func _open(k: String) -> void:
 	Sfx.play("ui_tap", -8.0)
-	opened.emit({"training": "train", "recovery": "recover", "cal": "fighter", "scouting": "scout", "team": "corner"}.get(k, k))
+	opened.emit({"training": "train", "recovery": "life", "cal": "fighter", "scouting": "scout", "team": "corner"}.get(k, k))
 
 func _make_bubble() -> void:
 	_bubble = Control.new()
@@ -114,16 +122,16 @@ func _make_bubble() -> void:
 	_bubble.add_child(tail)
 	_bubble_text = Kit.wrap(Kit.label("", 21, "bold", Kit.INK), 180)
 	s.add_child(Kit.at(_bubble_text, 14, 10))
-	var yes := Slab.button("Go on", 25, Kit.GREEN)
-	s.add_child(Kit.at(yes, 6, 126, 104, 50))
-	yes.pressed.connect(func() -> void: _answer(true))
-	var no := Slab.button("No", 25, Kit.RED)
-	s.add_child(Kit.at(no, 110, 126, 88, 50))
-	no.pressed.connect(func() -> void: _answer(false))
+	_yes = Slab.button("Go on", 25, Kit.GREEN)
+	s.add_child(Kit.at(_yes, 6, 126, 104, 50))
+	_yes.pressed.connect(func() -> void: _answer(true))
+	_no = Slab.button("No", 25, Kit.RED)
+	s.add_child(Kit.at(_no, 110, 126, 88, 50))
+	_no.pressed.connect(func() -> void: _answer(false))
 
 func _answer(yes: bool) -> void:
 	_bubble.visible = false
-	Game.answer_request(Game.current(), yes)
+	answered.emit(yes)
 
 func refresh() -> void:
 	var f := Game.current()
@@ -135,6 +143,8 @@ func refresh() -> void:
 	_bubble.visible = not f.request.is_empty()
 	if _bubble.visible:
 		_bubble_text.text = f.request.text
+		_no.visible = not f.request.get("required", false)
+	_end.visible = not _bubble.visible and not f.day_over
 	var calls := Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id).size()
 	_badge.text = str(calls)
 	_badge.get_parent().visible = calls > 0 and f.booking.is_empty()
@@ -147,7 +157,7 @@ func refresh() -> void:
 		_fight.size.x = 250
 	else:
 		_fight_n.visible = true
-		_fight_n.text = str(d) if d > 0 else "7PM"
+		_fight_n.text = str(d) if d > 0 else "FIGHT"
 		var w := Kit.font("title").get_string_size(_fight_n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 86).x
 		_fight_t.text = ("DAYS TO\n" if d != 1 else "DAY TO\n") + String(f.booking.opponent.last_name).to_upper() if d > 0 else "TONIGHT\nv " + String(f.booking.opponent.last_name).to_upper()
 		_fight_t.position.x = 74 + w
@@ -165,14 +175,14 @@ func _draw_roster() -> void:
 	for i in Game.roster.size():
 		var f := Game.roster[i]
 		var on := i == Game.selected
-		var free := f.is_free(Game.now)
+		var free := not f.day_over
 		var s := Slab.new(Kit.GOLD if on else Kit.INK)
 		s.clickable = true
 		s.disabled = not free
 		var ink := Kit.INK if on else Kit.CREAM
 		_roster.add_child(Kit.at(s, x - 250, y, 250, 62))
 		s.add_child(Kit.at(Kit.label(f.last_name, 28, "title", ink), 26, 6))
-		var status := "Free now" if free else "%s until %s" % [Data.actions[f.action].name, Game.clock_text(f.busy_until)]
+		var status := "Coach picks" if f.auto else ("%d%% of day left" % f.left() if free else "Done for today")
 		s.add_child(Kit.at(Kit.label(status, 18, "bold", ink), 20, 35))
 		s.pressed.connect(func() -> void: Game.select(f))
 		y += 70.0

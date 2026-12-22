@@ -1,0 +1,60 @@
+{
+ "press": [
+  {"q": "What makes you different from everyone else out there?", "answers": [
+   {"text": "Nothing yet. I just turn up every day.", "tone": "Humble", "mood": 3, "trust": 2, "fans": 1},
+   {"text": "I'm the only one here with a good haircut.", "tone": "Funny", "mood": 5, "fans": 2},
+   {"text": "I'm better than all of them. Write that down.", "tone": "Trash talk", "fans": 4, "mood": -4}]},
+  {"q": "Who runs things, you or your manager?", "answers": [
+   {"text": "I'd be nowhere without my team.", "tone": "Humble", "trust": 5, "fans": 1},
+   {"text": "My mum, actually. We both report to her.", "tone": "Funny", "mood": 3, "trust": 1, "fans": 2},
+   {"text": "I do. Everybody else works for me.", "tone": "Trash talk", "fans": 3, "trust": -5}]},
+  {"q": "Your last session looked rough. Are you tired?", "answers": [
+   {"text": "It's hard work. I'm learning.", "tone": "Humble", "mood": 2, "trust": 1, "fans": 1},
+   {"text": "You should see the treadmill.", "tone": "Funny", "mood": 4, "fans": 2},
+   {"text": "Come down and hold the pads, then.", "tone": "Trash talk", "fans": 4, "energy": -4}]},
+  {"q": "Where will you be in a year?", "answers": [
+   {"text": "Still improving, I hope.", "tone": "Humble", "mood": 3, "fans": 1},
+   {"text": "On a beach. Then a cage. Then a beach.", "tone": "Funny", "mood": 5, "fans": 2},
+   {"text": "Holding a belt, looking for someone worth fighting.", "tone": "Trash talk", "fans": 5, "mood": -3}]},
+  {"q": "Some people say you were lucky to get here.", "answers": [
+   {"text": "Maybe. I'll keep earning it.", "tone": "Humble", "trust": 3, "fans": 1},
+   {"text": "Luck woke me up at six, did it?", "tone": "Funny", "mood": 3, "fans": 2},
+   {"text": "Some people can sign a contract and find out.", "tone": "Trash talk", "fans": 4, "mood": -4}]}
+ ],
+ "fight": [
+  {"q": "What do you think of your opponent?", "answers": [
+   {"text": "He's good. I've prepared properly.", "tone": "Humble", "trust": 2, "mood": 2, "fans": 1},
+   {"text": "Nice suit. Shame about the plan.", "tone": "Funny", "mood": 4, "fans": 2},
+   {"text": "He's going to sleep early.", "tone": "Trash talk", "fans": 5, "mood": -4}]},
+  {"q": "How does this fight end?", "answers": [
+   {"text": "With both of us healthy, and my hand up.", "tone": "Humble", "mood": 3, "fans": 1},
+   {"text": "With a very large dinner.", "tone": "Funny", "mood": 5, "fans": 2},
+   {"text": "First round. Don't be late to your seats.", "tone": "Trash talk", "fans": 5, "mood": -3}]},
+  {"q": "He says you've never faced anyone like him.", "answers": [
+   {"text": "He's right, and I can't wait.", "tone": "Humble", "trust": 2, "mood": 2, "fans": 1},
+   {"text": "True. Most of them were taller.", "tone": "Funny", "mood": 3, "fans": 3},
+   {"text": "He's about to wish that was still true.", "tone": "Trash talk", "fans": 5, "energy": -4}]},
+  {"q": "Any nerves?", "answers": [
+   {"text": "Of course. They keep me honest.", "tone": "Humble", "mood": 4, "trust": 2, "fans": 1},
+   {"text": "Only about parking.", "tone": "Funny", "mood": 5, "fans": 2},
+   {"text": "Ask him. He's the one sweating.", "tone": "Trash talk", "fans": 4, "mood": -3}]}
+ ],
+ "sponsor": [
+  {"q": "The photographer wants one more hour of shots.", "answers": [
+   {"text": "Stay for it.", "tone": "Extra money", "cash": 120, "energy": -14},
+   {"text": "Ten more minutes, then we're done.", "tone": "Meet halfway", "cash": 40, "energy": -5},
+   {"text": "Call it a day.", "tone": "Go home", "mood": 5, "trust": 2}]},
+  {"q": "They'd like him to read a slogan he hates.", "answers": [
+   {"text": "Read it with a smile.", "tone": "Play along", "cash": 100, "mood": -7},
+   {"text": "Let him write his own.", "tone": "Back him", "fans": 3, "mood": 5},
+   {"text": "Refuse on his behalf.", "tone": "Protect him", "trust": 6}]},
+  {"q": "Fans have turned up outside the shoot.", "answers": [
+   {"text": "Sign everything they've got.", "tone": "Give time", "fans": 5, "energy": -10},
+   {"text": "Wave, take one big photo.", "tone": "Keep it short", "fans": 2, "mood": 2},
+   {"text": "Sell signed gloves.", "tone": "Make money", "cash": 90, "fans": -1}]},
+  {"q": "The brand wants a sparring clip for its advert.", "answers": [
+   {"text": "Go three hard rounds.", "tone": "Real thing", "cash": 110, "fans": 2, "health": -7},
+   {"text": "Shadow box for the camera.", "tone": "Play safe", "cash": 40, "energy": -4},
+   {"text": "Show them a dance instead.", "tone": "Have fun", "fans": 2, "mood": 6}]}
+ ]
+}

@@ -118,10 +118,7 @@ func rebuild() -> void:
 	for c in _lights.get_children():
 		c.queue_free()
 	_put("bag_pro" if u.has("bag_pro") else "bag_old", Vector3(0.66, 0, -2.85))
-	if u.has("bag_two"):
-		_put("bag_pro", Vector3(-1.94, 0, -4.6))
-	else:
-		_put("bag_old", Vector3(-1.94, 0, -5.6)).scale = Vector3.ONE * 0.94
+	_put("bag_old", Vector3(-1.94, 0, -5.6)).scale = Vector3.ONE * 0.94
 	_put("treadmill", Vector3(-3.6, 0, -3.0), 0.6 + PI)
 	if u.has("treadmill_pro"):
 		_put("treadmill", Vector3(-4.8, 0, -3.5), 0.6 + PI)
@@ -215,7 +212,8 @@ func _environment() -> void:
 func _spot_for(f: Fighter) -> String:
 	if f.action == "":
 		return "bag" if f == Game.current() else "rest"
-	var clip: String = Data.actions[f.action].get("clip", "")
+	var clips: Array = Data.actions[f.action].get("clips", ["rest"])
+	var clip: String = clips[0]
 	return {"bag": "bag", "kicks": "bag", "spar": "spar", "wrestle": "wrestle", "run": "run", "rest": "rest", "ice": "ice"}.get(clip, "")
 
 ## Puts every fighter where he should be right now.
@@ -261,7 +259,7 @@ func _pose(a: Actor, spot: String, action: String) -> void:
 
 # ------------------------------------------------------------------ clips
 
-## Films about five seconds of the action. Returns early when skipped.
+## Films about three seconds of the action. Returns early when skipped.
 func film(f: Fighter, clip: String, skip: Callable) -> void:
 	for p in _people.values():
 		p.actor.visible = false
@@ -290,8 +288,8 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 	var drift := create_tween()
 	var side := (Vector3(s.look) - from).cross(Vector3.UP).normalized()
 	drift.tween_method(func(k: float) -> void:
-		cam.look_at_from_position(from + side * k * 0.55 + (Vector3(s.look) - from) * k * 0.08, s.look), -0.5, 0.5, 5.4)
-	var end := _t + 5.0
+		cam.look_at_from_position(from + side * k * 0.55 + (Vector3(s.look) - from) * k * 0.08, s.look), -0.35, 0.35, 3.4)
+	var end := _t + 3.0
 	match clip:
 		"spar":
 			await _film_spar(me, s, end, skip)
@@ -319,7 +317,7 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 				me.rotation.y = 0.0
 			else:
 				me.position.y = 0.12
-			while _t < end - 1.5 and not skip.call():
+			while _t < end - 0.8 and not skip.call():
 				await _tick(0.2, skip)
 		_:
 			me.play("bag_combo", 0.0)
