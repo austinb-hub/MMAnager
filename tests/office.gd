@@ -33,6 +33,11 @@ func _ready() -> void:
 	var training := office.tag_at(gym.cam, "training")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(training): bad.append("clipboard tag under the HUD or off screen")
 	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(-0.03, 0.77, -0.10))) != "training": bad.append("clipboard does not open training")
+	var scouting := office.tag_at(gym.cam, "scouting")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(scouting): bad.append("TV tag under the HUD or off screen")
+	for part: String in ["tv_screen", "tape_1"]:
+		var m := office.find_child(part, true, false) as MeshInstance3D
+		if office.pick(gym.cam, gym.cam.unproject_position(m.global_transform * m.get_aabb().get_center())) != "scouting": bad.append(part + " does not open scouting")
 	# the photos follow the team
 	Game.staff = []
 	office.refresh()
@@ -100,6 +105,9 @@ func _ready() -> void:
 	var off := get_viewport().get_texture().get_image()
 	off.save_png(out + "/office_lamp_off.png")
 	if light.material_override: bad.append("phone light stays on after the call")
+	var screen := office.find_child("tv_screen", true, false) as MeshInstance3D
+	var lit := Vector2i(gym.cam.unproject_position(screen.global_transform * screen.get_aabb().get_center()) * Vector2(on.get_size()) / size)
+	if absf(on.get_pixelv(lit).get_luminance() - off.get_pixelv(lit).get_luminance()) > 0.05: bad.append("TV screen changes with the desk lamp")
 	var under := Vector2i(gym.cam.unproject_position(Vector3(-0.55, 0.76, -0.39)) * Vector2(on.get_size()) / size)
 	if on.get_pixelv(under).get_luminance() < off.get_pixelv(under).get_luminance() * 1.1: bad.append("lamp does not light the desk")
 	print("office ok" if bad.is_empty() else "office FAILED: %s" % ", ".join(bad))

@@ -39,6 +39,9 @@ func _ready() -> void:
 	prints["calendar"] = _calendar.get_texture()
 	_report = FighterReport.page_viewport()
 	add_child(_report)
+	var tape := Kit.pic("tv_screen").get_image()
+	tape.generate_mipmaps()      # as the photos
+	prints["tv"] = ImageTexture.create_from_image(tape)
 	for f in ResourceLoader.list_directory(DIR):
 		if f.ends_with(".glb"):
 			var n: Node = load(DIR + f).instantiate()
@@ -115,7 +118,7 @@ func _pin_photos() -> void:
 			prints[key] = ImageTexture.create_from_image(pic)
 			_printed[key].set_shader_parameter("print", prints[key])
 
-## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>), office layer, a collider on every mesh.
+## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>, screen_<hex>_<key>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
 	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
 		spots[s.name.trim_prefix("spot_")] = s
@@ -124,7 +127,7 @@ func _dress(root: Node) -> void:
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, _ink(m.mesh.surface_get_material(i)))
 		var first := m.mesh.surface_get_material(0).resource_name if m.mesh.surface_get_material(0) else ""
-		if first.begins_with("room_") or first.begins_with("glow_"):
+		if first.begins_with("room_") or first.begins_with("glow_") or first.begins_with("screen_"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # or the ceiling shades the whole room, the bulb blocks its own lamp
 		var body := StaticBody3D.new()
 		body.collision_layer = LAYER
@@ -147,8 +150,13 @@ func _spot_of(n: Node) -> String:
 func _ink(was: Material) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://desk/office.gdshader")
-	_inks.append(mat)
 	var p := was.resource_name.split("_", true, 2) if was else PackedStringArray()
+	if p.size() > 2 and p[0] == "screen":      # not in _inks: it gives its own light, with the desk lamp off too
+		mat.set_shader_parameter("glow", true)
+		mat.set_shader_parameter("lamp_on", true)
+		mat.set_shader_parameter("print", prints.get(p[2]))
+	else:
+		_inks.append(mat)
 	var c := Color(p[1]) if p.size() > 1 else (was as StandardMaterial3D).albedo_color
 	mat.set_shader_parameter("color", c)
 	if p.size() > 1 and p[0] == "room":
