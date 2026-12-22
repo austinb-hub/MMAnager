@@ -1,6 +1,6 @@
 class_name ScoutMenu
 extends Menu
-## What you know about the next opponent. Tape narrows every bar.
+## What you know about the next opponent. Studying him narrows every bar.
 
 signal start(id: String)
 
@@ -34,7 +34,7 @@ func build() -> void:
 	var why := Game.blocked(f, "tape")
 	var p := Game.preview(f, "tape")
 	hud.preview(p)
-	go_button("Watch tape", "%d%% studied" % roundi(f.scouted) + ("\n" + why if why != "" else "\nDone by " + Game.clock_text(p.end)), func() -> void: start.emit("tape"), why != "")
+	go_button("Study him", "%d%% known\n" % roundi(f.scouted) + (why if why != "" else "%d%% of the day" % p.share), func() -> void: start.emit("tape"), why != "")
 
 class RangeBar extends Control:
 	var lo := 0.0

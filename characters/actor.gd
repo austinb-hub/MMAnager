@@ -9,34 +9,48 @@ extends Node3D
 const FIGHTER := "res://assets/characters/fighter.glb"
 const CREW_M := "res://assets/characters/crew_m.glb"
 const CREW_F := "res://assets/characters/crew_f.glb"
+const REFEREE := "res://assets/characters/ref.glb"
 const TEX := "res://assets/characters/"
 const HAIR_LAYERS := 14
 ## where the middle of a body part is, measured from its bone
 const ANCHOR := {"head": Vector3(0, 0.085, 0.03), "chest": Vector3(0, 0.12, 0.05), "shin_l": Vector3(0, 0.12, 0)}
 ## what the face does during a clip: [start, end, {shape: weight}]
+const EFFORT := {"angry": 1.0, "grit": 0.75}
+const SHOUT := {"angry": 0.9, "open": 0.5}
+const OUCH := {"blink": 0.9, "grit": 0.65, "angry": 0.4}
+const WINDED := {"blink": 0.5, "open": 0.9, "angry": 0.7}
+const OUT := {"blink": 1.0, "open": 0.7}
 const FACE := {
-	"jab": [0.0, 0.8, {"angry": 0.8, "grit": 0.35}], "cross": [0.0, 0.8, {"angry": 1.0, "grit": 0.7}],
-	"hook": [0.0, 0.8, {"angry": 1.0, "grit": 0.7}], "uppercut": [0.0, 0.8, {"angry": 1.0, "grit": 0.8}],
-	"body_cross": [0.0, 0.8, {"angry": 1.0, "grit": 0.6}], "elbow": [0.0, 0.8, {"angry": 1.0, "grit": 0.8}],
-	"low_kick": [0.0, 0.7, {"angry": 0.8, "open": 0.3}], "body_kick": [0.0, 0.7, {"angry": 0.9, "open": 0.45}],
-	"head_kick": [0.0, 0.7, {"angry": 1.0, "open": 0.55}], "front_kick": [0.0, 0.7, {"angry": 0.8, "open": 0.4}],
-	"knee": [0.0, 0.8, {"angry": 1.0, "grit": 0.7}], "block": [0.0, 1.0, {"blink": 0.75, "grit": 0.5, "angry": 0.6}],
-	"slip": [0.0, 1.0, {"angry": 0.6}], "check": [0.0, 1.0, {"angry": 0.6, "grit": 0.4}],
-	"hit_head": [0.0, 0.8, {"blink": 0.9, "grit": 0.6, "angry": 0.4}], "hit_heavy": [0.0, 0.9, {"blink": 0.8, "open": 0.8}],
-	"hit_body": [0.0, 1.0, {"blink": 0.5, "open": 0.9, "angry": 0.7}], "hit_leg": [0.0, 1.0, {"blink": 0.4, "grit": 0.9, "angry": 0.6}],
-	"ko_back": [0.03, 9.0, {"blink": 1.0, "open": 0.75}], "ko_front": [0.03, 9.0, {"blink": 1.0, "open": 0.6}],
-	"idle_tired": [0.0, 1.0, {"open": 0.65, "blink": 0.15}], "idle_hurt": [0.0, 1.0, {"open": 0.45, "blink": 0.35, "angry": 0.3}],
-	"takedown_att": [0.0, 1.0, {"grit": 0.8, "angry": 1.0}], "takedown_def": [0.0, 1.0, {"grit": 0.6, "open": 0.2}],
-	"sprawl_att": [0.0, 1.0, {"grit": 0.8, "angry": 0.8}], "sprawl_def": [0.0, 1.0, {"grit": 0.6, "angry": 0.9}],
-	"mount_punch_r": [0.0, 0.8, {"angry": 1.0, "grit": 0.9}], "mount_punch_l": [0.0, 0.8, {"angry": 1.0, "grit": 0.9}],
-	"mount_elbow": [0.0, 0.8, {"angry": 1.0, "grit": 1.0}], "mount_bottom_cover": [0.0, 1.0, {"blink": 0.8, "grit": 0.7}],
-	"mount_bottom_hit": [0.0, 1.0, {"blink": 1.0, "open": 0.4}], "mount_bottom_idle": [0.0, 1.0, {"grit": 0.4, "angry": 0.4}],
-	"mount_top_idle": [0.0, 1.0, {"angry": 0.8}], "choke_top": [0.2, 1.0, {"grit": 1.0, "angry": 1.0}],
-	"choke_bottom": [0.2, 1.0, {"grit": 1.0, "blink": 0.7, "angry": 0.6}], "celebrate": [0.0, 1.0, {"open": 1.0, "blink": 0.2}],
+	"jab": [0.0, 0.8, EFFORT], "cross": [0.0, 0.8, EFFORT], "hook": [0.0, 0.8, EFFORT], "uppercut": [0.0, 0.8, EFFORT],
+	"body_cross": [0.0, 0.8, EFFORT], "body_hook": [0.0, 0.8, EFFORT], "elbow": [0.0, 0.8, EFFORT], "knee": [0.0, 0.8, EFFORT],
+	"low_kick": [0.0, 0.7, SHOUT], "body_kick": [0.0, 0.7, SHOUT], "head_kick": [0.0, 0.7, SHOUT], "front_kick": [0.0, 0.7, SHOUT],
+	"block": [0.0, 1.0, {"blink": 0.75, "grit": 0.5, "angry": 0.6}], "block_body": [0.0, 1.0, {"blink": 0.4, "grit": 0.7, "angry": 0.6}],
+	"slip": [0.0, 1.0, {"angry": 0.6}], "slip_r": [0.0, 1.0, {"angry": 0.6}], "duck": [0.0, 1.0, {"angry": 0.6}], "check": [0.0, 1.0, {"angry": 0.6, "grit": 0.4}],
+	"hit_jab": [0.0, 0.7, OUCH], "hit_cross": [0.0, 0.8, {"blink": 0.8, "open": 0.8}], "hit_hook": [0.0, 0.8, {"blink": 0.8, "open": 0.8}],
+	"hit_uppercut": [0.0, 0.8, {"blink": 0.9, "open": 0.5}], "hit_head_kick": [0.0, 0.9, {"blink": 0.8, "open": 0.8}],
+	"hit_body": [0.0, 1.0, WINDED], "hit_body_side": [0.0, 1.0, WINDED], "hit_body_kick": [0.0, 1.0, WINDED], "hit_push": [0.0, 0.7, WINDED],
+	"hit_leg": [0.0, 1.0, {"blink": 0.4, "grit": 0.9, "angry": 0.6}],
+	"ko_cross": [0.02, 9.0, OUT], "ko_hook": [0.02, 9.0, OUT], "ko_uppercut": [0.02, 9.0, OUT], "ko_head_kick": [0.02, 9.0, OUT],
+	"ko_body": [0.0, 9.0, {"blink": 0.75, "open": 0.7, "grit": 0.5, "angry": 0.8}], "ko_flash": [0.02, 9.0, {"blink": 0.75, "open": 0.7}],
+	"get_up": [0.0, 1.0, {"blink": 0.35, "open": 0.5}], "get_up_body": [0.0, 1.0, {"blink": 0.4, "open": 0.7, "angry": 0.4}],
+	"idle": [0.0, 1.0, {"angry": 0.25}], "idle_tired": [0.0, 1.0, {"open": 0.65, "blink": 0.15}], "idle_hurt": [0.0, 1.0, {"open": 0.45, "blink": 0.35, "angry": 0.3}],
+	"takedown_att": [0.0, 1.0, EFFORT], "takedown_def": [0.0, 1.0, {"grit": 0.6, "open": 0.2}],
+	"sprawl_att": [0.0, 1.0, EFFORT], "sprawl_def": [0.0, 1.0, EFFORT],
+	"mount_punch_r": [0.0, 0.8, EFFORT], "mount_punch_l": [0.0, 0.8, EFFORT], "mount_elbow": [0.0, 0.8, EFFORT],
+	"mount_bottom_cover": [0.0, 1.0, {"blink": 0.8, "grit": 0.7}], "mount_bottom_hit": [0.0, 1.0, {"blink": 1.0, "open": 0.4}],
+	"mount_bottom_hit_l": [0.0, 1.0, {"blink": 1.0, "open": 0.4}], "mount_bottom_out": [0.0, 9.0, OUT],
+	"mount_bottom_idle": [0.0, 1.0, {"grit": 0.4, "angry": 0.4}], "mount_top_idle": [0.0, 1.0, {"angry": 0.8}],
+	"rnc_top": [0.2, 1.0, EFFORT], "armbar_top": [0.3, 1.0, EFFORT], "triangle_top": [0.2, 1.0, EFFORT],
+	"rnc_bottom": [0.35, 1.0, {"grit": 1.0, "blink": 0.7, "angry": 0.6}], "armbar_bottom": [0.4, 1.0, {"open": 0.8, "blink": 0.7, "angry": 1.0}], "triangle_bottom": [0.3, 1.0, {"grit": 1.0, "blink": 0.8, "angry": 0.6}],
+	"rnc_top_esc": [0.2, 0.8, EFFORT], "armbar_top_esc": [0.3, 0.8, EFFORT], "triangle_top_esc": [0.2, 0.8, EFFORT],
+	"rnc_bottom_esc": [0.3, 1.0, {"grit": 1.0, "blink": 0.4, "angry": 0.9}], "armbar_bottom_esc": [0.3, 1.0, {"grit": 1.0, "blink": 0.4, "angry": 0.9}], "triangle_bottom_esc": [0.3, 1.0, {"grit": 1.0, "blink": 0.5, "angry": 0.9}],
+	"celebrate": [0.0, 1.0, {"open": 1.0, "blink": 0.2}], "win_walk": [0.0, 1.0, {"open": 1.0, "blink": 0.2}], "raised": [0.0, 1.0, {"open": 0.35}],
 	"dejected": [0.0, 1.0, {"blink": 0.35}], "run": [0.0, 1.0, {"open": 0.45}], "bag_combo": [0.0, 1.0, {"angry": 0.8, "grit": 0.35}],
-	"rest": [0.0, 1.0, {"blink": 0.75}], "sit": [0.0, 1.0, {"open": 0.55}], "ice": [0.0, 1.0, {"grit": 0.55, "blink": 0.25}], "ref_stop": [0.0, 1.0, {"open": 0.7, "angry": 0.4}],
-	"kneel_talk": [0.0, 1.0, {"open": 0.35}],
+	"rest": [0.0, 1.0, {"blink": 0.75}], "sit": [0.0, 1.0, {"open": 0.55}], "ice": [0.0, 1.0, {"grit": 0.55, "blink": 0.25}],
+	"ref_stop": [0.0, 1.0, {"open": 0.7, "angry": 0.4}], "ref_go": [0.3, 0.7, {"open": 0.8, "angry": 0.2}], "kneel_talk": [0.0, 1.0, {"open": 0.35}],
 }
+## clips in which the feet belong to the wrestling, the fall or the furniture, not to the floor under them
+const LOOSE := ["mount", "takedown", "sprawl", "standup", "rnc", "armbar", "triangle", "ko_", "get_up", "sit", "ice", "rest", "run", "kneel"]
 
 
 ## Set while building people for the arena: same shaders, printed flat (see fight/poster.gdshaderinc).
@@ -46,8 +60,9 @@ static var _printed := {}
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var skins: Array[ShaderMaterial] = []
+var layer: BodyLayer
+var plant := false            ## keep his feet planted while he stands and moves
 var current := ""
-var speed := 1.0
 var _model: Node3D
 var _head: MeshInstance3D
 var _expr := {}          ## shape name -> [index, weight now]
@@ -59,6 +74,12 @@ var _talk := 0.0
 static func fighter(look: Dictionary) -> Actor:
 	var a := Actor.new()
 	a._build(load(FIGHTER), look, {})
+	return a
+
+## The man in the middle.
+static func referee(look: Dictionary) -> Actor:
+	var a := Actor.new()
+	a._build(load(REFEREE), look, {"shirt": Color("0d0e11"), "pants": Color("131419"), "ref": true})
 	return a
 
 static func crew(look: Dictionary, shirt := Color("23262d"), pants := Color("2c2f36"), striped := false) -> Actor:
@@ -110,6 +131,9 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 	add_child(_model)
 	anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
+	layer = BodyLayer.new()
+	skeleton.add_child(layer)
+	layer.setup(self, skeleton)
 	for id in anim.get_animation_list():
 		if Data.clips.has(id):
 			anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR if Data.clips[id].loop else Animation.LOOP_NONE
@@ -187,6 +211,10 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			s = _shader("teeth")
 			if n == "guard" and not crew_model:
 				s.set_shader_parameter("color", Color(String(look.get("guard", ["e8e6e0", "101114", "8f1410", "0f3a86"][int(look.design)]))))
+		"latex":
+			s = _shader("teeth")
+			s.set_shader_parameter("color", Color("0b0c10"))
+			s.set_shader_parameter("rough", 0.42)
 		"gloves":
 			s = _shader("gloves")
 			s.set_shader_parameter("grain", preload("res://assets/textures/skin_n.png"))
@@ -204,7 +232,9 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			elif n == "shirt":
 				c = clothes.get("shirt", c)
 				s.set_shader_parameter("fold", 0.45)
-				s.set_shader_parameter("kind", 2 if clothes.get("striped", false) else 0)
+				s.set_shader_parameter("kind", 4 if clothes.has("ref") else (2 if clothes.get("striped", false) else 0))
+				if clothes.has("ref"):
+					s.set_shader_parameter("badge", _tex("ref_back"))
 			elif n == "pants":
 				c = clothes.get("pants", c)
 			elif n == "shoes":
@@ -224,11 +254,24 @@ func play(clip: String, blend := 0.12, clip_speed := 1.0, from := 0.0) -> void:
 	if not anim.has_animation(clip):
 		return
 	current = clip
+	layer.hand_over(blend)
+	layer.feet = plant and not LOOSE.any(func(l: String) -> bool: return clip.begins_with(l))
 	if anim.current_animation == clip:
 		anim.stop(true)
-	anim.play(clip, blend, clip_speed * speed)
-	if from > 0.0:
-		anim.seek(from, true)
+	anim.play(clip, 0.0, clip_speed)
+	anim.seek(from, true)
+
+## Seconds into the clip he is in.
+func at_time() -> float:
+	return anim.current_animation_position if anim.is_playing() else length(current)
+
+## Bends a strike so that it lands `shift` metres away from where the clip lands it.
+func aim(clip: String, shift: Vector3) -> void:
+	var c: Dictionary = Data.clips[clip]
+	if c.has("limb") and c.hit != null:
+		layer.aim_bone = c.limb
+		layer.aim_at = float(c.hit)
+		layer.aim_shift = shift
 
 func _process(delta: float) -> void:
 	if _head == null:
@@ -258,6 +301,13 @@ func _process(delta: float) -> void:
 			v = maxf(v, sin(minf(_blink, 1.0) * PI))
 		_head.set_blend_shape_value(int(e[0]), v)
 
+## Where a part of the body is in his stance, in his own frame.
+func stance_point(bone: String) -> Vector3:
+	anim.play("idle")
+	anim.seek(0.0, true)
+	var i := skeleton.find_bone(bone)
+	return _model.transform * (_model.global_transform.affine_inverse() * skeleton.global_transform * (skeleton.get_bone_global_pose(i) * Vector3(ANCHOR.get(bone, Vector3.ZERO))))
+
 func length(clip: String) -> float:
 	return float(Data.clips[clip].len)
 
@@ -270,8 +320,7 @@ func face(target: Vector3) -> void:
 	rotation.y = atan2(d.x, d.z)
 
 func bone_position(bone: String) -> Vector3:
-	var i := skeleton.find_bone(bone)
-	return skeleton.global_transform * (skeleton.get_bone_global_pose(i) * Vector3(ANCHOR.get(bone, Vector3.ZERO)))
+	return layer.seen(bone, ANCHOR.get(bone, Vector3.ZERO))
 
 func set_marks(sweat: float, bruise: float, cut: float, body: float, legs: float) -> void:
 	_swell = clampf(bruise * 1.3 - 0.35, 0.0, 0.85)

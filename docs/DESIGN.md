@@ -4,7 +4,7 @@
 
 - You are the **manager**. One desk is the whole menu; tapping an object opens a big, bold menu over the blurred desk.
 - PC, mouse or touch. Three facts up front, **hold** for full numbers and graphs. Nothing depends on hovering.
-- One action at a time. Each costs hours and moves Energy, Health, Mood or Trust. Skills never decay; sharpness does.
+- Skills never decay; sharpness does, except in the two days before a fight.
 - Estimates are shown outside fights and never during them.
 - Rounds last **30 seconds**. The corner acts by itself through three stats:
   - **Fight IQ**: buffs against the opponent's style
@@ -14,19 +14,34 @@
 - The gym can be upgraded: equipment, building, staff. A better gym has room for more fighters, up to **four**.
 - A run ends when you are broke or have no fighters. A world title wins it.
 
-## Several fighters on one clock
+## A day
 
-`Game.advance()` moves time to the moment the next fighter is free, then waits for you.
-Fighters compete for stations (`station` in `actions.json`) and share coaches at 75% each.
-A fighter can be handed to a coach (`Game.set_coach`), who picks his sessions at 88% of the gain; several fighters can share one coach.
-All of this works in the core and is covered by tests.
+- Every fighter has **100% of a day**. A coach session costs 25%, an everyday activity 15%, a special day all of it. That makes 4 or 5 picks.
+- Picks happen one at a time, and anything that does not fit cannot be picked. Unspent time becomes sleep.
+- **One button per coach.** Exercises are only the clip you watch.
+- A night gives back about 20 energy (`Game.SLEEP`), more with good food or an early night. Several Hard days in a row wear him down.
+- Low energy weakens a session, and so does the same coach twice in a day. The tile says it in one word: Fresh, Tired, Exhausted or Repeat.
+- The **head coach** is a long-term hire who trains one art for free and leads the corner. Up to three **camp coaches** are hired per fight, for a fee that grows with the promotion (`camp_fee` in `orgs.json`). Six sessions with a camp coach earn that coach's `signature` buff.
+- **Open gym** needs no coach: cardio and sharpness only.
+- **Food** is a plan you set once (`food.json`). It trades time against money, and moves sleep, healing and training gains.
+- **Fans** raise purses and bring sponsors and press. Growth slows as the crowd gets bigger (`Game.fan_gain`).
+- **Special days** ask three questions (`events.json`, `questions.json`). Press and sponsors call 2 to 4 days ahead (`Fighter.invite`). Saying yes puts the day in the diary (`Fighter.dates`), and it cannot be broken. A professional fight books its press conference, two days before, as soon as you take it.
+- A **day off** is asked for in the morning and uses that same day.
+- Fight day goes straight to the arena.
+
+## Several fighters
+
+Night falls when every fighter's day is done (`Game._advance()`).
+The **calendar** plans whole days for everyone and plays them until something needs you. A planned session is worth as much as one you pick. See [CALENDAR.md](CALENDAR.md).
 
 ## Adding things
 
 | To add | Do this |
 |---|---|
-| A training or recovery action | One entry in `data/actions.json`. A new `clip` needs a case in `GymView.film()` |
-| A coach or cornerman | One entry in `data/staff.json`, picture `assets/ui/staff_<id>.jpg` |
+| An everyday activity | One entry in `data/actions.json`, picture `assets/ui/act_<image>.jpg`. A new clip needs a case in `GymView.film()` |
+| A stamp or a ready-made week | One entry in `data/stamps.json` or `data/weeks.json` |
+| A special day | One entry in `data/events.json`, its questions in `data/questions.json` |
+| A coach or cornerman | One entry in `data/staff.json` (`skill` is the id of what he trains, empty for corner staff), picture `assets/ui/staff_<id>.jpg` |
 | An upgrade | One entry in `data/upgrades.json`, its look in `GymView.rebuild()`, picture `assets/ui/up_<id>.jpg` |
 | A buff | One entry in `data/buffs.json`. `mods` keys are read by `FightSim.Fighting.mod()` |
 | A strike | A motion capture stretch in `tools/characters/clips.py` or poses in `moves.py`, run `export.py`, then one entry in `data/fight_moves.json` (`reach.py` gives the range) |
@@ -58,8 +73,9 @@ If the bones change, check `PARTS`: it says which bones hit and where the fist o
 
 ## Not in the demo yet
 
-- Weight cuts, injuries that last, contracts, sponsors, press
-- Clinch work against the fence, more submissions, guard and side control
+- Weight cuts, injuries that last, contracts
+- A live wall calendar on the desk, and the head coach introducing the calendar
+- Clinch work against the fence, guard and side control, more submissions (rear naked choke, armbar and arm triangle are in)
 - Portraits for staff are one model in different colours
 - Southpaws, women's models, more body types, hair and faces
 - Music, commentary, walkouts

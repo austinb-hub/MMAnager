@@ -1,0 +1,6 @@
+[
+ {"id": "takeaway", "name": "Takeaway", "day": 4, "target": 15, "text": "No time, poor food", "image": "food_noodles"},
+ {"id": "cook", "name": "Cook at home", "day": 7, "target": 72, "text": "15% every 3 days", "image": "act_cook"},
+ {"id": "delivery", "name": "Meal delivery", "day": 18, "target": 72, "text": "No time, good food", "image": "food_delivery"},
+ {"id": "nutritionist", "name": "Nutritionist", "day": 30, "target": 100, "text": "No time, great food", "image": "food_nutritionist"}
+]

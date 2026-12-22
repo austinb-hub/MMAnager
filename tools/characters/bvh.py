@@ -1,8 +1,12 @@
 import paths
 import numpy as np,glob
 from scipy.spatial.transform import Rotation as Ro
+OFF={}
 def load(name):
-    a,b=name.split('_');p=glob.glob(paths.CMU+f'{int(a):03d}/{name}.bvh')[0];L=open(p).read().split('\n');names=[];par=[];off=[];ch=[];st=[];i=0
+    acc=name[0].isalpha()
+    if acc:p=glob.glob(paths.ACCAD+f'**/{name}.bvh',recursive=True)[0]
+    else:a,b=name.split('_');p=glob.glob(paths.CMU+f'{int(a):03d}/{name}.bvh')[0]
+    L=open(p).read().split('\n');names=[];par=[];off=[];ch=[];st=[];i=0
     while not L[i].startswith('MOTION'):
         w=L[i].split()
         if w and w[0] in('ROOT','JOINT','End'):
@@ -21,4 +25,4 @@ def load(name):
             r=Ro.from_euler(''.join(x[0] for x in c),d,degrees=True).as_matrix()
         if par[j]<0:P[:,j]=t;R[:,j]=r
         else:P[:,j]=P[:,par[j]]+np.einsum('nij,nj->ni',R[:,par[j]],t);R[:,j]=R[:,par[j]]@r
-    return names,par,P*.056444,R,1/dt # to metres
+    k=.01 if acc else .056444;OFF[name]=(names,np.array(off,float)*k);return names,par,P*k,R,1/dt # to metres

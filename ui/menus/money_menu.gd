@@ -3,13 +3,14 @@ extends Menu
 ## Where it comes from and where it goes.
 
 func build() -> void:
-	body.add_child(Kit.at(Kit.label(Kit.money(Game.cash), 210, "title", Kit.GOLD if Game.cash >= 0 else Kit.RED), 110, 190))
+	body.add_child(Kit.at(Kit.label(Kit.money(Game.cash), 180, "title", Kit.GOLD if Game.cash >= 0 else Kit.RED), 110, 190))
 	var inc := Game.weekly_income()
 	var wages := Game.weekly_wages()
 	var rent := Game.weekly_rent()
-	var net := inc - wages - rent
-	var y := 440.0
-	for r in [["Gym members", inc], ["Staff wages", -wages], ["Rent", -rent], ["Each week", net]]:
+	var food := Game.weekly_food()
+	var net := inc - wages - rent - food
+	var y := 396.0
+	for r in [["Gym members", inc], ["Staff wages", -wages], ["Rent", -rent], ["Food", -food], ["Each week", net]]:
 		var last: bool = r[0] == "Each week"
 		var s := Slab.new(Kit.INK if not last else (Kit.GREEN if net >= 0 else Color("8a2a20")))
 		body.add_child(Kit.at(s, 100 + (760 - y) * Kit.SLANT, y, 560, 66))

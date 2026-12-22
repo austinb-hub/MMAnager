@@ -61,6 +61,21 @@ func _draw() -> void:
 		"lock":
 			draw_arc(c + Vector2(0, -2) * s, 4.8 * s, PI, TAU, 12, color, 2.6 * s)
 			_poly([[4, 11], [20, 11], [20, 21], [4, 21]])
+		"moon":
+			var p := PackedVector2Array()
+			for i in 21:       # round the outside, then back along the bite
+				p.append(c + Vector2.from_angle(lerpf(1.015, TAU - 1.015, i / 20.0) - 0.5) * 10.0 * s)
+			for i in range(1, 16):
+				p.append(c + (Vector2(5.0, 0) + Vector2.from_angle(lerpf(TAU - 1.538, 1.538, i / 16.0)) * 8.5).rotated(-0.5) * s)
+			draw_colored_polygon(p, color)
+		"star":
+			var p := PackedVector2Array()
+			for i in 10:
+				p.append(c + Vector2.from_angle(-PI / 2.0 + i * PI / 5.0) * (11.0 if i % 2 == 0 else 4.7) * s)
+			draw_colored_polygon(p, color)
+		"x":
+			draw_line(Vector2(4, 4) * s, Vector2(20, 20) * s, color, 2.4 * s, true)
+			draw_line(Vector2(20, 4) * s, Vector2(4, 20) * s, color, 2.4 * s, true)
 		"clock":
 			draw_arc(c, 9.0 * s, 0, TAU, 28, color, 2.6 * s, true)
 			draw_line(c, c + Vector2(0, -5.5) * s, color, 2.4 * s)

@@ -86,24 +86,129 @@ static func report(parent: Control, f: Fighter, r: Dictionary, done: Callable) -
 		lines.append([n.text, Color("8FD0C0") if n.good else Color("FF9A8A")])
 	if r.has("buff"):
 		lines.append(["Camp buff earned: %s" % Data.buffs[r.buff].name, Kit.GOLD])
+	return _card(root, a.name, lines, r.notes.any(func(n: Dictionary) -> bool: return not n.good), done)
+
+## The whole day on one card.
+static func day_report(parent: Control, f: Fighter, r: Dictionary, done: Callable) -> Control:
+	var root := _backdrop(parent, 0.45)
+	var lines := [[", ".join(r.picks) if not r.picks.is_empty() else "He took it easy", Kit.CREAM]]
+	var got: Array = r.gains.keys()
+	got.sort_custom(func(a: String, b: String) -> bool: return r.gains[a] > r.gains[b])
+	for i in range(0, mini(got.size(), 6), 2):
+		lines.append([",  ".join(got.slice(i, i + 2).map(func(k: String) -> String: return "%s +%.1f" % [Data.stat_name(k), r.gains[k]])), Kit.GOLD])
+	var extra := []
+	if r.cash != 0: extra.append("%s%s" % ["+" if r.cash > 0 else "", Kit.money(r.cash)])
+	if r.fans != 0: extra.append("%+d fans" % r.fans)
+	extra.append("%s food" % r.nutrition)
+	lines.append([",  ".join(extra), Kit.CREAM])
+	for n in r.notes:
+		lines.append([n.text, Color("8FD0C0") if n.good else Color("FF9A8A")])
+	for k in ["energy", "health", "mood", "trust"]:
+		lines.append(["%s  %d to %d" % [String(k).capitalize(), roundi(r.from[k]), roundi(r.to[k])], Kit.METERS[k]])
+	return _card(root, Game.date_text(r.day), lines, false, done)
+
+static func _card(root: Control, title: String, lines: Array, bad: bool, done: Callable) -> Control:
 	var h := 104.0 + lines.size() * 38.0
 	var card := Slab.new(Kit.INK)
 	card.shadow = 10.0
-	root.add_child(Kit.at(card, 60, 748 - h, 660, h))
-	card.add_child(Kit.at(Kit.label(a.name, 56, "title", Kit.GOLD), h * Kit.SLANT + 24, 14))
+	root.add_child(Kit.at(card, 60, 748 - h, 820, h))
+	card.add_child(Kit.at(Kit.label(title, 56, "title", Kit.GOLD), h * Kit.SLANT + 24, 14))
 	var y := 82.0
 	for l in lines:
-		card.add_child(Kit.at(Kit.label(l[0], 27, "bold", l[1]), (h - y) * Kit.SLANT + 28, y))
+		var px := 27
+		while px > 17 and Kit.font("bold").get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 780.0 - h * Kit.SLANT:
+			px -= 1
+		card.add_child(Kit.at(Kit.label(l[0], px, "bold", l[1]), (h - y) * Kit.SLANT + 28, y))
 		y += 38.0
 	root.add_child(Kit.at(Kit.label("Tap to carry on", 24, "bold"), 78, 764))
-	card.position.x = -700
+	card.position.x = -860
 	card.create_tween().tween_property(card, "position:x", 60.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	Sfx.play("good" if not r.notes.any(func(n: Dictionary) -> bool: return not n.good) else "bad", -9.0)
+	Sfx.play("bad" if bad else "good", -9.0)
 	root.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
 			root.queue_free()
 			done.call())
 	return root
+
+## Three coaches to build the gym around. on_pick gets a staff id.
+static func head_coach(parent: Control, f: Fighter, on_pick: Callable) -> Control:
+	var root := _backdrop(parent, 0.80)
+	var t := Slab.new(Kit.RED)
+	root.add_child(Kit.at(t, -60, 0, 1120, 132))
+	t.add_child(Kit.at(Kit.label("Pick a head coach", 100, "title"), 112, 12))
+	root.add_child(Kit.at(Kit.wrap(Kit.label("%s is a %s. The head coach trains one art for free and leads the corner. Other arts need camp coaches." % [f.first_name, f.style], 22, "bold"), 480), 1080, 22))
+	var ids := Data.staff_order.filter(func(id: String) -> bool: return Data.staff[id].get("first", false))
+	for i in ids.size():
+		var s: Dictionary = Data.staff[ids[i]]
+		var card := Slab.new(Color("251c17"))
+		card.shadow = 12.0
+		card.picture = Kit.pic("staff_" + ids[i])
+		card.picture_focus = Vector2(0.5, 0.1)
+		root.add_child(Kit.at(card, 40.0 + i * 508.0, 166, 560, 704))
+		var bar := Slab.new(Color(Kit.INK, 0.95))
+		card.add_child(Kit.at(bar, 0, 430, 560 - 430 * Kit.SLANT, 274))
+		bar.add_child(Kit.at(Kit.label(s.name, 42, "title", Kit.GOLD), 58, 12))
+		var a: Dictionary = Data.actions[s.skill]
+		bar.add_child(Kit.at(Kit.label("Trains %s for free" % String(a.name).to_lower(), 25, "bold"), 49, 62))
+		var y := 96.0
+		for k in a.gains:
+			bar.add_child(Kit.at(Kit.label("%s, %s has %d" % [Data.stat_name(k), f.first_name, roundi(f.stats[k])], 22, "bold"), 44 - (y - 92) * 0.16, y))
+			y += 27.0
+		bar.add_child(Kit.at(Kit.label("%s a week" % Kit.money(int(s.wage)), 22, "bold", Color("8FD0C0")), 36, y))
+		var go := Slab.button("Hire", 42, Kit.GOLD, Kit.INK)
+		bar.add_child(Kit.at(go, 20, 184, 420, 72))
+		go.pressed.connect(func() -> void:
+			root.queue_free()
+			on_pick.call(ids[i]))
+	return root
+
+## A special day: three questions, one after another. done gets the chosen answers.
+static func special_day(parent: Control, f: Fighter, done: Callable) -> Control:
+	var root := _backdrop(parent, 0.74)
+	var r := f.request
+	var t := Slab.new(Kit.RED)
+	var tw := Kit.font("title").get_string_size(String(r.name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
+	root.add_child(Kit.at(t, -60, 0, tw + 170, 132))
+	t.add_child(Kit.at(Kit.label(r.name, 96, "title"), 112, 12))
+	if int(r.cash) > 0:
+		root.add_child(Kit.at(Kit.label("Pays %s" % Kit.money(int(r.cash)), 40, "title", Kit.GOLD), tw + 150, 44))
+	root.add_child(Kit.at(Studio.make(f.look, 520, 700), 10, 170))
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(box)
+	_ask(root, box, f, Game.event_questions(r), [], done)
+	return root
+
+static func _ask(root: Control, box: Control, f: Fighter, questions: Array, chosen: Array, done: Callable) -> void:
+	for c in box.get_children():
+		c.queue_free()
+	if chosen.size() >= questions.size():
+		root.queue_free()
+		done.call(chosen)
+		return
+	var q: Dictionary = questions[chosen.size()]
+	var card := Slab.new(Kit.CREAM)
+	card.shadow = 8.0
+	box.add_child(Kit.at(card, 520, 176, 1030, 150))
+	card.add_child(Kit.at(Kit.label("%d of %d" % [chosen.size() + 1, questions.size()], 22, "bold", Kit.RED), 46, 14))
+	card.add_child(Kit.at(Kit.wrap(Kit.label(q.q, 34, "bold", Kit.INK), 900), 44, 44))
+	var y := 352.0
+	for a: Dictionary in q.answers:
+		var s := Slab.new(Kit.INK)
+		s.clickable = true
+		s.shadow = 6.0
+		box.add_child(Kit.at(s, 500 - (y - 352.0) * Kit.SLANT, y, 1050, 140))
+		s.add_child(Kit.at(Kit.label(a.tone, 24, "title", Kit.GOLD), 50, 14))
+		s.add_child(Kit.at(Kit.label(a.text, 30, "bold"), 46, 48))
+		var x := 40.0
+		var e := Game.answer_effects(f, a)
+		for k in e:
+			var good: bool = float(e[k]) >= 0.0
+			var text: String = "%s%s" % ["+" if good else "", Kit.money(int(e[k]))] if k == "cash" else "%s %+d" % [String(k).capitalize(), roundi(e[k])]
+			s.add_child(Kit.at(Kit.label(text, 23, "bold", Color("8FD0C0") if good else Color("FF9A8A")), x, 96))
+			x += Kit.font("bold").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 28.0
+		s.pressed.connect(func() -> void: _ask(root, box, f, questions, chosen + [a], done))
+		y += 156.0
 
 static func fight_result(parent: Control, f: Fighter, o: Dictionary, done: Callable) -> Control:
 	var root := _backdrop(parent, 0.72)
@@ -140,7 +245,7 @@ static func fight_result(parent: Control, f: Fighter, o: Dictionary, done: Calla
 		y += 78.0
 	var side := Slab.new(Color(Kit.INK, 0.95))
 	root.add_child(Kit.at(side, 1040, 204, 520, 556))
-	var rows := [["Gym's cut", Kit.money(o.money), Kit.GOLD], ["Health", "%d of 100" % roundi(o.health), Kit.METERS.health], ["Trust", "%+d" % roundi(o.trust), Kit.METERS.trust]]
+	var rows := [["Gym's cut", Kit.money(o.money), Kit.GOLD], ["Health", "%d of 100" % roundi(o.health), Kit.METERS.health], ["Fans", "%+d" % o.fans, Kit.METERS.trust]]
 	var got: Array = o.learned.keys()
 	got.sort_custom(func(a: String, b: String) -> bool: return o.learned[a] > o.learned[b])
 	for g in got.slice(0, 3):

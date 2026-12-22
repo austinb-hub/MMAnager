@@ -8,8 +8,9 @@ render_mode cull_disabled;
 // UV = around and up the body in metres. UV2 and COLOR.r = where the point sits on the standing body.
 uniform vec3 color : source_color = vec3(0.5, 0.05, 0.04);
 uniform vec3 trim : source_color = vec3(0.86, 0.84, 0.80);
-uniform int kind = 0; // 0 plain, 1 fight shorts, 2 striped shirt, 3 shoes
+uniform int kind = 0; // 0 plain, 1 fight shorts, 2 striped shirt, 3 shoes, 4 referee shirt
 uniform int design = 0;
+uniform sampler2D badge : filter_linear_mipmap_anisotropic, hint_default_transparent;
 uniform float rough = 0.78;
 uniform float fold = 1.0;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -46,6 +47,15 @@ void fragment() {
 	}
 	else if (kind == 3) {
 		c = mix(c, vec3(0.62, 0.60, 0.56), COLOR.g);
+	}
+	else if (kind == 4) {
+		// grey piping over the shoulders and down the sides, REFEREE across the back
+		float seam = smoothstep(0.0035, 0.0020, abs(rp.z + 0.022)) * step(1.05, rp.y);
+		c = mix(c, vec3(0.42, 0.43, 0.46), seam);
+		vec2 b = vec2(0.5 - rp.x / 0.30, (1.375 - rp.y) / 0.075);
+		if (rp.z < -0.03 && b.x > 0.0 && b.x < 1.0 && b.y > 0.0 && b.y < 1.0) c = mix(c, vec3(0.80), texture(badge, b).r);
+		vec2 m = vec2((rp.x - 0.045) / 0.055 , (1.315 - rp.y) / 0.0138);
+		if (rp.z > 0.03 && m.x > 0.0 && m.x < 1.0 && m.y > 0.0 && m.y < 1.0) c = mix(c, vec3(0.75), texture(badge, vec2(m.x, m.y)).r);
 	}
 	vec3 n = texture(weave, UV * 7.0).xyz - 0.5;
 	vec4 w = texture(folds, UV * vec2(1.9, 1.25) + vec2(0.0, 0.31));

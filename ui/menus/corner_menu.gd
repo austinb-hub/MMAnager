@@ -1,21 +1,21 @@
 class_name CornerMenu
 extends Menu
-## Three seats on fight night. Three stats, and who gets on with whom.
+## Who stands in the corner: the head coach, then hired corner staff. Three stats, and who gets on.
+
+signal hire
 
 func build() -> void:
 	var st := Game.corner_stats()
 	var x := 70.0
-	var n := Game.staff.size()
-	var w := minf(260.0, (1430.0 - 16.0 * (n - 1)) / maxf(1.0, n))
-	for i in Game.staff.size():
-		var id: String = Game.staff[i]
+	var n := Game.corner.size()
+	var w := minf(300.0, (1430.0 - 16.0 * (n - 1)) / maxf(1.0, n))
+	for i in Game.corner.size():
+		var id: String = Game.corner[i]
 		var s: Dictionary = Data.staff[id]
-		var on := Game.corner.has(id)
+		var on := id == Game.head
 		var t := Slab.new(Color("2a211c"))
-		t.clickable = true
 		t.shadow = 10.0
 		t.picture = Kit.pic("staff_" + id)
-		t.picture_dim = 1.0 if on else 0.5
 		t.picture_focus = Vector2(0.5, 0.1)
 		t.outline = Kit.GOLD if on else Color.TRANSPARENT
 		body.add_child(Kit.at(t, x, 184, w + 380 * Kit.SLANT, 380))
@@ -31,12 +31,6 @@ func build() -> void:
 			d.color = ink
 			bar.add_child(Kit.at(d, w - 122 + (144 - yy) * Kit.SLANT, yy + 5, 110, 16))
 			yy += 28.0
-		t.pressed.connect(func() -> void:
-			if not on and Game.corner.size() >= Game.MAX_SEATS:
-				Sfx.play("ui_no", -6.0)
-				return
-			Game.toggle_corner(id)
-			rebuild())
 		x += w + 16.0
 	var card := Slab.new(Color(Kit.INK, 0.94))
 	body.add_child(Kit.at(card, 60, 588, 760, 196))
@@ -63,6 +57,7 @@ func build() -> void:
 		chem.add_child(Kit.at(Icon.make("drop", Kit.RED, 26), ox, cy + 4))
 		chem.add_child(Kit.at(Kit.label("%s and %s clash: mixed messages" % [_short(g[0]), _short(g[1])], 24, "bold"), ox + 40, cy + 2))
 		cy += 42.0
+	go_button("Hire", "A new head coach\nor corner staff", func() -> void: hire.emit())
 
 func _short(id: String) -> String:
 	return String(Data.staff[id].name).split(" ")[-1]

@@ -1,14 +1,15 @@
 class_name Hud
 extends Control
-## The strip along the bottom: how he feels, the clock and the money.
+## The strip along the bottom: how he feels, how much of the day is left, and the money.
 
 var _meters := {}
-var _clock: Label
+var _left: Label
+var _day: DayBar
 var _date: Label
 var _cash: Label
 var _right: Control
 
-func setup(with_clock := true) -> void:
+func setup(with_day := true) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := Slab.new(Kit.INK)
@@ -26,24 +27,29 @@ func setup(with_clock := true) -> void:
 	_right.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_right)
 	var c := Slab.new(Kit.INK)
-	_right.add_child(Kit.at(c, 1096, 816, 330, 84))
-	_clock = Kit.label("9:00", 48, "title")
-	c.add_child(Kit.at(_clock, 40, 14))
-	_date = Kit.label("", 22, "bold")
-	c.add_child(Kit.at(_date, 176, 30))
+	_right.add_child(Kit.at(c, 1066, 816, 360, 84))
+	_date = Kit.label("", 21, "bold")
+	c.add_child(Kit.at(_date, 40, 11))
+	_left = Kit.label("", 21, "bold", Kit.GOLD)
+	_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	c.add_child(Kit.at(_left, 180, 11, 156, 28))
+	_day = DayBar.new()
+	c.add_child(Kit.at(_day, 34, 48, 298, 20))
 	var g := Slab.new(Kit.GREEN)
 	_right.add_child(Kit.at(g, 1412, 816, 230, 84))
 	_cash = Kit.label("", 42, "title")
 	g.add_child(Kit.at(_cash, 34, 18))
-	_right.visible = with_clock
+	_right.visible = with_day
 	refresh()
 
 func refresh() -> void:
 	var f := Game.current()
-	_clock.text = Game.clock_text()
 	_date.text = Game.date_text()
 	_cash.text = Kit.money(Game.cash)
 	if f:
+		_left.text = "%d%% of day left" % f.left()
+		_day.shares = f.picks.map(func(id: String) -> int: return int(Data.actions[id].share))
+		_day.queue_redraw()
 		for k in _meters:
 			_meters[k].show_value(f.get(k))
 
@@ -52,3 +58,19 @@ func preview(p: Dictionary) -> void:
 	for k in _meters:
 		var v := float(f.get(k))
 		_meters[k].show_value(v, clampf(v + float(p.get(k, 0.0)), 0.0, 100.0))
+
+## The day as one bar. Each thing he did is a gold block, "next" is the one you are looking at.
+class DayBar extends Control:
+	var shares: Array = []
+	var next := 0
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Kit.DIM)
+		var x := 0.0
+		for s in shares:
+			var w := size.x * float(s) / 100.0
+			draw_rect(Rect2(x, 0, w - 3.0, size.y), Kit.GOLD)
+			x += w
+		if next > 0:
+			draw_rect(Rect2(x, 0, size.x * next / 100.0 - 3.0, size.y), Kit.CREAM)

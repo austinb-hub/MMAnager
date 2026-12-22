@@ -3,3 +3,7 @@
 export/
 build/
 .DS_Store
+__pycache__/
+*.so
+moves.pkl
+sheet.jpg

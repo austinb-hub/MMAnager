@@ -46,7 +46,7 @@ func _desk() -> void:
 
 func _menus() -> void:
 	var f := _begin()
-	for m in ["train", "recover", "phone", "gym", "corner", "money"]:
+	for m in ["train", "life", "food", "phone", "gym", "corner", "money"]:
 		main.open_menu(m)
 		await _frames(26)
 		await _snap("menu_" + m)
@@ -55,12 +55,76 @@ func _menus() -> void:
 	Game.accept_offer(Game.offers[1])
 	f.scouted = 40.0
 	f.camp_buffs = ["clear_head", "strong_hips"]
-	for m in ["fighter", "scout", "phone"]:
+	Game.hire_camp(f, "duda")
+	Game.hire_camp(f, "cho")
+	f.picks = ["boxing", "cook"]
+	f.used = 40
+	for m in ["camp", "train", "life", "fighter", "scout", "phone"]:
 		main.open_menu(m)
 		await _frames(26)
 		await _snap("menu2_" + m)
 		main.menu.close()
 		await _frames(2)
+
+func _calendar() -> void:
+	var f := _begin(6)
+	await _frames(4)
+	main.open_menu("calendar")
+	await _frames(26)
+	await _snap("cal_one")
+	main.menu.close()
+	await _frames(2)
+	Game.cash = 99999
+	for id in Data.upgrade_order:
+		Game.buy_upgrade(id)
+	while Game.roster.size() < Game.roster_cap():
+		Game.make_prospects(3)
+		Game.sign_prospect(0)
+	Game.accept_offer(Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id)[2])
+	Game.use_week(Game.roster[1], "push")
+	Game.use_week(Game.roster[2], "fame")
+	Game.set_focus(Game.roster[1], "wrestling")
+	for i in 4:
+		for x in Game.roster: x.request = {}
+		Game.play_day()
+	main._reports.clear()
+	Game.roster[2].dates = [Game._make_event(Game.roster[2], "podcast", 6)]
+	main._refresh()
+	await _frames(20)
+	await _snap("cal_desk")
+	main.open_menu("calendar")
+	var m: CalendarMenu = main.menu
+	m._brush = "hard"
+	m._paint(Vector2i(5, 3))
+	m._brush = "rest"
+	m._paint(Vector2i(5, 2))
+	m._paint(Vector2i(6, 3))
+	m._brush = "fame"
+	m._paint(Vector2i(6, 3))
+	await _frames(26)
+	await _snap("cal_four")
+	m._show(Vector2i(5, 1))
+	await _frames(4)
+	await _snap("cal_hold")
+	m._clear_info()
+	m._choose("week", Game.roster[1])
+	await _frames(4)
+	await _snap("cal_week")
+	m._choose("focus", Game.roster[1])
+	await _frames(4)
+	await _snap("cal_focus")
+	m._monday += 7
+	m._pick = {}
+	m._fill()
+	await _frames(4)
+	await _snap("cal_next")
+	m.play()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("cal_play")
+	while m.playing:
+		await _frames(5)
+	await _frames(5)
+	await _snap("cal_stop")
 
 func _gym() -> void:
 	_begin()
@@ -95,7 +159,7 @@ func _moments() -> void:
 	var x := Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
-	x.gap = 1.4
+	x.at = [Vector3(-0.7999999999999999, 0, 0), Vector3(0.7999999999999999, 0, 0)]
 	x._cam_mode = "side"
 	await _frames(12)
 	await _snap("m0_stance")
@@ -122,7 +186,7 @@ func _moments() -> void:
 	x._break({"round": 1, "dur": 7.0, "type": "break"})
 	await _frames(14)
 	await _snap("m5_corner")
-	await _frames(80)
+	await _frames(130)
 	x._ground = false
 	x._strikes({"side": 0, "seq": [{"move": "hook", "res": "ko", "heavy": true}]})
 	await _frames(11)
@@ -142,7 +206,7 @@ func _ko() -> void:
 	var x := Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
-	x.gap = 1.2
+	x.at = [Vector3(-0.7, 0, 0), Vector3(0.7, 0, 0)]
 	x._cam_mode = "side"
 	x.hud.visible = false
 	sim.sides[1].cut = 0.7
@@ -168,7 +232,7 @@ func _reel() -> void:
 	var x := Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
-	x.gap = 1.3
+	x.at = [Vector3(-0.75, 0, 0), Vector3(0.75, 0, 0)]
 	x._cam_mode = "side"
 	x.hud.visible = false
 	await _frames(6)
@@ -196,15 +260,44 @@ func _screens() -> void:
 		await _snap("s1_" + c)
 		await _frames(50)
 	main._refresh()
-	f.request = {"id": "birthday", "text": "It's Dana's birthday. Can I have the day off?", "hours": 8, "day": 0}
+	f.invite = Game._make_event(f, "sponsor_gloves", 3)
+	main.open_menu("phone")
+	await _frames(26)
+	await _snap("s2_call")
+	main.menu.close()
+	Game.answer_invite(f, true)
+	f.request = f.dates[0].duplicate()
+	f.request.text = "Glove advert today. It's in the diary."
+	f.request.required = true
 	main._refresh()
 	await _frames(4)
 	await _snap("s2_ask")
 	f.request = {}
 	main._refresh()
-	Screens.report(main.layer, f, {"action": "spar", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "auto": false}, func() -> void: pass)
+	await _frames(4)
+	await _snap("s2_diary")
+	f.request = f.dates[0]
+	Screens.special_day(main.layer, f, func(_a: Array) -> void: pass)
+	await _frames(12)
+	await _snap("s2b_event")
+	for c in main.layer.get_children(): c.queue_free()
+	Screens.head_coach(main.layer, f, func(_a: String) -> void: pass)
+	await _frames(12)
+	await _snap("s2c_head")
+	for c in main.layer.get_children(): c.queue_free()
+	f.request = {}
+	main._refresh()
+	Screens.report(main.layer, f, {"action": "boxing", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "planned": false}, func() -> void: pass)
 	await _frames(6)
 	await _snap("s3_report")
+	for c in main.layer.get_children(): c.queue_free()
+	for id in ["boxing", "cook", "open", "stream"]: Game._perform(f, id)
+	main._reports.clear()
+	f.today.notes.append({"text": "Camp buff earned: Slick", "good": true})
+	f.today.merge({"day": 0, "nutrition": "OK", "to": {"energy": 72.0, "health": 98.0, "mood": 64.0, "trust": 61.0}})
+	Screens.day_report(main.layer, f, f.today, func() -> void: pass)
+	await _frames(12)
+	await _snap("s3b_day")
 	for c in main.layer.get_children(): c.queue_free()
 	var out2 := Game.finish_fight(f, Game.make_fight(f).run_to_end())
 	Screens.fight_result(main.layer, f, out2, func() -> void: pass)
@@ -219,7 +312,7 @@ func _screens() -> void:
 	main._refresh()
 	await _frames(12)
 	await _snap("s5_big_gym")
-	for id in ["duda", "rosa", "cho", "amado"]: Game.hire(id)
+	Game.hire("rosa")
 	main.open_menu("corner")
 	await _frames(12)
 	await _snap("s6_corner")

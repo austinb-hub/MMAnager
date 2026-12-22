@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bs43ilpj4dg8w"
-path="res://.godot/imported/up_bag_two.jpg-1b6687925e9cba05108b90584d149b33.ctex"
+uid="uid://cmn6h141pjkfs"
+path="res://.godot/imported/food_noodles.jpg-b3e30ae641294c5b2a763d0b45cb90e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/up_bag_two.jpg"
-dest_files=["res://.godot/imported/up_bag_two.jpg-1b6687925e9cba05108b90584d149b33.ctex"]
+source_file="res://assets/ui/food_noodles.jpg"
+dest_files=["res://.godot/imported/food_noodles.jpg-b3e30ae641294c5b2a763d0b45cb90e3.ctex"]
 
 [params]
 

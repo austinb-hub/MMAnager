@@ -1,0 +1,7 @@
+[
+ {"id": "hard", "name": "Hard", "text": "3 sessions", "train": 3, "color": "c9422f", "icon": "flame"},
+ {"id": "normal", "name": "Normal", "text": "2 sessions", "train": 2, "color": "c98a2b", "icon": "fist"},
+ {"id": "rest", "name": "Rest", "text": "No training", "train": 0, "only": ["cook", "physio", "nap", "social", "talk"], "color": "2f7f78", "icon": "moon"},
+ {"id": "fame", "name": "Fame", "text": "Stream, teach", "train": 1, "first": ["stream", "class"], "color": "8a4a9e", "icon": "star"},
+ {"id": "call", "name": "My call", "text": "You play it", "train": 2, "color": "3c5f9e", "icon": "eye"}
+]
