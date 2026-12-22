@@ -17,6 +17,7 @@ uniform float lamp_cos = 0.5;
 uniform float lamp_reach = 0.0;
 uniform sampler2D print : source_color, filter_linear_mipmap_anisotropic, hint_default_transparent;   // a printed page, over the ink
 const vec3 NIGHT = vec3(0.46, 0.40, 0.46);
+const float LAMP = 1.2;           // under the lamp, inks print this much brighter than in full
 varying vec3 at;
 varying vec3 world;
 varying float pool;              // 1 under the lamp, 0 outside its pool
@@ -40,7 +41,7 @@ void fragment() {
 	vec4 drawn = texture(print, UV);
 	c = mix(c, drawn.rgb, drawn.a);
 	vec3 d = world - lamp_at;
-	pool = lamp_on ? smoothstep(lamp_cos, mix(lamp_cos, 1.0, 0.6), dot(normalize(d), lamp_dir)) * smoothstep(lamp_reach, lamp_reach * 0.5, length(d)) : 0.0;
+	pool = lamp_on ? smoothstep(lamp_cos, mix(lamp_cos, 1.0, 0.45), dot(normalize(d), lamp_dir)) * smoothstep(lamp_reach, lamp_reach * 0.6, length(d)) : 0.0;
 	ROUGHNESS = 0.35;
 	SPECULAR = 0.0;
 	if (glow && lamp_on) {
@@ -62,10 +63,10 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		float night = max(dark, (1.0 - ATTENUATION) * press.y);
 		float shade = ink_edge(0.27, night), ink = ink_edge(0.80, night);
-		DIFFUSE_LIGHT += mix(mix(vec3(1.0), SHADE, shade) * (1.0 - ink) * NIGHT, mix(vec3(1.0), SHADE, turned), pool);
+		DIFFUSE_LIGHT += mix(mix(vec3(1.0), SHADE, shade) * (1.0 - ink) * NIGHT, mix(vec3(1.0), SHADE, turned) * LAMP, pool);
 		SPECULAR_LIGHT += INK * ink * (1.0 - pool);
 	} else if (press.y > 0.0) {
 		float hid = max(1.0 - step(0.06, ATTENUATION), step(dot(NORMAL, LIGHT), 0.0));
-		DIFFUSE_LIGHT += (SHADE - 1.0) * hid * (1.0 - turned) * pool;
+		DIFFUSE_LIGHT += (SHADE - 1.0) * LAMP * hid * (1.0 - turned) * pool;
 	}
 }

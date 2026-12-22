@@ -7,7 +7,7 @@ const DIR := "res://assets/models/office/"
 const LAYER := 2              ## render and physics layer of the office; only the office sun lights it
 const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
 const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
-const LAMP_REACH := 1.8       ## metres; the pool ends on the desk, short of the side wall
+const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
 
 var spots := {}               ## key -> Node3D where its tag pins
 var prints := {}              ## key -> Texture2D drawn over the materials named print_<hex>_<key>

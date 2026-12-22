@@ -152,11 +152,12 @@ lifts a pool of the desk out of the night, but the pool fades out softly instead
   straight down, so the pool is centred under it, a little towards the camera. `Office` puts a `SpotLight3D`
   there (layer 2 only, so it never lights the gym).
 - The pool is a cone from `lamp_light`: 118 degrees wide (`Office.LAMP_CONE` is half of it). It is at full
-  strength within about 35 degrees of the axis and out to half of `Office.LAMP_REACH` (1.8 m). From there it
+  strength within about 43 degrees of the axis and out to 60% of `Office.LAMP_REACH` (2.2 m). From there it
   fades smoothly to nothing at the cone's edge and at the full reach. The shader works it out from the
-  position. It covers the left and middle of the desk top and stops short of the side walls. A desk lamp
+  position. It covers most of the desk top and stops short of the side walls (2.45 m away). A desk lamp
   that floods a wall 2 m away reads as a floodlight, so keep the reach on the desk.
-- Under the lamp, inks print in full colour with no night tint, and never black. Shape shading still gives
+- Under the lamp, inks print in full colour, 1.2 times brighter (`LAMP` in the shader), with no night
+  tint, and never black. Shape shading still gives
   the shade tone. Towards the edge of the pool they blend back to the night print, black included. Sun
   shadows fade out under the lamp the same way.
 - The lamp's own cast shadows, and faces turned away from it, print the shade tone in the pool, never
