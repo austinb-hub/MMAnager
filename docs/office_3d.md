@@ -145,7 +145,7 @@ truly needs a printed picture (photos, the TV screen). Keep the inks from `tools
   poster sun. That sun lights only layer 2.
 - The gym sun leaves out layer 2. So the office walls do not shade the gym, and the gym sun does not
   light the office.
-- Ink lines and the paper come from the gym's passes (`Arena.lines`, `Arena.press_sheet`), which cover
+- Ink lines and the misprint come from the gym's passes (`Arena.lines`, `Arena.press_sheet`), which cover
   the whole picture.
 
 ### The lamp

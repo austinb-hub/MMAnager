@@ -215,14 +215,13 @@ static func overlay(shader: Shader, order: int) -> MeshInstance3D:
 static func lines() -> MeshInstance3D:
 	return overlay(preload("res://fight/outline.gdshader"), 10)
 
-## Paper and press marks, under the interface.
-static func press_sheet(specks := 0.35) -> CanvasLayer:
+## Press misprint, under the interface.
+static func press_sheet() -> CanvasLayer:
 	var sheet := ColorRect.new()
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.material = ShaderMaterial.new()
 	(sheet.material as ShaderMaterial).shader = preload("res://fight/press.gdshader")
-	(sheet.material as ShaderMaterial).set_shader_parameter("specks", specks)
 	var under := CanvasLayer.new()
 	under.layer = -1
 	under.add_child(sheet)
