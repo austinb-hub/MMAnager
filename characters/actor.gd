@@ -1,72 +1,212 @@
 class_name Actor
 extends Node3D
-## A person in the world. The model faces +Z. Animations come from tools/characters.
+## A person in the world. The model faces +Z. Models and animations come from tools/characters.
+##
+## look keys: skin, hair, shorts, eyes (hex), beard 0..1, bald, style 0..6 (see hairstyle.gdshaderinc),
+## height, bulk, design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
+## from the rest, so the same look always gives the same person.
 
-const FIGHTER := preload("res://assets/characters/fighter.glb")
-const CREW := preload("res://assets/characters/crew.glb")
+const FIGHTER := "res://assets/characters/fighter.glb"
+const CREW_M := "res://assets/characters/crew_m.glb"
+const CREW_F := "res://assets/characters/crew_f.glb"
+const TEX := "res://assets/characters/"
+const HAIR_LAYERS := 14
+## where the middle of a body part is, measured from its bone
+const ANCHOR := {"head": Vector3(0, 0.085, 0.03), "chest": Vector3(0, 0.12, 0.05), "shin_l": Vector3(0, 0.12, 0)}
+## what the face does during a clip: [start, end, {shape: weight}]
+const FACE := {
+	"jab": [0.0, 0.8, {"angry": 0.8, "grit": 0.35}], "cross": [0.0, 0.8, {"angry": 1.0, "grit": 0.7}],
+	"hook": [0.0, 0.8, {"angry": 1.0, "grit": 0.7}], "uppercut": [0.0, 0.8, {"angry": 1.0, "grit": 0.8}],
+	"body_cross": [0.0, 0.8, {"angry": 1.0, "grit": 0.6}], "elbow": [0.0, 0.8, {"angry": 1.0, "grit": 0.8}],
+	"low_kick": [0.0, 0.7, {"angry": 0.8, "open": 0.3}], "body_kick": [0.0, 0.7, {"angry": 0.9, "open": 0.45}],
+	"head_kick": [0.0, 0.7, {"angry": 1.0, "open": 0.55}], "front_kick": [0.0, 0.7, {"angry": 0.8, "open": 0.4}],
+	"knee": [0.0, 0.8, {"angry": 1.0, "grit": 0.7}], "block": [0.0, 1.0, {"blink": 0.75, "grit": 0.5, "angry": 0.6}],
+	"slip": [0.0, 1.0, {"angry": 0.6}], "check": [0.0, 1.0, {"angry": 0.6, "grit": 0.4}],
+	"hit_head": [0.0, 0.8, {"blink": 0.9, "grit": 0.6, "angry": 0.4}], "hit_heavy": [0.0, 0.9, {"blink": 0.8, "open": 0.8}],
+	"hit_body": [0.0, 1.0, {"blink": 0.5, "open": 0.9, "angry": 0.7}], "hit_leg": [0.0, 1.0, {"blink": 0.4, "grit": 0.9, "angry": 0.6}],
+	"ko_back": [0.03, 9.0, {"blink": 1.0, "open": 0.75}], "ko_front": [0.03, 9.0, {"blink": 1.0, "open": 0.6}],
+	"idle_tired": [0.0, 1.0, {"open": 0.65, "blink": 0.15}], "idle_hurt": [0.0, 1.0, {"open": 0.45, "blink": 0.35, "angry": 0.3}],
+	"takedown_att": [0.0, 1.0, {"grit": 0.8, "angry": 1.0}], "takedown_def": [0.0, 1.0, {"grit": 0.6, "open": 0.2}],
+	"sprawl_att": [0.0, 1.0, {"grit": 0.8, "angry": 0.8}], "sprawl_def": [0.0, 1.0, {"grit": 0.6, "angry": 0.9}],
+	"mount_punch_r": [0.0, 0.8, {"angry": 1.0, "grit": 0.9}], "mount_punch_l": [0.0, 0.8, {"angry": 1.0, "grit": 0.9}],
+	"mount_elbow": [0.0, 0.8, {"angry": 1.0, "grit": 1.0}], "mount_bottom_cover": [0.0, 1.0, {"blink": 0.8, "grit": 0.7}],
+	"mount_bottom_hit": [0.0, 1.0, {"blink": 1.0, "open": 0.4}], "mount_bottom_idle": [0.0, 1.0, {"grit": 0.4, "angry": 0.4}],
+	"mount_top_idle": [0.0, 1.0, {"angry": 0.8}], "choke_top": [0.2, 1.0, {"grit": 1.0, "angry": 1.0}],
+	"choke_bottom": [0.2, 1.0, {"grit": 1.0, "blink": 0.7, "angry": 0.6}], "celebrate": [0.0, 1.0, {"open": 1.0, "blink": 0.2}],
+	"dejected": [0.0, 1.0, {"blink": 0.35}], "run": [0.0, 1.0, {"open": 0.45}], "bag_combo": [0.0, 1.0, {"angry": 0.8, "grit": 0.35}],
+	"rest": [0.0, 1.0, {"blink": 0.75}], "sit": [0.0, 1.0, {"open": 0.55}], "ref_stop": [0.0, 1.0, {"open": 0.7, "angry": 0.4}],
+	"kneel_talk": [0.0, 1.0, {"open": 0.35}],
+}
+
 
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
-var skin: ShaderMaterial
+var skins: Array[ShaderMaterial] = []
 var current := ""
 var speed := 1.0
-var _loop_set := false
+var _model: Node3D
+var _head: MeshInstance3D
+var _expr := {}          ## shape name -> [index, weight now]
+var _swell := 0.0
+var _blink := 0.0
+var _next_blink := 1.0
+var _talk := 0.0
 
 static func fighter(look: Dictionary) -> Actor:
 	var a := Actor.new()
-	a._build(FIGHTER, look, {})
+	a._build(load(FIGHTER), look, {})
 	return a
 
 static func crew(look: Dictionary, shirt := Color("23262d"), pants := Color("2c2f36"), striped := false) -> Actor:
 	var a := Actor.new()
-	a._build(CREW, look, {"shirt": shirt, "pants": pants, "striped": striped})
+	a._build(load(CREW_F if look.get("woman", false) else CREW_M), look, {"shirt": shirt, "pants": pants, "striped": striped})
 	return a
 
-func _build(scene: PackedScene, look: Dictionary, clothes: Dictionary) -> void:
-	var m := scene.instantiate()
-	add_child(m)
-	anim = m.find_children("*", "AnimationPlayer", true, false)[0]
-	skeleton = m.find_children("*", "Skeleton3D", true, false)[0]
+## Fills in what a look leaves out.
+static func complete(look: Dictionary) -> Dictionary:
+	var l := look.duplicate(true)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s %s %s %s" % [l.get("skin", ""), l.get("hair", ""), l.get("beard", 0), l.get("height", 1)])
+	var skin := Color(String(l.get("skin", "c08a64")))
+	var dark := clampf((0.62 - skin.get_luminance()) / 0.30, 0.0, 1.0)
+	if not l.has("style"):
+		l["style"] = 0 if l.get("bald", false) else ([1, 1, 2, 3, 3][r.randi() % 5] if dark > 0.6 else [1, 2, 2, 5, 4][r.randi() % 5])
+	if not l.has("eyes"):
+		l["eyes"] = "2a160b" if dark > 0.4 else ["3a2110", "5b6b70", "4c5a34", "2a160b"][r.randi() % 4]
+	if not l.has("design"):
+		l["design"] = r.randi() % 4
+	if not l.has("face"):
+		var f := {}
+		if dark > 0.55:
+			f["african"] = r.randf_range(0.55, 1.0)
+		elif r.randf() < 0.3:
+			f["asian"] = r.randf_range(0.6, 1.0)
+		for k in ["square", "long", "round", "broken", "brow", "nose", "lips"]:
+			f[k] = maxf(0.0, r.randf_range(-0.7, 0.95))
+		f["old"] = maxf(0.0, r.randf_range(-0.4, 0.35))
+		l["face"] = f
+	return l
+
+func _tex(n: String) -> Texture2D:
+	return load(TEX + n + ".png")
+
+func _shader(n: String) -> ShaderMaterial:
+	var s := ShaderMaterial.new()
+	s.shader = load("res://characters/shaders/%s.gdshader" % n)
+	return s
+
+func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
+	var look := complete(given)
+	_model = scene.instantiate()
+	add_child(_model)
+	anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
+	skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
 	for id in anim.get_animation_list():
 		if Data.clips.has(id):
 			anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR if Data.clips[id].loop else Animation.LOOP_NONE
-	var mesh: MeshInstance3D = m.find_children("*", "MeshInstance3D", true, false)[0]
-	mesh.extra_cull_margin = 2.0
 	var hair := Color(String(look.get("hair", "1a1210")))
-	for i in mesh.mesh.get_surface_count():
-		var n := mesh.mesh.surface_get_material(i).resource_name
-		var s := ShaderMaterial.new()
-		match n:
-			"skin":
-				s.shader = preload("res://characters/shaders/skin.gdshader")
-				s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
-				s.set_shader_parameter("hair", hair)
-				s.set_shader_parameter("beard", float(look.get("beard", 0.0)))
-				s.set_shader_parameter("bald", 1.0 if look.get("bald", false) else 0.0)
-				s.set_shader_parameter("pores", preload("res://assets/textures/skin_n.png"))
-				s.set_shader_parameter("drops", preload("res://assets/textures/sweat.png"))
-				skin = s
-			"gloves":
-				s.shader = preload("res://characters/shaders/gloves.gdshader")
-			"eyes":
-				s.shader = preload("res://characters/shaders/eyes.gdshader")
-			_:
-				s.shader = preload("res://characters/shaders/cloth.gdshader")
-				s.set_shader_parameter("weave", preload("res://assets/textures/cloth_n.png"))
-				var c := Color("16171b")
-				if n == "shorts":
-					c = Color(String(look.get("shorts", "8f1410")))
-					s.set_shader_parameter("shorts", 1.0)
-				elif n == "shirt":
-					c = clothes.get("shirt", c)
-					s.set_shader_parameter("stripes", 1.0 if clothes.get("striped", false) else 0.0)
-				elif n == "pants":
-					c = clothes.get("pants", c)
-				s.set_shader_parameter("color", c)
-		mesh.set_surface_override_material(i, s)
+	var crew_model := not clothes.is_empty()
+	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		mesh.extra_cull_margin = 2.0
+		if mesh.name.begins_with("head"):
+			_head = mesh
+		for i in mesh.mesh.get_surface_count():
+			mesh.set_surface_override_material(i, _material(mesh.mesh.surface_get_material(i).resource_name, look, hair, clothes, crew_model))
 	var h := float(look.get("height", 1.0))
 	var b := float(look.get("bulk", 1.0))
-	m.scale = Vector3(h * b, h, h * b)
+	_model.scale = Vector3.ONE * h
+	if crew_model:
+		_model.position.y = 0.017 * h # shoe soles
+	shape("heavy", clampf((b - 1.0) * 14.0, 0.0, 1.0))
+	shape("lean", clampf((1.0 - b) * 14.0, 0.0, 1.0))
+	for k in look.face:
+		shape(k, float(look.face[k]))
+	for k in ["blink", "angry", "grit", "open", "swell"]:
+		var i := _head.find_blend_shape_by_name(k)
+		if i >= 0:
+			_expr[k] = [i, 0.0]
+	_next_blink = randf_range(0.4, 3.0)
+
+func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, crew_model: bool) -> ShaderMaterial:
+	var s: ShaderMaterial
+	match n:
+		"skin_head", "skin_body":
+			var part := "head" if n == "skin_head" else "body"
+			s = _shader("skin")
+			s.set_shader_parameter("head", part == "head")
+			s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
+			s.set_shader_parameter("hair", hair)
+			s.set_shader_parameter("beard", float(look.get("beard", 0.0)))
+			s.set_shader_parameter("style", int(look.style))
+			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0)
+			for m in ["n", "d", "h"]:
+				s.set_shader_parameter("map_" + m, _tex(part + "_" + m))
+			s.set_shader_parameter("pores", preload("res://assets/textures/skin_n.png"))
+			s.set_shader_parameter("drops", preload("res://assets/textures/sweat.png"))
+			skins.append(s)
+		"hair", "bun":
+			var beard := float(look.get("beard", 0.0))
+			var first: ShaderMaterial = null
+			if n == "bun":
+				first = _shader("teeth")
+				first.set_shader_parameter("color", hair * 0.45)
+				first.set_shader_parameter("rough", 0.6)
+				s = first
+			var layers := HAIR_LAYERS if n == "hair" else 6
+			for i in layers:
+				var m := _shader("hair")
+				m.set_shader_parameter("layer", (i + 1.0) / layers)
+				m.set_shader_parameter("hair", hair)
+				m.set_shader_parameter("style", int(look.style))
+				m.set_shader_parameter("beard", beard)
+				m.set_shader_parameter("beard_len", 0.0015 + 0.011 * beard * beard)
+				m.set_shader_parameter("map_h", _tex("head_h"))
+				if first == null:
+					first = m
+				else:
+					s.next_pass = m
+				s = m
+			return first
+		"eyes":
+			s = _shader("eyes")
+			s.set_shader_parameter("iris", Color(String(look.eyes)))
+		"lashes":
+			s = _shader("lashes")
+		"teeth", "guard":
+			s = _shader("teeth")
+			if n == "guard" and not crew_model:
+				s.set_shader_parameter("color", Color(String(look.get("guard", ["e8e6e0", "101114", "8f1410", "0f3a86"][int(look.design)]))))
+		"gloves":
+			s = _shader("gloves")
+			s.set_shader_parameter("grain", preload("res://assets/textures/skin_n.png"))
+			s.set_shader_parameter("trim", Color(String(look.get("corner", look.get("shorts", "8f1410")))))
+		_:
+			s = _shader("cloth")
+			s.set_shader_parameter("weave", preload("res://assets/textures/cloth_n.png"))
+			s.set_shader_parameter("folds", _tex("folds_n"))
+			var c := Color("16171b")
+			if n == "shorts":
+				c = Color(String(look.get("shorts", "8f1410")))
+				s.set_shader_parameter("kind", 1)
+				s.set_shader_parameter("design", int(look.design))
+				s.set_shader_parameter("trim", Color(String(look.get("trim", "d9d5cc" if c.get_luminance() < 0.4 else "17181c"))))
+			elif n == "shirt":
+				c = clothes.get("shirt", c)
+				s.set_shader_parameter("kind", 2 if clothes.get("striped", false) else 0)
+			elif n == "pants":
+				c = clothes.get("pants", c)
+			elif n == "shoes":
+				s.set_shader_parameter("kind", 3)
+				s.set_shader_parameter("fold", 0.15)
+			s.set_shader_parameter("color", c)
+	return s
+
+## Sets a body or face shape on every mesh that has it.
+func shape(key: String, w: float) -> void:
+	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		var i := mesh.find_blend_shape_by_name(key)
+		if i >= 0:
+			mesh.set_blend_shape_value(i, w)
 
 func play(clip: String, blend := 0.12, clip_speed := 1.0, from := 0.0) -> void:
 	if not anim.has_animation(clip):
@@ -77,6 +217,34 @@ func play(clip: String, blend := 0.12, clip_speed := 1.0, from := 0.0) -> void:
 	anim.play(clip, blend, clip_speed * speed)
 	if from > 0.0:
 		anim.seek(from, true)
+
+func _process(delta: float) -> void:
+	if _head == null:
+		return
+	var want := {}
+	if FACE.has(current) and Data.clips.has(current):
+		var f: Array = FACE[current]
+		var at := anim.current_animation_position / maxf(length(current), 0.01) if anim.is_playing() else 1.0
+		if at >= float(f[0]) and at <= float(f[1]):
+			want = f[2]
+	_next_blink -= delta
+	if _next_blink < 0.0:
+		_blink = 1.0
+		_next_blink = randf_range(1.4, 4.5)
+	_blink = maxf(0.0, _blink - delta * 7.0)
+	_talk += delta
+	for k in _expr:
+		var e: Array = _expr[k]
+		var t := float(want.get(k, 0.0))
+		if k == "swell":
+			t = _swell
+		elif k == "open" and current == "kneel_talk":
+			t = 0.45 * absf(sin(_talk * 9.0)) * (0.4 + 0.6 * absf(sin(_talk * 2.3)))
+		e[1] = lerpf(float(e[1]), t, 1.0 - exp(-delta * 16.0))
+		var v := float(e[1])
+		if k == "blink":
+			v = maxf(v, sin(minf(_blink, 1.0) * PI))
+		_head.set_blend_shape_value(int(e[0]), v)
 
 func length(clip: String) -> float:
 	return float(Data.clips[clip].len)
@@ -91,11 +259,13 @@ func face(target: Vector3) -> void:
 
 func bone_position(bone: String) -> Vector3:
 	var i := skeleton.find_bone(bone)
-	return skeleton.global_transform * skeleton.get_bone_global_pose(i).origin
+	return skeleton.global_transform * (skeleton.get_bone_global_pose(i) * Vector3(ANCHOR.get(bone, Vector3.ZERO)))
 
 func set_marks(sweat: float, bruise: float, cut: float, body: float, legs: float) -> void:
-	skin.set_shader_parameter("sweat", clampf(sweat, 0.0, 1.0))
-	skin.set_shader_parameter("bruise", clampf(bruise, 0.0, 1.0))
-	skin.set_shader_parameter("cut", clampf(cut, 0.0, 1.0))
-	skin.set_shader_parameter("body_red", clampf(body, 0.0, 1.0))
-	skin.set_shader_parameter("leg_red", clampf(legs, 0.0, 1.0))
+	_swell = clampf(bruise * 1.3 - 0.35, 0.0, 0.85)
+	for skin in skins:
+		skin.set_shader_parameter("sweat", clampf(sweat, 0.0, 1.0))
+		skin.set_shader_parameter("bruise", clampf(bruise, 0.0, 1.0))
+		skin.set_shader_parameter("cut", clampf(cut, 0.0, 1.0))
+		skin.set_shader_parameter("body_red", clampf(body, 0.0, 1.0))
+		skin.set_shader_parameter("leg_red", clampf(legs, 0.0, 1.0))
