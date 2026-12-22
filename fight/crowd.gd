@@ -7,10 +7,8 @@ const KINDS := 20              ## different people drawn
 const ROWS := 13
 
 ## One warm ink, thin to solid. tone(0) is the bare backdrop, tone(1) is ink.
-## These are mixed to come out right after the arena's tonemapping: on screen they
-## read d9992b, b8671f, 74351a, 17120f, and the paper f0e3c4. Remix if that changes.
-const RAMP := [[0.0, "c08433"], [0.35, "9e6431"], [0.65, "704631"], [1.0, "322d2b"]]
-const PAPER := Color("fadea8")
+const RAMP := [[0.0, "d9992b"], [0.35, "b8671f"], [0.65, "74351a"], [1.0, "17120f"]]
+const PAPER := Color("f0e3c4")
 ## Front, middle and back rows for a normal night and for a title fight.
 const TONES := {false: [0.97, 0.72, 0.44], true: [0.985, 0.86, 0.74]}
 

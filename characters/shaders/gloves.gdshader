@@ -1,4 +1,8 @@
 shader_type spatial;
+#ifdef POSTER
+render_mode ambient_light_disabled, fog_disabled;
+#include "res://fight/poster.gdshaderinc"
+#endif
 // UV = place on the hand in metres (across, along), COLOR.g = height off the back of the hand.
 uniform vec3 color : source_color = vec3(0.022, 0.022, 0.026);
 uniform vec3 trim : source_color = vec3(0.55, 0.05, 0.04);
@@ -26,4 +30,13 @@ void fragment() {
 	ROUGHNESS = mix(0.42, 0.78, strap) + g.x * 0.2;
 	SPECULAR = 0.45;
 	AO = 1.0 - 0.6 * seam;
+#ifdef POSTER
+	ALBEDO = mix(INK * 1.6, min(trim * 1.7, vec3(0.9)), ink_edge(0.5, strap));
+	ALBEDO = mix(ALBEDO, PAPER, ink_edge(0.5, max(ring, slash) * back));
+	NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+	AO = 1.0;
+	SPECULAR = 0.0;
+	ROUGHNESS = 0.7;
+	press = vec3(0.6, 0.0, 0.12);
+#endif
 }

@@ -39,6 +39,7 @@ var _sparks: Array[GPUParticles3D] = []
 
 func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void:
 	sim = s
+	Actor.poster = true
 	fighters = [f, opponent]
 	arena = Arena.new()
 	arena.title = info.get("title", false)
@@ -58,6 +59,7 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 	var bucket: Node3D = preload("res://assets/models/bucket.glb").instantiate()
 	bucket.position = Vector3(0.85, 0, 0.25)
 	props.add_child(bucket)
+	Arena.print_flat(props)
 	props.visible = false
 	cam = Camera3D.new()
 	cam.near = 0.06
@@ -80,6 +82,7 @@ func start() -> void:
 	_run()
 
 func _exit_tree() -> void:
+	Actor.poster = false
 	Engine.time_scale = 1.0
 	Sfx.stop_loop("crowd")
 
@@ -628,13 +631,15 @@ func _make_spray() -> GPUParticles3D:
 	m.scale_min = 0.4
 	m.scale_max = 1.3
 	p.process_material = m
-	var q := QuadMesh.new()
-	q.size = Vector2(0.018, 0.018)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_texture = preload("res://assets/textures/soft.png")
+	m.particle_flag_align_y = true
+	var q := SphereMesh.new()      # long drops, pointing the way they fly
+	q.radius = 0.006
+	q.height = 0.045
+	q.radial_segments = 6
+	q.rings = 3
+	var mat := Crowd.flat()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # drawn after the ink lines, or they would swallow it
+	mat.render_priority = 11
 	q.material = mat
 	p.draw_pass_1 = q
 	add_child(p)
@@ -646,5 +651,5 @@ func _spray(at: Vector3, dir: Vector3, heavy: bool, blood: bool) -> void:
 	p.position = at
 	(p.process_material as ParticleProcessMaterial).direction = (dir + Vector3.UP * 0.5).normalized()
 	p.amount_ratio = 1.0 if heavy else 0.4
-	((p.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = Color(0.5, 0.03, 0.02, 0.9) if blood else Color(0.85, 0.92, 1.0, 0.75)
+	((p.draw_pass_1 as SphereMesh).material as StandardMaterial3D).albedo_color = Color("c4120f") if blood else Crowd.PAPER
 	p.restart()

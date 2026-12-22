@@ -40,6 +40,14 @@ All of this works in the core and is covered by tests.
 `Fight` turns events into animation, camera and sound. They only meet through those events, so either can be replaced.
 Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`Fight.PAIR`).
 
+## The poster look
+
+Fights are printed: flat ink, flat shadow, black outline. The gym and menus are not.
+`fight/poster.gdshaderinc` shades everything in the cage. `Fight.setup()` turns on `Actor.poster`, which builds people with the `#ifdef POSTER` parts of their usual shaders.
+`fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
+`fight/press.gdshader` adds paper grain and misprint under the HUD. The arena has no tonemapping, so an ink on screen is the colour written in code.
+Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blackout.
+
 ## Heavy bags
 
 `HeavyBag` is a simulated weight on a chain. It reads the fists and feet of its `hitter` each frame, so any strike that touches it moves it, dents it and makes the sound.

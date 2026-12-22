@@ -39,6 +39,10 @@ const FACE := {
 }
 
 
+## Set while building people for the arena: same shaders, printed flat (see fight/poster.gdshaderinc).
+static var poster := false
+static var _printed := {}
+
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var skins: Array[ShaderMaterial] = []
@@ -93,6 +97,11 @@ func _tex(n: String) -> Texture2D:
 func _shader(n: String) -> ShaderMaterial:
 	var s := ShaderMaterial.new()
 	s.shader = load("res://characters/shaders/%s.gdshader" % n)
+	if poster:
+		if not _printed.has(n):
+			_printed[n] = Shader.new()
+			_printed[n].code = "#define POSTER\n" + s.shader.code
+		s.shader = _printed[n]
 	return s
 
 func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:

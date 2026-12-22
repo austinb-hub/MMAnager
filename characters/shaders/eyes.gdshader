@@ -1,4 +1,8 @@
 shader_type spatial;
+#ifdef POSTER
+render_mode ambient_light_disabled, fog_disabled;
+#include "res://fight/poster.gdshaderinc"
+#endif
 // UV is the direction out of the eyeball: (0,0) looks straight ahead.
 uniform vec3 iris : source_color = vec3(0.20, 0.11, 0.05);
 uniform float red : hint_range(0, 1) = 0.1;
@@ -19,4 +23,10 @@ void fragment() {
 	ALBEDO = c;
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.6;
+#ifdef POSTER
+	ALBEDO = mix(INK, PAPER, ink_edge(1.0, r));
+	SPECULAR = 0.0;
+	ROUGHNESS = 0.2;
+	press = vec3(0.0);
+#endif
 }

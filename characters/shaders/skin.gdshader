@@ -1,5 +1,10 @@
 shader_type spatial;
+#ifdef POSTER
+render_mode ambient_light_disabled, fog_disabled;
+#include "res://fight/poster.gdshaderinc"
+#else
 render_mode diffuse_burley, specular_schlick_ggx;
+#endif
 // UV2 and COLOR.r hold where the point sits on the standing body, so marks stay put as he moves.
 #include "res://characters/shaders/hairstyle.gdshaderinc"
 uniform bool head = false;
@@ -42,8 +47,13 @@ void fragment() {
 	c = mix(c, c * vec3(1.10, 0.62, 0.58) + vec3(0.012, 0.0, 0.0), clamp(blood * 1.15 * mix(0.45, 1.0, smoothstep(0.05, 0.35, light)), 0.0, 1.0));
 	float palm = head ? 0.0 : d.a;
 	c = mix(c, mix(vec3(0.62, 0.36, 0.27), skin, 0.45), palm * smoothstep(0.42, 0.10, light) * 0.75);
+#ifdef POSTER
+	vec3 flat_ink = skin * mix(vec3(1.75, 1.60, 1.40), vec3(1.16, 0.98, 0.80), smoothstep(0.05, 0.50, light)) + 0.004;
+	c = flat_ink;
+#endif
 	// strands on the body, thin and dark, following the limb
 	float strand = 0.0;
+#ifndef POSTER
 	if (!head) {
 		vec2 q = px * vec2(520.0, 190.0) + vec2(noise2(px * 60.0) * 7.0, 0.0);
 		vec2 id = floor(q); vec2 f = fract(q);
@@ -51,6 +61,7 @@ void fragment() {
 		strand = smoothstep(0.20, 0.05, abs(f.x - 0.2 - 0.6 * r)) * step(1.0 - hm.r * body_hair * 1.3, hash21(id + 7.7)) * smoothstep(0.0, 0.25, f.y) * smoothstep(1.0, 0.6, f.y);
 		c = mix(c, hair * 0.8, strand * 0.42);
 	}
+#endif
 	// damage
 	vec3 h = rp - vec3(0.0, 1.668, 0.045);
 	float blotch = vnoise(rp * 60.0);
@@ -83,6 +94,11 @@ void fragment() {
 		float arms = smoothstep(0.30, 0.40, abs(rp.x)) * smoothstep(0.5, 0.75, vnoise(rp * 14.0));
 		c = mix(c, c * vec3(1.05, 0.66, 0.62), arms * 0.5 * max(body_red, bruise));
 	}
+#ifdef POSTER
+	// one bruise ink with a hard edge, instead of a soft stain
+	c = mix(flat_ink, flat_ink * vec3(0.62, 0.22, 0.30), ink_edge(0.30, 1.0 - c.g / flat_ink.g));
+	c = mix(c, BLOOD, ink_edge(0.45, wet));
+#endif
 	// shaved shadow under the hair
 	float cover = 0.0;
 	if (head) {
@@ -93,20 +109,34 @@ void fragment() {
 		float dots = smoothstep(0.55, 0.25, length(fract(q) - 0.5 + 0.3 * (hash21(floor(q) + 4.0) - 0.5))) * step(hash21(floor(q)), want * 1.15);
 		float blur = clamp(max(fwidth(q.x), fwidth(q.y)) * 1.3 - 0.2, 0.0, 1.0);
 		cover = clamp(mix(max(dots * 0.75 + want * 0.35, smoothstep(0.8, 1.0, want)), want * 0.85 + 0.15 * smoothstep(0.8, 1.0, want), blur), 0.0, 1.0);
+#ifdef POSTER
+		// brows are thin: seen from far away they need less to count, or they fade out
+		float away = smoothstep(0.002, 0.006, max(length(dFdx(UV)), length(dFdy(UV))));
+		float brows = texture(map_h, UV, -1.5).b * brow * step(hm.r + hm.g, 0.3);
+		cover = max(ink_edge(0.42, want), ink_edge(mix(0.55, 0.16, away), brows));
+		c = mix(c, hair * 0.8 + INK, cover);
+#else
 		c = mix(c, hair * 0.7 + c * 0.10, cover);
+#endif
 	}
 	ALBEDO = c;
 	vec3 tn = nt * 2.0 - 1.0;
 	tn.xy *= definition;
 	vec2 fine = texture(pores, px * (head ? 26.0 : 40.0)).xy - 0.5;
+#ifdef POSTER
+	tn.xy *= 1.25;
+#else
 	tn.xy += fine * 0.20;
+#endif
 	float dr = 0.0;
+#ifndef POSTER   // printed sweat is flat shine; beads would only be specks
 	if (sweat > 0.02) {
 		vec2 dv = vec2(0.004, 0.0);
 		vec2 q = px * 13.0;
 		dr = texture(drops, q).r * smoothstep(0.15, 0.9, sweat);
 		tn.xy += vec2(texture(drops, q + dv).r - texture(drops, q - dv).r, texture(drops, q - dv.yx).r - texture(drops, q + dv.yx).r) * 1.2 * smoothstep(0.15, 0.9, sweat);
 	}
+#endif
 	tn.z = 1.0;
 	NORMAL_MAP = normalize(tn) * 0.5 + 0.5;
 	NORMAL_MAP_DEPTH = 1.0;
@@ -117,4 +147,13 @@ void fragment() {
 	AO = mix(1.0, nt.z, 0.85);
 	AO_LIGHT_AFFECT = 0.35;
 	SSS_STRENGTH = 0.28 * (1.0 - cover);
+#ifdef POSTER
+	// eyelids, nostrils and mouth are drawn in, so a face still reads from across the cage
+	ALBEDO = mix(ALBEDO, INK, head ? ink_edge(mix(0.40, 0.24, smoothstep(0.002, 0.006, max(length(dFdx(UV)), length(dFdy(UV))))), 1.0 - texture(map_n, UV, -1.5).z) : 0.0);
+	SSS_STRENGTH = 0.0;
+	AO = 1.0;
+	SPECULAR = 0.0;
+	ROUGHNESS = mix(0.2, 0.9, cover);
+	press = vec3(head ? 0.80 : 0.97, 0.35, smoothstep(0.3, 0.8, sweat) * (1.0 - cover));
+#endif
 }
