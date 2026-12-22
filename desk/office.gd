@@ -3,18 +3,22 @@ extends Node3D
 ## The office in front of the gym window, in the same world as GymView: the window is a real hole.
 ## Loads every glb in assets/models/office as it is (they are exported in place). See docs/office_3d.md.
 
+signal rang                   ## the handset rattles: once when somebody calls, then every RING_GAP
+
 const DIR := "res://assets/models/office/"
 const LAYER := 2              ## render and physics layer of the office; only the office sun lights it
-const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
-const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
+const SUN := Vector3(0.50, -1.0, -0.42)    ## high, from the left behind the camera
+const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees
 const PHOTOS := 6            ## photos on the corkboard, photo_0 to photo_5
 const BILLS := {1: 1, 500: 3, 2000: 6, 6000: 12}    ## cash in dollars -> bundles in the tin from there up, cash_bill_0 to cash_bill_11
 const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
+const LIFT := Vector3(0, 0.03, 0)       ## metres a thing rises while the cursor is on it
+const LIFTS := {"calendar": Vector3(0.04, 0, 0), "team": Vector3(-0.04, 0, 0), "gym-window": Vector3.ZERO}    ## off its wall, or not at all
 const RING_GAP := 14.0        ## seconds between two rattles of the ringing phone
 const RING_TILT := 2.5        ## degrees the handset lifts when it rattles
 const RING_RED := Color("ff4a2e")    ## the phone's light while it is lit
 
-var spots := {}               ## key -> Node3D where its tag pins
+var hovered := ""             ## the spot under the cursor, which lights up and rises; "" for none
 var prints := {}              ## key -> Texture2D drawn over the materials named print_<hex>_<key>
 var lamp_on := true:          ## the desk lamp and its pool; off, the whole office prints at night
 	set(on):
@@ -31,6 +35,9 @@ var _phone_lit: ShaderMaterial
 var _calendar: SubViewport
 var _sheets := {}            ## key -> SubViewport of a sheet that lies on the desk, copied into prints[key]
 var _printed := {}           ## key -> ShaderMaterial that prints it
+var _things := {}            ## spot -> its meshes
+var _raised := {}            ## spot -> how far it has risen, 0 to 1
+var _pinned := {}            ## photo number -> staff id on it
 var _lamp: SpotLight3D
 var _inks: Array[ShaderMaterial] = []
 
@@ -80,11 +87,18 @@ func _ready() -> void:
 	_phone_lit.set_shader_parameter("lamp_on", true)
 
 func _process(delta: float) -> void:
+	for spot: String in _things:
+		var k := move_toward(_raised.get(spot, 0.0), 1.0 if spot == hovered else 0.0, delta * 8.0)
+		if k != _raised.get(spot, 0.0):
+			_raised[spot] = k
+			for m: MeshInstance3D in _things[spot]:      # only the drawing moves: colliders that rose would slip from under the cursor
+				m.set_instance_shader_parameter("hover", smoothstep(0.0, 1.0, k))
 	# the light is on for the first half of every second; it covers the dark ink, which stays underneath
 	_phone_light.material_override = _phone_lit if phone_ringing and fmod(_rung, 1.0) < 0.5 else null
 	if phone_ringing:
 		if fmod(_rung, RING_GAP) < delta:
 			_rattle()
+			rang.emit()
 		_rung += delta
 
 ## The handset hinges on its back edge, where its origin is, and knocks in the cradle for 0.35 s.
@@ -117,7 +131,8 @@ func _pin_photos() -> void:
 	for i in PHOTOS:
 		var photo := find_child("photo_%d" % i, true, false) as Node3D
 		photo.visible = i < Game.corner.size()
-		if photo.visible:
+		if photo.visible and _pinned.get(i) != Game.corner[i]:      # a picture takes 5 ms, and refresh() is called a lot
+			_pinned[i] = Game.corner[i]
 			var pic := Kit.pic("staff_" + Game.corner[i]).get_image()
 			pic.generate_mipmaps()       # it hangs far away; without them the faces turn to noise
 			var key := "photo_%d" % i
@@ -135,9 +150,6 @@ func _fill_tin() -> void:
 
 ## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>, screen_<hex>_<key>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
-	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
-		if "-" not in s.name:      # spot_<key>-<item> shares the key's clicks, the tag stays on spot_<key>
-			spots[s.name.trim_prefix("spot_")] = s
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		m.layers = LAYER
 		for i in m.mesh.get_surface_count():
@@ -151,7 +163,13 @@ func _dress(root: Node) -> void:
 		var shape := CollisionShape3D.new()
 		shape.shape = m.mesh.create_trimesh_shape()
 		body.add_child(shape)
-		body.set_meta("spot", _spot_of(m))
+		var spot := _spot_of(m)
+		body.set_meta("spot", spot)
+		if m.name == "window_frame":      # the window itself is a hole, so its frame lights up
+			spot = "gym-window"
+		if spot != "":
+			_things.get_or_add(spot, []).append(m)
+			m.set_instance_shader_parameter("lift", LIFTS.get(spot, LIFT))
 		m.add_child(body)
 		if m.name.begins_with("hit_"):
 			m.visible = false
@@ -159,7 +177,7 @@ func _dress(root: Node) -> void:
 func _spot_of(n: Node) -> String:
 	while n:
 		if n.name.begins_with("spot_"):
-			return n.name.trim_prefix("spot_").get_slice("-", 0)
+			return n.name.trim_prefix("spot_")
 		n = n.get_parent()
 	return ""
 
@@ -206,7 +224,3 @@ func pick(cam: Camera3D, at: Vector2) -> String:
 	var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(at) * 20.0, LAYER)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.collider.get_meta("spot") if hit else ""
-
-## Where a spot's tag goes on screen.
-func tag_at(cam: Camera3D, key: String) -> Vector2:
-	return cam.unproject_position(spots[key].global_position)

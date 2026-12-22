@@ -14,7 +14,7 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 
 ## How to play
 
-- Tap an object on the desk to open it. Red **Train** is where most days start.
+- Tap an object on the desk to open it. Things you can open light up under the mouse. Most days start with the **boxing gloves**: they open Train.
 - Pick up the **Phone** to book a fight. Then hire up to three camp coaches for it.
 - Every fighter has 100% of a day. A coach session takes 25%, everyday things in **Life** take 15%. The day ends when nothing else fits, or when you press **End day**.
 - Your head coach trains one art for free. Everything else needs a camp coach.
@@ -31,10 +31,10 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 | `core/` | The rules: `game.gd` (days, money, roster), `fight_sim.gd` (who wins), `fighter.gd`. No visuals |
 | `fight/` | Shows a fight: arena, camera, moves, corner scenes |
 | `gym/` | The live gym behind the window, upgrades, training clips |
-| `desk/`, `ui/` | The desk, menus and the shared look (`ui/kit.gd`) |
+| `desk/`, `ui/` | The 3D office (`docs/office_3d.md`), menus and the shared look (`ui/kit.gd`) |
 | `characters/` | The people: faces, bodies, skin, hair, sweat, damage and expressions |
 | `tools/` | Python and C scripts that made the models, moves, pictures and sounds. `tools/characters/README.md` explains the people |
-| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Joints that bend wrong in whole fights: `godot --headless --path . --fixed-fps 60 res://tests/joints.tscn -- 3`. Smooth movement: `godot --headless --path . --fixed-fps 60 res://tests/smooth.tscn -- 3`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
+| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Joints that bend wrong in whole fights: `godot --headless --path . --fixed-fps 60 res://tests/joints.tscn -- 3`. Smooth movement: `godot --headless --path . --fixed-fps 60 res://tests/smooth.tscn -- 3`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2`. Clicks on everything in the office: `godot --path . res://tests/desk.tscn -- <folder>`. The last two overwrite your save |
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design and what comes next.
 

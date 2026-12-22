@@ -154,6 +154,7 @@ func _gym() -> void:
 	for id in Data.upgrade_order:
 		Game.buy_upgrade(id)
 	main.desk.visible = false
+	main.gym.office.visible = false
 	main.gym.rebuild()
 	await _frames(20)
 	await _snap("gym_full")
@@ -277,10 +278,12 @@ func _screens() -> void:
 	Game.accept_offer(Game.offers[1])
 	for c in ["spar", "run"]:
 		main.desk.visible = false
-		main.gym.film(f, c, func() -> bool: return false)
+		var stop := [false]
+		main.gym.film(f, c, func() -> bool: return stop[0])
 		await _frames(9)
 		await _snap("s1_" + c)
-		await _frames(50)
+		stop[0] = true
+		await _frames(6)
 	main._refresh()
 	f.invite = Game._make_event(f, "sponsor_gloves", 3)
 	main.open_menu("phone")
