@@ -145,22 +145,24 @@ truly needs a printed picture (photos, the TV screen). Keep the inks from `tools
 
 ### The lamp
 
-The desk lamp is the only light in the office besides the sun. It does what the "lamp" pass of the old
-poster did: it cuts one hard-edged pool out of the night.
+The desk lamp is the only light in the office besides the sun. Like the "lamp" pass of the old poster, it
+lifts a pool of the desk out of the night, but the pool fades out softly instead of ending on a hard edge.
 
-- In Blender, the empty `lamp_light` sits in the shade and points along its -Z. `Office` puts a `SpotLight3D`
+- In Blender, the empty `lamp_light` sits in the shade and points along its -Z. The shade hangs nearly
+  straight down, so the pool is centred under it, a little towards the camera. `Office` puts a `SpotLight3D`
   there (layer 2 only, so it never lights the gym).
-- The pool is a cone from `lamp_light`: 118 degrees wide (`Office.LAMP_CONE` is half of it), out to
-  `Office.LAMP_REACH` (1.8 m). The shader works it out from the position, so the edge is one hard ink edge. The
-  pool covers the middle and right of the desk top in one arc, as on the poster, and stops short of the side
-  walls. A desk lamp that floods a wall 2 m away reads as a floodlight, so keep the reach on the desk.
-- Inside the pool, inks print in full colour with no night tint, and never black. Shape shading still gives
-  the shade tone. Sun shadows do not reach into the pool.
-- The lamp's own cast shadows, and faces turned away from it, print the shade tone inside the pool. Never
-  black, and never the night tint.
+- The pool is a cone from `lamp_light`: 118 degrees wide (`Office.LAMP_CONE` is half of it). It is at full
+  strength within about 35 degrees of the axis and out to half of `Office.LAMP_REACH` (1.8 m). From there it
+  fades smoothly to nothing at the cone's edge and at the full reach. The shader works it out from the
+  position. It covers the left and middle of the desk top and stops short of the side walls. A desk lamp
+  that floods a wall 2 m away reads as a floodlight, so keep the reach on the desk.
+- Under the lamp, inks print in full colour with no night tint, and never black. Shape shading still gives
+  the shade tone. Towards the edge of the pool they blend back to the night print, black included. Sun
+  shadows fade out under the lamp the same way.
+- The lamp's own cast shadows, and faces turned away from it, print the shade tone in the pool, never
+  black.
 - Outside the pool nothing changes: night tint, shade tone, black.
-- No colour cast and no fall-off. The light's colour and energy do nothing. Only the cone and the reach
-  matter.
+- No colour cast. The light's colour and energy do nothing. Only the cone, the reach and the fade matter.
 - `Office.lamp_on` (default on) switches the light, the pool and the `glow_` parts. Off, the whole office
   prints at night. The game has no day and night yet, so nothing turns it off. `tests/office.tscn` shoots
   both.

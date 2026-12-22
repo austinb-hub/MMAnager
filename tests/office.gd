@@ -47,7 +47,7 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	var off := get_viewport().get_texture().get_image()
 	off.save_png(out + "/office_lamp_off.png")
-	var under := Vector2i(gym.cam.unproject_position(Vector3(-0.39, 0.76, -0.28)) * Vector2(on.get_size()) / size)
+	var under := Vector2i(gym.cam.unproject_position(Vector3(-0.55, 0.76, -0.39)) * Vector2(on.get_size()) / size)
 	if on.get_pixelv(under).get_luminance() < off.get_pixelv(under).get_luminance() * 1.1: bad.append("lamp does not light the desk")
 	print("office ok" if bad.is_empty() else "office FAILED: %s" % ", ".join(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)

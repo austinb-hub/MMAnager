@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled;
-// The office: one flat ink, shaded like everything else, at night. Inside the desk lamp's pool the
-// inks print in full, never black, and the lamp's cast shadows print the shade tone (docs/office_3d.md).
+// The office: one flat ink, shaded like everything else, at night. Under the desk lamp the inks print in
+// full, never black, and fade back to night towards the edge of the pool (docs/office_3d.md).
 // A second ink in stretched blots along x gives wood grain, as tools/art/desk.py did.
 #define OWN_LIGHT
 #include "res://fight/poster.gdshaderinc"
@@ -11,7 +11,7 @@ uniform float cover = 0.0;        // 0 is no grain; else where the second ink st
 uniform float shape = 0.95;       // darkest the shape shading gets; walls and floor stop at the shade tone
 uniform bool glow = false;        // glow_<hex>: the lit inside of the lamp, flat, while the lamp is on
 uniform bool lamp_on = false;
-uniform vec3 lamp_at;             // the lamp's pool: a cone from lamp_at along lamp_dir, out to lamp_reach
+uniform vec3 lamp_at;             // the lamp's pool: a cone from lamp_at along lamp_dir, fading out by lamp_reach
 uniform vec3 lamp_dir = vec3(0, -1, 0);
 uniform float lamp_cos = 0.5;
 uniform float lamp_reach = 0.0;
@@ -19,7 +19,7 @@ uniform sampler2D print : source_color, filter_linear_mipmap_anisotropic, hint_d
 const vec3 NIGHT = vec3(0.46, 0.40, 0.46);
 varying vec3 at;
 varying vec3 world;
-varying float pool;              // 1 inside the lamp's pool
+varying float pool;              // 1 under the lamp, 0 outside its pool
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float noise(vec3 p) {
@@ -40,7 +40,7 @@ void fragment() {
 	vec4 drawn = texture(print, UV);
 	c = mix(c, drawn.rgb, drawn.a);
 	vec3 d = world - lamp_at;
-	pool = lamp_on ? ink_edge(lamp_cos, dot(normalize(d), lamp_dir)) * (1.0 - ink_edge(lamp_reach, length(d))) : 0.0;
+	pool = lamp_on ? smoothstep(lamp_cos, mix(lamp_cos, 1.0, 0.6), dot(normalize(d), lamp_dir)) * smoothstep(lamp_reach, lamp_reach * 0.5, length(d)) : 0.0;
 	ROUGHNESS = 0.35;
 	SPECULAR = 0.0;
 	if (glow && lamp_on) {
