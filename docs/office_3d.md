@@ -183,6 +183,9 @@ These replace `desk/spots.json`.
   ...). Put it where the item's tag pins.
 - Parent the item's meshes to that empty. They become its click target. A mesh named `hit_<anything>`
   is a hidden click target only. The window uses one (`hit_gym`) to fill the hole.
+- A second item that opens the same thing gets its own empty, `spot_<key>-<item>`. Clicks use the key before the `-`,
+  and the tag stays on the plain `spot_<key>`. The gloves use `spot_training-gloves`. Don't pick an item name that is
+  a Godot import suffix (`-col`, `-rigid`, `-loop`, ...).
 - `Office` gives every office mesh a collider on layer 2. Meshes with no spot (walls, the mullion) block
   the ray, so items behind them are not clicked by mistake.
 - `Office.pick(cam, screen_point)` returns the key or `""`. `Office.tag_at(cam, key)` gives the tag's
@@ -232,6 +235,13 @@ record change. The spot key is `training`.
 A `SubViewport` texture has no mipmaps, so small print on a sheet that lies flat turns to noise. `Office` therefore copies
 the drawn report into an `ImageTexture` with mipmaps (`Office._print_report`), one drawn frame after `refresh()`. The board
 is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones got dashed ink lines.
+
+## The gloves and wraps
+
+The collection `gloves` is the pair of red gloves and two rolled hand wraps, where `desk()` had them. They are part of
+the training click target through `spot_training-gloves`; the tag stays on the clipboard. The rings on the wraps are flush
+bands of a second ink, not grooves: a roll's top is only about 10 pixels high on screen, and grooves gave the ink lines more
+edges than it has pixels, so it turned to noise. Do the same for any detail that small.
 
 ## The window
 

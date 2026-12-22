@@ -118,7 +118,8 @@ func _pin_photos() -> void:
 ## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
 	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
-		spots[s.name.trim_prefix("spot_")] = s
+		if "-" not in s.name:      # spot_<key>-<item> shares the key's clicks, the tag stays on spot_<key>
+			spots[s.name.trim_prefix("spot_")] = s
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		m.layers = LAYER
 		for i in m.mesh.get_surface_count():
@@ -140,7 +141,7 @@ func _dress(root: Node) -> void:
 func _spot_of(n: Node) -> String:
 	while n:
 		if n.name.begins_with("spot_"):
-			return n.name.trim_prefix("spot_")
+			return n.name.trim_prefix("spot_").get_slice("-", 0)
 		n = n.get_parent()
 	return ""
 

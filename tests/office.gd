@@ -33,6 +33,11 @@ func _ready() -> void:
 	var training := office.tag_at(gym.cam, "training")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(training): bad.append("clipboard tag under the HUD or off screen")
 	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(-0.03, 0.77, -0.10))) != "training": bad.append("clipboard does not open training")
+	for part: String in ["glove_left_leather", "glove_right_leather", "wrap_0_roll", "wrap_1_roll"]:
+		var mesh := office.find_child(part, true, false) as MeshInstance3D
+		var middle := gym.cam.unproject_position(mesh.global_transform * mesh.get_aabb().get_center())
+		if not Rect2(0, 90, size.x, size.y - 210).has_point(middle): bad.append(part + " under the HUD or off screen")
+		if office.pick(gym.cam, middle) != "training": bad.append(part + " does not open training")
 	# the photos follow the team
 	Game.staff = []
 	office.refresh()
