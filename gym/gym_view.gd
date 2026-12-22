@@ -84,7 +84,7 @@ func _box(pos: Vector3, dims: Vector3, mat: Material, parent: Node3D = self) -> 
 
 func _room() -> void:
 	var dark := Arena.ink(Crowd.tone(1.0))
-	_box(Vector3(0, -0.05, -4), Vector3(13, 0.1, 9.4), _ground)
+	_box(Vector3(0, -0.05, -4.85), Vector3(13, 0.1, 7.7), _ground)          # stops at the office wall
 	_box(Vector3(0, 1.8, -7.3), Vector3(13, 3.7, 0.2), _wall)
 	_box(Vector3(-6.1, 1.8, -4), Vector3(0.2, 3.7, 9.4), _wall)
 	_box(Vector3(6.1, 1.8, -4), Vector3(0.2, 3.7, 9.4), _wall)
@@ -173,6 +173,7 @@ func rebuild() -> void:
 func _print() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.shadow_enabled = true
+	sun.light_cull_mask = ~Office.LAYER          # the office has its own sun, and its wall must not shade the gym
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 12.0
 	sun.shadow_blur = 0.6
