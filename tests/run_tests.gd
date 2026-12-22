@@ -585,5 +585,12 @@ func _test_bag() -> void:
 		var slow := HeavyBag.make(model)
 		var far_slow := _punch(slow, 20.0)
 		check(absf(far_slow - far) < 0.25 * far, "same swing at 20 fps (%.0f cm)" % (far_slow * 100.0))
+		var a := Actor.fighter({})
+		add_child(a)
+		for combo in GymView.PUNCHES + GymView.KICKS:
+			for move in combo:
+				if bag.reach(a, move).x < 0.6:
+					check(false, "%s lands on the bag" % move)
+		a.free()
 		bag.free()
 		slow.free()

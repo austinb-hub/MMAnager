@@ -16,6 +16,8 @@ const SPOTS := {
 }
 
 const BAG_GUARD := 0.85                ## how far from the face of the bag he waits between combos
+const EARLY := 0.06                    ## a strike is on the leather this long before it is at its deepest: the step is done by then
+const RECOIL := 0.85                   ## how fast a kick comes back off the bag, against how fast it went in
 const PUNCHES := [["jab", "cross"], ["jab", "cross", "hook"], ["jab", "jab", "cross"], ["cross", "hook", "cross"], ["jab", "body_cross", "hook"]]
 const KICKS := [["body_kick"], ["jab", "cross", "body_kick"], ["front_kick"], ["head_kick"]]
 
@@ -286,16 +288,19 @@ func _pose(a: Actor, spot: String, action: String) -> void:
 func _start_work(a: Actor, spot: String, combos: Array) -> void:
 	var bag: HeavyBag = _bags[spot]
 	bag.hitter = a
-	_workers[spot] = {"actor": a, "combos": combos, "queue": [], "move": "", "t": 0.0, "rest": randf_range(0.1, 0.5)}
+	_workers[spot] = {"actor": a, "combos": combos, "queue": [], "move": "", "t": 0.0, "back": false, "middle": bag.position, "rest": randf_range(0.1, 0.5)}
 	a.position = bag.position - Vector3(BAG_GUARD + bag.radius, 0, 0)
 	a.rotation.y = PI / 2.0
 	for combo in PUNCHES + KICKS:
 		for move in combo:
 			bag.reach(a, move)            # measured here, once, so it never interrupts a combo
+	a.plant = true
+	a.layer.replant()
 	a.play("idle", 0.0)
 
 func _stop_work(spot: String) -> void:
 	_bags[spot].hitter = null
+	_workers[spot].actor.plant = false
 	_workers.erase(spot)
 
 ## Throws combos, stepping in so each strike meets the bag where it is now, not where it hung.
@@ -303,22 +308,34 @@ func _work(w: Dictionary, bag: HeavyBag, delta: float) -> void:
 	var a: Actor = w.actor
 	w.t += delta
 	if w.move == "":
+		if w.queue.is_empty():
+			w.queue = w.combos.pick_random().duplicate()
 		var middle := bag.centre_at(1.3)
-		_stand(a, middle, BAG_GUARD + bag.radius, delta * 5.0)
+		# A long kick is thrown from further out, so he does not back off while throwing it.
+		_stand(a, middle, maxf(BAG_GUARD + bag.radius, bag.reach(a, w.queue[0]).x), delta * 5.0)
 		# Lets a big swing come back before he goes again.
 		if w.t < w.rest or (middle.x - bag.position.x > 0.10 and w.t < w.rest + 1.2):
 			return
-		if w.queue.is_empty():
-			w.queue = w.combos.pick_random().duplicate()
 	else:
-		var hit := a.hit_time(w.move)
+		var hit := HeavyBag.lands(a, w.move)
+		var over := a.length(w.move)
+		if w.move.ends_with("_kick"):
+			over = hit + hit / RECOIL
+			if w.t >= hit and not w.back:
+				# The clip swings on through where a man would be. A bag sends the leg back the way it came.
+				w.back = true
+				a.play(w.move, 0.05, -RECOIL, hit)
 		if w.t < hit:
 			var reach := bag.reach(a, w.move)
-			_stand(a, bag.centre_at(reach.y), reach.x, delta / maxf(hit - w.t + delta, delta))
+			# Once it lands he does not chase the bag he is pushing away.
+			if not bag.touched():
+				w.middle = bag.centre_at(reach.y)
+			_stand(a, w.middle, reach.x, delta / maxf(hit - EARLY - w.t + delta, delta))
 		# The next strike starts on the way back from this one.
-		if w.t < (a.length(w.move) - 0.10 if not w.queue.is_empty() else a.length(w.move)):
+		if w.t < (over - 0.10 if not w.queue.is_empty() else over):
 			return
 	w.t = 0.0
+	w.back = false
 	if w.queue.is_empty():
 		w.move = ""
 		w.rest = randf_range(0.25, 0.7)
