@@ -41,6 +41,7 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 	sim = s
 	fighters = [f, opponent]
 	arena = Arena.new()
+	arena.title = info.get("title", false)
 	add_child(arena)
 	for i in 2:
 		var look: Dictionary = fighters[i].look.duplicate()
@@ -60,12 +61,6 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 	props.visible = false
 	cam = Camera3D.new()
 	cam.near = 0.06
-	var attr := CameraAttributesPractical.new()
-	attr.dof_blur_far_enabled = true
-	attr.dof_blur_far_distance = 6.0
-	attr.dof_blur_far_transition = 5.0
-	attr.dof_blur_amount = 0.05
-	cam.attributes = attr
 	add_child(cam)
 	cam.make_current()
 	for i in 4:

@@ -1,33 +1,31 @@
 class_name Arena
 extends Node3D
 ## Cage, canvas, crowd and lights. set_excitement() makes the crowd react.
+## Everything outside the cage is printed in one ink; a title fight blacks it out and adds beams.
 
 const RADIUS := 4.6
 const SIDES := 10
 
 var env: Environment
-var _crowd_mats: Array[ShaderMaterial] = []
+var title := false            ## set before adding to the scene
+var crowd := Crowd.new()
 var _excite := 0.15
 var _target := 0.15
-var _flash: Array[OmniLight3D] = []
 
 func _ready() -> void:
-	add_child(preload("res://assets/models/arena_cage.glb").instantiate())
+	_cage()
 	_floor()
 	_fence()
-	_crowd()
+	crowd.title = title
+	add_child(crowd)
+	_backdrop()
 	_lights()
 	_environment()
 
 func _process(delta: float) -> void:
 	_excite = lerpf(_excite, _target, 1.0 - exp(-delta * 3.0))
 	_target = lerpf(_target, 0.15, 1.0 - exp(-delta * 0.5))
-	for m in _crowd_mats:
-		m.set_shader_parameter("excite", _excite)
-	for f in _flash:
-		f.light_energy = maxf(0.0, f.light_energy - delta * 60.0)
-		if randf() < delta * (0.10 + _excite * 1.6):
-			f.light_energy = 7.0
+	crowd.set_excite(_excite)
 
 func set_excitement(v: float) -> void:
 	_target = maxf(_target, v)
@@ -36,6 +34,17 @@ func _corner(i: float) -> Vector3:
 	var a := (i + 0.5) * TAU / SIDES
 	var r := RADIUS / cos(PI / SIDES)
 	return Vector3(cos(a) * r, 0, -sin(a) * r)
+
+## The cage, with its red and blue post pads reprinted in the arena's one ink.
+func _cage() -> void:
+	var cage: Node3D = preload("res://assets/models/arena_cage.glb").instantiate()
+	add_child(cage)
+	var pad := StandardMaterial3D.new()
+	pad.albedo_color = Color("3a3029") if title else Color("8c2a1c")
+	pad.roughness = 0.6
+	for m: MeshInstance3D in cage.find_children("*", "MeshInstance3D", true, false):
+		if (m.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.s > 0.7:
+			m.material_override = pad
 
 func _floor() -> void:
 	var st := SurfaceTool.new()
@@ -71,81 +80,68 @@ func _fence() -> void:
 		var n := -(a + b).normalized()
 		for v in [[a, 0.0, 0.0], [b, w, 0.0], [b, w, 1.8], [a, 0.0, 0.0], [b, w, 1.8], [a, 0.0, 1.8]]:
 			st.set_normal(n)
-			st.set_uv(Vector2(v[1], v[2]) / 0.26)
+			st.set_uv(Vector2(v[1], v[2]))
 			st.add_vertex(v[0] + Vector3.UP * v[2])
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = preload("res://assets/textures/fence.png")
-	mat.albedo_color = Color(0.55, 0.57, 0.62)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 0.5
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://fight/fence.gdshader")
+	mat.set_shader_parameter("wire", Color("544938") if title else Crowd.tone(1.0))
+	mat.set_shader_parameter("wash", Crowd.tone(1.0 if title else 0.65))
+	mat.render_priority = 1        # in front of the beams
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
-func _crowd() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12
-	var spots: Array[Transform3D] = []
-	var cols: Array[Color] = []
-	var clothes := ["2b2f3d", "3a2f33", "1d2436", "40342f", "263238", "4a2326", "22384a", "57504a", "15171c"]
-	var skins := ["b98a68", "8a5a3e", "d0a488", "5a3a2a", "c79878"]
-	var heads: Array[Color] = []
-	for row in 13:
-		var r := 7.4 + row * 0.95
-		var y := -0.75 + row * 0.42
-		var n := int(TAU * r / 0.68)
-		for i in n:
-			if rng.randf() < 0.07:
-				continue
-			var a := TAU * (i + rng.randf_range(-0.2, 0.2)) / n
-			var p := Vector3(cos(a) * r, y + rng.randf_range(-0.05, 0.07), sin(a) * r)
-			spots.append(Transform3D(Basis(Vector3.UP, -a - PI / 2.0).scaled(Vector3.ONE * rng.randf_range(0.92, 1.06)), p))
-			var phase := rng.randf()
-			var c := Color(String(clothes[rng.randi() % clothes.size()]))
-			cols.append(Color(c.r, c.g, c.b, phase))
-			var s := Color(String(skins[rng.randi() % skins.size()]))
-			heads.append(Color(s.r, s.g, s.b, phase))
-	var body := CapsuleMesh.new()
-	body.radius = 0.24
-	body.height = 0.95
-	body.radial_segments = 8
-	body.rings = 2
-	var head := SphereMesh.new()
-	head.radius = 0.115
-	head.height = 0.26
-	head.radial_segments = 8
-	head.rings = 5
-	for part in [[body, cols, 0.55, 0.02], [head, heads, 1.17, 0.03]]:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = part[0]
-		mm.instance_count = spots.size()
-		for i in spots.size():
-			mm.set_instance_transform(i, spots[i].translated_local(Vector3(0, part[2], 0)))
-			mm.set_instance_custom_data(i, part[1][i])
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://fight/crowd.gdshader")
-		mat.set_shader_parameter("glow", part[3])
-		_crowd_mats.append(mat)
-		var inst := MultiMeshInstance3D.new()
-		inst.multimesh = mm
-		inst.material_override = mat
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(inst)
-	for i in 5:
-		var l := OmniLight3D.new()
-		var a := rng.randf() * TAU
-		l.position = Vector3(cos(a) * 10.0, 2.4, sin(a) * 10.0)
-		l.omni_range = 3.5
-		l.light_energy = 0.0
-		l.light_color = Color(0.85, 0.92, 1.0)
-		add_child(l)
-		_flash.append(l)
+## The wall behind the stands, and the lamps' beams on a title night.
+func _backdrop() -> void:
+	var wall := CylinderMesh.new()
+	wall.top_radius = 22.0
+	wall.bottom_radius = 22.0
+	wall.height = 30.0
+	wall.cap_top = false
+	wall.cap_bottom = false
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://fight/backdrop.gdshader")
+	mat.set_shader_parameter("ground", Crowd.tone(1.0 if title else 0.0))
+	mat.set_shader_parameter("ink", Crowd.tone(1.0))
+	mat.set_shader_parameter("strength", 0.0 if title else 1.0)
+	_flat(wall, mat).position.y = 12.0
+	if not title:
+		return
+	# Bright against the dark, thinning out so the people in it still show.
+	var fade := Gradient.new()
+	fade.offsets = [0.0, 0.22, 0.32, 0.5]
+	fade.colors = [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.24), Color(1, 1, 1, 0)]
+	var tex := GradientTexture2D.new()
+	tex.gradient = fade
+	tex.fill_to = Vector2(0, 1)
+	var lamp := Crowd.flat()
+	lamp.albedo_color = Color("cd9034")
+	lamp.albedo_texture = tex
+	lamp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lamp.cull_mode = BaseMaterial3D.CULL_BACK
+	for i in 7:
+		var a := TAU * i / 7.0
+		var from := Vector3(cos(a) * 15.0, 10.5, sin(a) * 15.0)
+		var to := Vector3(cos(a + 0.22) * 7.0, -0.6, sin(a + 0.22) * 7.0)
+		var beam := CylinderMesh.new()
+		beam.top_radius = 0.25
+		beam.bottom_radius = 1.5
+		beam.height = from.distance_to(to)
+		beam.cap_top = false
+		beam.cap_bottom = false
+		var m := _flat(beam, lamp)
+		m.position = (from + to) * 0.5
+		m.quaternion = Quaternion(Vector3.UP, (from - to).normalized())
+
+func _flat(mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
 
 func spot(pos: Vector3, to: Vector3, color: Color, energy: float, angle: float, shadow := false, fog := 1.0) -> SpotLight3D:
 	var l := SpotLight3D.new()
@@ -171,10 +167,6 @@ func _lights() -> void:
 		var t: Node3D = preload("res://assets/models/truss.glb").instantiate()
 		t.position = Vector3(0, 7.6, -4.2 + i * 4.2)
 		add_child(t)
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.3
-		var c := Color("c4302b") if i % 2 == 0 else Color("2457b8")
-		spot(Vector3(cos(a) * 7.0, 8.4, sin(a) * 7.0), Vector3(cos(a) * 12.5, 1.0, sin(a) * 12.5), c, 9.0, 26.0, false, 3.0)
 
 func _environment() -> void:
 	env = Environment.new()
