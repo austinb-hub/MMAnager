@@ -1,5 +1,10 @@
 shader_type spatial;
+#ifdef POSTER
+render_mode cull_disabled, ambient_light_disabled, fog_disabled;
+#include "res://fight/poster.gdshaderinc"
+#else
 render_mode cull_disabled, diffuse_burley;
+#endif
 // One of a stack of thin shells. Each keeps only the strands that reach its height.
 #include "res://characters/shaders/hairstyle.gdshaderinc"
 uniform float layer : hint_range(0, 1) = 0.5;
@@ -61,4 +66,11 @@ void fragment() {
 	SPECULAR = 0.45;
 	AO = 0.30 + 0.70 * layer;
 	AO_LIGHT_AFFECT = 0.5;
+#ifdef POSTER
+	ALBEDO = hair * 0.8 + INK;
+	AO = 1.0;
+	SPECULAR = 0.0;
+	ROUGHNESS = 0.9;
+	press = vec3(0.7, 0.0, 0.0);
+#endif
 }

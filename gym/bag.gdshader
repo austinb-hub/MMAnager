@@ -1,10 +1,11 @@
 shader_type spatial;
+render_mode ambient_light_disabled, fog_disabled;
 // Leather bag. Gloves push dents into it; the leather keeps the shape for a moment and creases around it.
+#include "res://fight/poster.gdshaderinc"
 const int DENTS = 8;
 uniform vec3 color : source_color = vec3(0.5);
 uniform vec3 band_color : source_color = vec3(0.02);
 uniform vec3 stripe_color : source_color = vec3(1.0, 0.6, 0.1);
-uniform float rough = 0.42;
 uniform float half_height = 0.5;
 uniform float band_y = 0.4;             // middle of the two bands, up and down from the centre
 uniform float stripe = 0.0;             // half height of the centre stripe, 0 for none
@@ -96,12 +97,9 @@ void fragment() {
 	float band = 1.0 - smoothstep(0.024, 0.026, edge);
 	float mark = stripe > 0.0 ? 1.0 - smoothstep(stripe - 0.001, stripe + 0.001, abs(rest.y)) : 0.0;
 	vec3 c = mix(mix(color, stripe_color, mark), band_color, band);
-	float worn = noise(vec2(atan(rest.z, rest.x) * 3.0, rest.y * 7.0));
-	ALBEDO = c * mix(0.86, 1.06, worn);
-	ROUGHNESS = mix(rough, 0.62, band) + (worn - 0.5) * 0.12;
 	// Deep in a dent the fist and the leather block the light.
-	float dark = smoothstep(0.015, 0.06, sunk);
-	SPECULAR = 0.5 * (1.0 - dark);
-	AO = 1.0 - 0.7 * dark;
-	AO_LIGHT_AFFECT = 1.0;
+	ALBEDO = c * mix(vec3(1.0), SHADE, ink_edge(0.035, sunk));
+	ROUGHNESS = 0.35;
+	SPECULAR = 0.0;
+	press = vec3(0.95, 0.6, 1.0);
 }

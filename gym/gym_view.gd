@@ -22,7 +22,6 @@ const PUNCHES := [["jab", "cross"], ["jab", "cross", "hook"], ["jab", "jab", "cr
 const KICKS := [["body_kick"], ["jab", "cross", "body_kick"], ["front_kick"], ["head_kick"]]
 
 var cam: Camera3D
-var env: Environment
 var _props: Node3D
 var _lights: Node3D
 var _people := {}                     ## fighter id -> {actor, clip}
@@ -41,7 +40,7 @@ func _ready() -> void:
 	add_child(_props)
 	_lights = Node3D.new()
 	add_child(_lights)
-	_environment()
+	_print()
 	window_camera()
 	rebuild()
 
@@ -57,19 +56,18 @@ func window_camera() -> void:
 
 # ------------------------------------------------------------------ building
 
-func _mat(tex: String, normal: String, scale_uv: float, tint := Color.WHITE, rough := 0.85) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
-	m.albedo_color = tint
-	m.normal_enabled = true
-	m.normal_texture = load("res://assets/textures/%s.png" % normal)
-	m.normal_scale = 0.9
-	m.roughness = rough
-	m.metallic_specular = 0.3
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * scale_uv
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+const LAMPS := [Vector3(-3.4, 3.35, -3.4), Vector3(0.2, 3.35, -3.6), Vector3(3.2, 3.35, -4.4)]
+## The room's two inks for wall and floor, in shadow and under a lamp. Second set is with the new lights.
+const INKS := {false: ["153f42", "1f5a59", "0f2c30", "1b4a4b"], true: ["1f6260", "2f8a80", "17474a", "2a7570"]}
+
+var _wall := _room_ink(1.0)
+var _ground := _room_ink(0.0)
+
+func _room_ink(bricks: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://gym/room.gdshader")
+	m.set_shader_parameter("bricks", bricks)
+	m.set_shader_parameter("lamps", LAMPS.map(func(p: Vector3) -> Vector4: return Vector4(p.x, p.y, p.z, 0.62)))
 	return m
 
 func _box(pos: Vector3, dims: Vector3, mat: Material, parent: Node3D = self) -> MeshInstance3D:
@@ -83,27 +81,22 @@ func _box(pos: Vector3, dims: Vector3, mat: Material, parent: Node3D = self) -> 
 	return m
 
 func _room() -> void:
-	var brick := _mat("brick", "brick_n", 0.5)
-	var rubber := _mat("rubber", "rubber_n", 0.5, Color(1.5, 1.55, 1.65), 0.8)
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color("191c21")
-	dark.roughness = 0.9
-	_box(Vector3(0, -0.05, -4), Vector3(13, 0.1, 9.4), rubber)
-	_box(Vector3(0, 1.8, -7.3), Vector3(13, 3.7, 0.2), brick)
-	_box(Vector3(-6.1, 1.8, -4), Vector3(0.2, 3.7, 9.4), brick)
-	_box(Vector3(6.1, 1.8, -4), Vector3(0.2, 3.7, 9.4), brick)
+	var dark := Arena.ink(Crowd.tone(1.0))
+	_box(Vector3(0, -0.05, -4), Vector3(13, 0.1, 9.4), _ground)
+	_box(Vector3(0, 1.8, -7.3), Vector3(13, 3.7, 0.2), _wall)
+	_box(Vector3(-6.1, 1.8, -4), Vector3(0.2, 3.7, 9.4), _wall)
+	_box(Vector3(6.1, 1.8, -4), Vector3(0.2, 3.7, 9.4), _wall)
 	_box(Vector3(0, 3.6, -4), Vector3(13, 0.1, 9.4), dark)
 	_box(Vector3(0, 0.18, -7.17), Vector3(12, 0.36, 0.08), dark)
 	for i in 5:
 		_box(Vector3(-5 + i * 2.5, 3.42, -4), Vector3(0.12, 0.24, 9.4), dark)
+	for c: MeshInstance3D in get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D):
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sign_text := Label3D.new()
 	sign_text.text = "TOLLIVER'S GYM"
 	sign_text.font = Kit.font("title")
 	sign_text.font_size = 300
 	sign_text.pixel_size = 0.0040
-	sign_text.modulate = Color("e6dcc4")
-	sign_text.shaded = true
-	sign_text.outline_size = 0
 	sign_text.position = Vector3(0, 2.25, -7.17)
 	sign_text.name = "Sign"
 	add_child(sign_text)
@@ -113,6 +106,7 @@ func _put(model: String, pos: Vector3, yaw := 0.0) -> Node3D:
 	n.position = pos
 	n.rotation.y = yaw
 	_props.add_child(n)
+	Arena.print_flat(n)
 	return n
 
 func _hang_bag(spot: String, model: String, pos: Vector3) -> void:
@@ -144,9 +138,7 @@ func rebuild() -> void:
 	if u.has("mats"):
 		_put("mats", Vector3(3.0, 0, -4.6))
 	else:
-		var old := StandardMaterial3D.new()
-		old.albedo_color = Color("3b4038")
-		old.roughness = 0.95
+		var old := Arena.ink(Color("7d7a4a"))
 		for i in 3:
 			_box(Vector3(1.75 + i * 1.22, 0.02, -4.6 + (i % 2) * 0.05), Vector3(1.18, 0.04, 2.5), old, _props)
 	if u.has("weights"):
@@ -156,74 +148,42 @@ func rebuild() -> void:
 	if u.has("cage"):
 		_put("cage_corner", Vector3(3.7, 0, -6.3))
 	if u.has("mirrors"):
-		_put("mirror", Vector3(-3.9, 0, -7.12))
+		var glass := _put("mirror", Vector3(-3.9, 0, -7.12)).find_children("*", "MeshInstance3D", true, false)[-1] as MeshInstance3D
+		glass.set_surface_override_material(0, Arena.ink(Color("8fbdb4")))
 	if u.has("lease"):
 		_put("speed_bag", Vector3(-0.2, 0, -6.9))
 		_put("bag_old", Vector3(-3.2, 0, -5.9))
-	var bright := 1.0 if not u.has("lights") else 1.7
-	var warm := Color("ffd2a0") if not u.has("lights") else Color("fff1de")
-	for p in [Vector3(-3.4, 3.35, -3.4), Vector3(0.2, 3.35, -3.6), Vector3(3.2, 3.35, -4.4)]:
-		var l := SpotLight3D.new()
-		l.position = p
-		l.rotation.x = -PI / 2.0
-		l.spot_angle = 62.0
-		l.spot_range = 6.5
-		l.light_energy = 4.6 * bright
-		l.light_color = warm
-		l.shadow_enabled = true
-		l.shadow_blur = 1.4
-		l.light_volumetric_fog_energy = 0.6
-		_lights.add_child(l)
-		var tube := StandardMaterial3D.new()
-		tube.emission_enabled = true
-		tube.emission = warm
-		tube.emission_energy_multiplier = 5.0 * bright
+	var inks: Array = INKS[u.has("lights")]
+	_wall.set_shader_parameter("color", Color(inks[0]))
+	_wall.set_shader_parameter("bright", Color(inks[1]))
+	_ground.set_shader_parameter("color", Color(inks[2]))
+	_ground.set_shader_parameter("bright", Color(inks[3]))
+	var tube := Crowd.flat()
+	tube.albedo_color = Color("ffd98a") if not u.has("lights") else Crowd.PAPER
+	for p in LAMPS:
 		_box(p + Vector3(0, 0.06, 0), Vector3(1.4, 0.05, 0.12), tube, _lights)
-	var rim := OmniLight3D.new()
-	rim.position = Vector3(1.8, 2.5, -5.8)
-	rim.light_color = Color("9cc4ff")
-	rim.light_energy = 2.4 * bright
-	rim.omni_range = 6.0
-	_lights.add_child(rim)
-	var key := SpotLight3D.new()
-	key.light_color = Color("ffe2c0")
-	key.light_energy = 5.0
-	key.spot_angle = 40.0
-	key.spot_range = 7.0
-	_lights.add_child(key)
-	key.look_at_from_position(Vector3(-1.4, 2.8, -0.5), Vector3(0.2, 1.1, -2.9))
 	var s: Label3D = get_node("Sign")
-	if u.has("sign"):
-		s.shaded = false
-		s.modulate = Color("ff5a48") * 1.6
-		var g := OmniLight3D.new()
-		g.position = Vector3(0, 2.3, -6.6)
-		g.light_color = Color("ff5a48")
-		g.light_energy = 3.0
-		g.omni_range = 5.0
-		_lights.add_child(g)
+	s.modulate = Color("ff4a38") if u.has("sign") else Crowd.PAPER
+	s.outline_modulate = Crowd.tone(1.0)
+	s.outline_size = 24 if u.has("sign") else 0
 
-func _environment() -> void:
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.01, 0.012, 0.016)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.60, 0.72)
-	env.ambient_light_energy = 0.34
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 5.0
-	env.ssao_enabled = true
-	env.ssao_intensity = 2.4
-	env.ssil_enabled = true
-	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_hdr_threshold = 1.2
-	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.010
-	env.volumetric_fog_length = 16.0
+## One light, only for cast shadows. The shaders do the rest, see poster.gdshaderinc.
+func _print() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 12.0
+	sun.shadow_blur = 0.6
+	add_child(sun)
+	sun.look_at_from_position(Vector3(-1.6, 6.0, 1.4), Vector3.ZERO)
 	var w := WorldEnvironment.new()
-	w.environment = env
+	w.environment = Arena.flat_environment(Crowd.tone(1.0))
 	add_child(w)
+	var lines := Arena.lines()
+	(lines.material_override as ShaderMaterial).set_shader_parameter("reach", 99.0)
+	(lines.material_override as ShaderMaterial).set_shader_parameter("top", 99.0)
+	add_child(lines)
+	add_child(Arena.press_sheet(0.15))
 
 # ------------------------------------------------------------------ people
 
@@ -370,14 +330,6 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 	cam.fov = s.fov
 	cam.look_at_from_position(from, s.look)
 	cam.make_current()
-	var key := SpotLight3D.new()
-	key.light_color = Color("ffe2c0")
-	key.light_energy = 3.6
-	key.spot_angle = 38.0
-	key.spot_range = 7.0
-	add_child(key)
-	_extra.append(key)
-	key.look_at_from_position(from + Vector3(0.5, 1.5, 0.3), s.look)
 	var drift := create_tween()
 	var side := (Vector3(s.look) - from).cross(Vector3.UP).normalized()
 	drift.tween_method(func(k: float) -> void:

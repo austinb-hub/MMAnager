@@ -3,11 +3,10 @@ extends Control
 ## The page on the painted wall calendar: last week, this week and the next three, drawn over the picture.
 ## Past days are crossed off, today is marked and fights are circled.
 
-## The page in the picture: top left, top right, bottom right, bottom left.
-const PAGE := [Vector2(149.5, 13), Vector2(386.5, 13), Vector2(416, 264.5), Vector2(196, 266)]
-const PAPER := [Color("8b9093"), Color("94999b"), Color("938a89"), Color("827e80")]
-const PEN := Color("7d1d19")
-const PRINT := Color("26282b")
+## The empty page in the picture, below its red band: top left, top right, bottom right, bottom left.
+const PAGE := [Vector2(150.4, 17.8), Vector2(403.2, 17.9), Vector2(431.1, 264.6), Vector2(196.2, 265.8)]
+const PEN := Color("a3231a")
+const PRINT := Color("17120f")
 const ROWS := 5
 const GRID := Rect2(0.06, 0.13, 0.88, 0.83)       ## the squares, as a share of the page
 
@@ -34,7 +33,6 @@ func _write(text: String, i: int, x: float, y: float, px: int, color: Color) -> 
 func _draw() -> void:
 	if Game.current() == null:
 		return
-	draw_polygon(PackedVector2Array(PAGE), PackedColorArray(PAPER))
 	for c in 7:
 		_write("MTWTFSS"[c], c, 0.34, -0.2, 17, PRINT)
 	for r in ROWS + 1:

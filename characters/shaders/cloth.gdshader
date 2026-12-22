@@ -1,5 +1,10 @@
 shader_type spatial;
+#ifdef POSTER
+render_mode cull_disabled, ambient_light_disabled, fog_disabled;
+#include "res://fight/poster.gdshaderinc"
+#else
 render_mode cull_disabled;
+#endif
 // UV = around and up the body in metres. UV2 and COLOR.r = where the point sits on the standing body.
 uniform vec3 color : source_color = vec3(0.5, 0.05, 0.04);
 uniform vec3 trim : source_color = vec3(0.86, 0.84, 0.80);
@@ -62,4 +67,13 @@ void fragment() {
 	SPECULAR = 0.28;
 	RIM = 0.18; RIM_TINT = 0.7;
 	if (!FRONT_FACING) ALBEDO *= 0.35;
+#ifdef POSTER
+	ALBEDO = mix(INK, min(c * vec3(1.9, 1.7, 1.6), vec3(0.9)), (FRONT_FACING ? 1.0 : 0.3));
+	NORMAL_MAP = normalize(vec3((w.xy - 0.5) * 2.2 * f, 1.0)) * 0.5 + 0.5;
+	AO = 1.0;
+	RIM = 0.0;
+	SPECULAR = 0.0;
+	ROUGHNESS = 0.5;
+	press = vec3(0.97, 0.35, 0.0);
+#endif
 }

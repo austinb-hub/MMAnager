@@ -53,6 +53,10 @@ const FACE := {
 const LOOSE := ["mount", "takedown", "sprawl", "standup", "rnc", "armbar", "triangle", "ko_", "get_up", "sit", "ice", "rest", "run", "kneel"]
 
 
+## People are printed flat (see fight/poster.gdshaderinc). Off, the same shaders are realistic: tests/people.gd uses that.
+static var poster := true
+static var _printed := {}
+
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var skins: Array[ShaderMaterial] = []
@@ -114,6 +118,11 @@ func _tex(n: String) -> Texture2D:
 func _shader(n: String) -> ShaderMaterial:
 	var s := ShaderMaterial.new()
 	s.shader = load("res://characters/shaders/%s.gdshader" % n)
+	if poster:
+		if not _printed.has(n):
+			_printed[n] = Shader.new()
+			_printed[n].code = "#define POSTER\n" + s.shader.code
+		s.shader = _printed[n]
 	return s
 
 func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:

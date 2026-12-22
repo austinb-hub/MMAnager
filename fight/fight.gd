@@ -5,6 +5,7 @@ extends Node3D
 signal finished(result: Dictionary)
 
 const PAIR := 1.05            ## distance the wrestling moves are made for
+const IMPACT_SECS := 0.15     ## how long a knockdown freezes on its picture
 const APART := 1.66            ## where they stand when nobody is throwing
 const RUSH := 1.18             ## how close the referee gets when he jumps in
 
@@ -44,6 +45,7 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 	sim = s
 	fighters = [f, opponent]
 	arena = Arena.new()
+	arena.title = info.get("title", false)
 	add_child(arena)
 	for i in 2:
 		var look: Dictionary = fighters[i].look.duplicate()
@@ -65,15 +67,10 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 	var bucket: Node3D = preload("res://assets/models/bucket.glb").instantiate()
 	bucket.position = Vector3(0.85, 0, 0.25)
 	props.add_child(bucket)
+	Arena.print_flat(props)
 	props.visible = false
 	cam = Camera3D.new()
 	cam.near = 0.06
-	var attr := CameraAttributesPractical.new()
-	attr.dof_blur_far_enabled = true
-	attr.dof_blur_far_distance = 6.0
-	attr.dof_blur_far_transition = 5.0
-	attr.dof_blur_amount = 0.05
-	cam.attributes = attr
 	add_child(cam)
 	cam.make_current()
 	for i in 4:
@@ -248,6 +245,7 @@ func _strikes(ev: Dictionary) -> void:
 		_aiming = []
 		_impact(s, hit, m)
 		if hit.res in ["down", "ko"]:
+			await _impact_frame(him.bone_position({"head": "head", "body": "chest", "legs": "shin_l"}[m.target]))
 			await _drop(1 - s, hit, m)
 			return
 		var rest := me.length(hit.move) - land
@@ -312,7 +310,8 @@ func _impact(side: int, hit: Dictionary, m: Dictionary) -> void:
 		arena.set_excitement(0.65)
 		Sfx.play("ooh", -11.0, randf_range(0.95, 1.05))
 		hud.say(_call(side, m, hit))
-		_hit_stop(0.05)
+		if hit.res == "hit":      # a knockdown gets the impact frame instead
+			_hit_stop(0.05)
 	_marks()
 
 func _call(side: int, m: Dictionary, hit: Dictionary) -> String:
@@ -403,6 +402,7 @@ func _ground_strikes(ev: Dictionary) -> void:
 				arena.set_excitement(0.5)
 		_marks()
 		if hit.res == "ko":
+			await _impact_frame(him.bone_position("head"))
 			arena.set_excitement(1.0)
 			Sfx.play("roar", -3.0)
 			_slow(0.4, 0.5)
@@ -680,6 +680,24 @@ func _hit_stop(secs: float) -> void:
 	if Engine.time_scale == 1.0:
 		_slow(0.08, secs)
 
+## A knockdown stops on one printed picture before the fall. Held in real time, at any fight speed.
+func _impact_frame(where: Vector3) -> void:
+	var fov := cam.fov
+	var shake := _shake
+	_shake = 0.0
+	cam.fov = fov * 0.8
+	ref.visible = false
+	hud.visible = false
+	arena.impact(cam.unproject_position(where) / get_viewport().get_visible_rect().size)
+	Engine.time_scale = 0.0
+	await get_tree().create_timer(IMPACT_SECS, true, false, true).timeout
+	Engine.time_scale = 1.0
+	arena.impact_off()
+	hud.visible = true
+	ref.visible = true
+	cam.fov = fov
+	_shake = shake
+
 func _place(delta: float) -> void:
 	for i in 2:
 		var g: Dictionary = _go[i]
@@ -883,13 +901,15 @@ func _make_spray() -> GPUParticles3D:
 	m.scale_min = 0.4
 	m.scale_max = 1.3
 	p.process_material = m
-	var q := QuadMesh.new()
-	q.size = Vector2(0.018, 0.018)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_texture = preload("res://assets/textures/soft.png")
+	m.particle_flag_align_y = true
+	var q := SphereMesh.new()      # long drops, pointing the way they fly
+	q.radius = 0.006
+	q.height = 0.045
+	q.radial_segments = 6
+	q.rings = 3
+	var mat := Crowd.flat()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # drawn after the ink lines, or they would swallow it
+	mat.render_priority = 11
 	q.material = mat
 	p.draw_pass_1 = q
 	add_child(p)
@@ -901,5 +921,5 @@ func _spray(at: Vector3, dir: Vector3, heavy: bool, blood: bool) -> void:
 	p.position = at
 	(p.process_material as ParticleProcessMaterial).direction = (dir + Vector3.UP * 0.5).normalized()
 	p.amount_ratio = 1.0 if heavy else 0.4
-	((p.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = Color(0.5, 0.03, 0.02, 0.9) if blood else Color(0.85, 0.92, 1.0, 0.75)
+	((p.draw_pass_1 as SphereMesh).material as StandardMaterial3D).albedo_color = Color("c4120f") if blood else Crowd.PAPER
 	p.restart()

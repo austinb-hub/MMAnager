@@ -17,6 +17,7 @@ const HAIRS := ["2b1a12", "0d0b0b", "6b4022", "1a1210", "a5682f", "0d0b0b", "1a1
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0]
+	Actor.poster = false
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.045, 0.05, 0.06)

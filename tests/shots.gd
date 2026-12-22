@@ -30,7 +30,7 @@ func _begin(s := 5) -> Fighter:
 	Game.new_run(s)
 	var f := Game.sign_prospect(0)
 	main._refresh()
-	main._fade.color.a = 0.0
+	main._fade.visible = false
 	return f
 
 func _pick() -> void:
