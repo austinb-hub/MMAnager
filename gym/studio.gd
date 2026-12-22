@@ -6,7 +6,7 @@ var actor: Actor
 var _vp: SubViewport
 var _cam: Camera3D
 
-static func make(look: Dictionary, w: float, h: float, close := false, clip := "idle") -> Studio:
+static func make(look: Dictionary, w: float, h: float, close := false, clip := "stand") -> Studio:
 	var s := Studio.new()
 	s.stretch = true
 	s.custom_minimum_size = Vector2(w, h)
