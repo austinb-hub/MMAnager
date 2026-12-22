@@ -1,0 +1,138 @@
+class_name Fighter
+extends RefCounted
+## One fighter: yours or an opponent. Holds state only; Game changes it.
+
+const STYLES: Array[String] = ["boxer", "kickboxer", "wrestler", "grappler", "brawler"]
+
+var id := 0
+var first_name := ""
+var last_name := ""
+var age := 24
+var style := "boxer"
+var look := {}
+var stats := {}
+var potential := {}
+var traits: Array = []
+
+var energy := 85.0
+var health := 100.0
+var mood := 70.0
+var trust := 60.0
+var sharp := 45.0
+
+var wins := 0
+var losses := 0
+var log: Array = []                 ## finished fights, newest last
+var history := {}                   ## stat id -> last values, for the graphs
+
+var action := ""                    ## what he is doing now, "" when free
+var action_from := 0
+var busy_until := 0
+var last_trained := 0
+
+var coach := ""                     ## staff id in charge, "" when you decide
+var auto := false                   ## the coach picks his sessions
+var booking := {}                   ## the next fight, {} when none
+var scouted := 0.0
+var camp_counts := {}               ## buff id -> sessions done this camp
+var camp_buffs: Array = []
+var request := {}                   ## waiting time off request
+
+func full_name() -> String:
+	return first_name + " " + last_name
+
+func record() -> String:
+	return "%d–%d" % [wins, losses]
+
+func rating() -> float:
+	var total := 0.0
+	for k in Data.STAT_IDS:
+		total += stats[k]
+	return total / Data.STAT_IDS.size()
+
+func is_free(now: int) -> bool:
+	return action == "" or busy_until <= now
+
+func trait_mult(key: String) -> float:
+	var m := 1.0
+	for t in traits:
+		m *= float(Data.people.traits[t].get(key, 1.0))
+	return m
+
+func remember_stats() -> void:
+	for k in Data.STAT_IDS:
+		var h: Array = history.get(k, [])
+		h.append(snappedf(stats[k], 0.1))
+		if h.size() > 12:
+			h.pop_front()
+		history[k] = h
+
+## Buffs that come from how he feels and how camp went. The fight adds corner buffs on top.
+func fight_buffs() -> Array:
+	var out: Array = camp_buffs.duplicate()
+	if sharp >= 75.0: out.append("razor_sharp")
+	if sharp < 30.0: out.append("rusty")
+	if energy < 45.0: out.append("drained")
+	if health < 55.0: out.append("banged_up")
+	if trust < 35.0: out.append("distracted")
+	if trust >= 80.0: out.append("believer")
+	return out
+
+static func random_look(rng: RandomNumberGenerator) -> Dictionary:
+	var l: Dictionary = Data.people.looks
+	return {
+		"skin": l.skin[rng.randi() % l.skin.size()],
+		"hair": l.hair[rng.randi() % l.hair.size()],
+		"shorts": l.shorts[rng.randi() % l.shorts.size()],
+		"beard": [0.0, 0.0, 0.35, 0.7, 1.0][rng.randi() % 5],
+		"bald": rng.randf() < 0.16,
+		"height": rng.randf_range(0.97, 1.04),
+		"bulk": rng.randf_range(0.97, 1.05),
+	}
+
+static func generate(rng: RandomNumberGenerator, target: float, want_style := "", used := []) -> Fighter:
+	var f := Fighter.new()
+	var firsts: Array = Data.people.first
+	var lasts: Array = Data.people.last
+	for _i in 40:
+		f.first_name = firsts[rng.randi() % firsts.size()]
+		f.last_name = lasts[rng.randi() % lasts.size()]
+		if not used.has(f.last_name):
+			break
+	f.age = rng.randi_range(20, 31)
+	f.style = want_style if want_style != "" else STYLES[rng.randi() % STYLES.size()]
+	f.look = random_look(rng)
+	var lean := {
+		"boxer": {"boxing": 11, "power": 3, "kicking": -5, "wrestling": -8, "ground": -6},
+		"kickboxer": {"kicking": 12, "boxing": 4, "wrestling": -8, "defence": -3, "ground": -7},
+		"wrestler": {"wrestling": 13, "defence": 6, "ground": 4, "boxing": -8, "kicking": -11},
+		"grappler": {"ground": 14, "wrestling": 6, "boxing": -8, "power": -5, "kicking": -6},
+		"brawler": {"power": 10, "chin": 8, "boxing": 2, "defence": -6, "cardio": -8, "ground": -5},
+	}
+	for k in Data.STAT_IDS:
+		var v := target + float(lean[f.style].get(k, 0)) + rng.randf_range(-4.0, 4.0)
+		f.stats[k] = clampf(v, 12.0, 97.0)
+		f.potential[k] = clampf(v + rng.randf_range(18.0, 40.0), 40.0, 99.0)
+	f.sharp = 60.0
+	return f
+
+func add_trait(t: String) -> void:
+	traits.append(t)
+	var bonus: Dictionary = Data.people.traits[t].get("stat", {})
+	for k in bonus:
+		stats[k] = clampf(stats[k] + float(bonus[k]), 5.0, 97.0)
+		potential[k] = clampf(maxf(potential[k], stats[k] + 14.0), 40.0, 99.0)
+
+func to_dict() -> Dictionary:
+	var d := {}
+	for p in get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			d[p.name] = get(p.name)
+	return d
+
+static func from_dict(d: Dictionary) -> Fighter:
+	var f := Fighter.new()
+	for k in d:
+		if k in f:
+			f.set(k, d[k])
+	return f

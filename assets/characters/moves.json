@@ -1,0 +1,338 @@
+{
+ "bag_combo": {
+  "hit": null,
+  "len": 1.75,
+  "loop": true,
+  "root": null
+ },
+ "block": {
+  "hit": null,
+  "len": 0.5,
+  "loop": false,
+  "root": null
+ },
+ "body_cross": {
+  "hit": 0.26,
+  "len": 0.62,
+  "loop": false,
+  "root": null
+ },
+ "body_kick": {
+  "hit": 0.36,
+  "len": 0.9,
+  "loop": false,
+  "root": null
+ },
+ "celebrate": {
+  "hit": null,
+  "len": 1.2,
+  "loop": true,
+  "root": null
+ },
+ "check": {
+  "hit": null,
+  "len": 0.48,
+  "loop": false,
+  "root": null
+ },
+ "choke_bottom": {
+  "hit": 1.5,
+  "len": 2.4,
+  "loop": false,
+  "root": null
+ },
+ "choke_top": {
+  "hit": null,
+  "len": 2.4,
+  "loop": false,
+  "root": null
+ },
+ "cross": {
+  "hit": 0.24,
+  "len": 0.56,
+  "loop": false,
+  "root": null
+ },
+ "dejected": {
+  "hit": null,
+  "len": 2.0,
+  "loop": true,
+  "root": null
+ },
+ "elbow": {
+  "hit": 0.27,
+  "len": 0.62,
+  "loop": false,
+  "root": null
+ },
+ "front_kick": {
+  "hit": 0.3,
+  "len": 0.8,
+  "loop": false,
+  "root": null
+ },
+ "get_up": {
+  "hit": null,
+  "len": 1.5,
+  "loop": false,
+  "root": null
+ },
+ "head_kick": {
+  "hit": 0.41,
+  "len": 1.05,
+  "loop": false,
+  "root": null
+ },
+ "hit_body": {
+  "hit": null,
+  "len": 0.62,
+  "loop": false,
+  "root": null
+ },
+ "hit_head": {
+  "hit": null,
+  "len": 0.46,
+  "loop": false,
+  "root": null
+ },
+ "hit_heavy": {
+  "hit": null,
+  "len": 1.0,
+  "loop": false,
+  "root": null
+ },
+ "hit_leg": {
+  "hit": null,
+  "len": 0.48,
+  "loop": false,
+  "root": null
+ },
+ "hook": {
+  "hit": 0.27,
+  "len": 0.62,
+  "loop": false,
+  "root": null
+ },
+ "idle": {
+  "hit": null,
+  "len": 1.12,
+  "loop": true,
+  "root": null
+ },
+ "idle_hurt": {
+  "hit": null,
+  "len": 1.3,
+  "loop": true,
+  "root": null
+ },
+ "idle_tired": {
+  "hit": null,
+  "len": 2.0,
+  "loop": true,
+  "root": null
+ },
+ "jab": {
+  "hit": 0.17,
+  "len": 0.4,
+  "loop": false,
+  "root": null
+ },
+ "knee": {
+  "hit": 0.31,
+  "len": 0.68,
+  "loop": false,
+  "root": null
+ },
+ "kneel_talk": {
+  "hit": null,
+  "len": 1.8,
+  "loop": true,
+  "root": null
+ },
+ "kneel_treat": {
+  "hit": null,
+  "len": 1.0,
+  "loop": true,
+  "root": null
+ },
+ "ko_back": {
+  "hit": null,
+  "len": 1.4,
+  "loop": false,
+  "root": null
+ },
+ "ko_front": {
+  "hit": null,
+  "len": 1.5,
+  "loop": false,
+  "root": null
+ },
+ "low_kick": {
+  "hit": 0.29,
+  "len": 0.74,
+  "loop": false,
+  "root": null
+ },
+ "mount_bottom_cover": {
+  "hit": null,
+  "len": 0.8,
+  "loop": false,
+  "root": null
+ },
+ "mount_bottom_hit": {
+  "hit": null,
+  "len": 0.48,
+  "loop": false,
+  "root": null
+ },
+ "mount_bottom_idle": {
+  "hit": null,
+  "len": 1.2,
+  "loop": true,
+  "root": null
+ },
+ "mount_elbow": {
+  "hit": 0.34,
+  "len": 0.7,
+  "loop": false,
+  "root": null
+ },
+ "mount_punch_l": {
+  "hit": 0.34,
+  "len": 0.66,
+  "loop": false,
+  "root": null
+ },
+ "mount_punch_r": {
+  "hit": 0.34,
+  "len": 0.66,
+  "loop": false,
+  "root": null
+ },
+ "mount_top_idle": {
+  "hit": null,
+  "len": 1.2,
+  "loop": true,
+  "root": null
+ },
+ "ref_idle": {
+  "hit": null,
+  "len": 2.0,
+  "loop": true,
+  "root": null
+ },
+ "ref_stop": {
+  "hit": null,
+  "len": 1.9,
+  "loop": false,
+  "root": null
+ },
+ "rest": {
+  "hit": null,
+  "len": 2.4,
+  "loop": true,
+  "root": null
+ },
+ "run": {
+  "hit": null,
+  "len": 0.62,
+  "loop": true,
+  "root": null
+ },
+ "sit": {
+  "hit": null,
+  "len": 1.4,
+  "loop": true,
+  "root": null
+ },
+ "slip": {
+  "hit": null,
+  "len": 0.44,
+  "loop": false,
+  "root": null
+ },
+ "sprawl_att": {
+  "hit": null,
+  "len": 1.5,
+  "loop": false,
+  "root": null
+ },
+ "sprawl_def": {
+  "hit": null,
+  "len": 1.5,
+  "loop": false,
+  "root": null
+ },
+ "stand": {
+  "hit": null,
+  "len": 2.0,
+  "loop": true,
+  "root": null
+ },
+ "standup_bottom": {
+  "hit": null,
+  "len": 1.5,
+  "loop": false,
+  "root": null
+ },
+ "standup_top": {
+  "hit": null,
+  "len": 1.5,
+  "loop": false,
+  "root": null
+ },
+ "step_back": {
+  "hit": null,
+  "len": 0.46,
+  "loop": true,
+  "root": [
+   -0.34,
+   0
+  ]
+ },
+ "step_fwd": {
+  "hit": null,
+  "len": 0.46,
+  "loop": true,
+  "root": [
+   0.34,
+   0
+  ]
+ },
+ "step_left": {
+  "hit": null,
+  "len": 0.46,
+  "loop": true,
+  "root": [
+   0,
+   -0.3
+  ]
+ },
+ "step_right": {
+  "hit": null,
+  "len": 0.46,
+  "loop": true,
+  "root": [
+   0,
+   0.3
+  ]
+ },
+ "takedown_att": {
+  "hit": 1.08,
+  "len": 1.4,
+  "loop": false,
+  "root": null
+ },
+ "takedown_def": {
+  "hit": null,
+  "len": 1.4,
+  "loop": false,
+  "root": null
+ },
+ "uppercut": {
+  "hit": 0.29,
+  "len": 0.62,
+  "loop": false,
+  "root": null
+ }
+}

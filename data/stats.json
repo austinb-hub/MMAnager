@@ -1,0 +1,10 @@
+{
+ "boxing": {"name": "Boxing", "short": "Boxing"},
+ "kicking": {"name": "Kicking", "short": "Kicks"},
+ "wrestling": {"name": "Wrestling", "short": "Wrestling"},
+ "defence": {"name": "Takedown defence", "short": "Defence"},
+ "ground": {"name": "Ground game", "short": "Ground"},
+ "cardio": {"name": "Cardio", "short": "Cardio"},
+ "chin": {"name": "Chin", "short": "Chin"},
+ "power": {"name": "Power", "short": "Power"}
+}

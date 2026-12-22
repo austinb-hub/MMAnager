@@ -1,0 +1,14 @@
+[
+ {"id": "bag_pro", "name": "Pro heavy bag", "kind": "equipment", "cost": 650, "points": 1, "boost": {"bag": 1.25, "kicks": 1.25}, "station": {"bag": 1}, "text": "Bag work +25%"},
+ {"id": "bag_two", "name": "Second bag", "kind": "equipment", "cost": 500, "points": 1, "requires": ["bag_pro"], "station": {"bag": 1}, "text": "Two can train"},
+ {"id": "mats", "name": "New mats", "kind": "equipment", "cost": 800, "points": 1, "boost": {"wrestle": 1.25}, "risk": {"wrestle": -3}, "text": "Wrestling +25%"},
+ {"id": "treadmill_pro", "name": "Pro treadmill", "kind": "equipment", "cost": 700, "points": 1, "boost": {"run": 1.3}, "text": "Cardio +30%"},
+ {"id": "ice_bath", "name": "Ice bath", "kind": "equipment", "cost": 900, "points": 1, "unlocks": "ice", "text": "Faster healing"},
+ {"id": "weights", "name": "Weights", "kind": "equipment", "cost": 750, "points": 1, "boost": {"bag": 1.1, "spar": 1.1}, "text": "Power +10%"},
+ {"id": "cage", "name": "Training cage", "kind": "equipment", "cost": 2600, "points": 2, "requires": ["mats"], "unlocks": "cage", "text": "Cage drills"},
+ {"id": "lights", "name": "Better lights", "kind": "facility", "cost": 400, "points": 1, "members": 60, "text": "+$60 a week"},
+ {"id": "mirrors", "name": "Mirror wall", "kind": "facility", "cost": 850, "points": 1, "boost": {"kicks": 1.2}, "members": 60, "text": "+$60 a week"},
+ {"id": "showers", "name": "Hot showers", "kind": "facility", "cost": 1200, "points": 1, "members": 120, "mood_day": 2, "text": "+$120 a week"},
+ {"id": "lease", "name": "Knock through", "kind": "facility", "cost": 3500, "points": 2, "requires": ["lights"], "members": 220, "text": "Bigger gym"},
+ {"id": "sign", "name": "Neon sign", "kind": "facility", "cost": 600, "points": 1, "requires": ["lights"], "members": 90, "text": "+$90 a week"}
+]

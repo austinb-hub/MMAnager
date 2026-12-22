@@ -1,0 +1,6 @@
+[
+ {"tier": 0, "name": "County Amateurs", "win_bonus": 0, "purse": [250, 450], "rating": [30, 44], "wins": 0, "rounds": 3},
+ {"tier": 1, "name": "Ironworks FC", "win_bonus": 1.0, "purse": [1400, 3200], "rating": [40, 58], "wins": 2, "rounds": 3},
+ {"tier": 2, "name": "Northline Fighting", "win_bonus": 1.0, "purse": [7000, 15000], "rating": [56, 74], "wins": 6, "rounds": 3},
+ {"tier": 3, "name": "Meridian", "win_bonus": 1.0, "purse": [40000, 120000], "rating": [72, 90], "wins": 11, "rounds": 5}
+]

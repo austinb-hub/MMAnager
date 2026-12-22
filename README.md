@@ -1,0 +1,36 @@
+# MMAnager
+
+You manage a fighter from one desk: his training, his money, his team and his trust. You never throw a punch.
+
+Built with **Godot 4.8** (Forward+). Mouse or touch.
+
+## Run it
+
+1. Install [Godot 4.8](https://godotengine.org/download) (the standard build, not .NET).
+2. Open Godot, choose **Import**, and pick `project.godot` in this folder. The first import takes a minute.
+3. Press **F5**.
+
+Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*, and `_environment()` in `fight/arena.gd`.
+
+## How to play
+
+- Tap an object on the desk to open it. Red **Train** is where most days start.
+- Pick up the **Phone** to book a fight. The clock only moves when your fighter does something.
+- Press and **hold** a picture for the full numbers.
+- On fight night your corner works on its own. The only thing you can do is hold **Throw in the towel**.
+- The run ends if you go broke, or lose your last fighter.
+
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `data/` | Actions, staff, upgrades, buffs, moves, promotions. **Add content here first**, most of it needs no code |
+| `core/` | The rules: `game.gd` (clock, money, roster), `fight_sim.gd` (who wins), `fighter.gd`. No visuals |
+| `fight/` | Shows a fight: arena, camera, moves, corner scenes |
+| `gym/` | The live gym behind the window, upgrades, training clips |
+| `desk/`, `ui/` | The desk, menus and the shared look (`ui/kit.gd`) |
+| `characters/` | The fighter model, skin, sweat and damage |
+| `tools/` | Python and C scripts that made the models, moves, pictures and sounds |
+| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
+
+See [docs/DESIGN.md](docs/DESIGN.md) for the design and what comes next.

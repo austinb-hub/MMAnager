@@ -1,0 +1,23 @@
+{
+ "battle_tested": {"name": "Battle Tested", "icon": "fist", "good": true, "source": "camp", "need": 3, "mods": {"accuracy": 1.08, "speed": 1.05}, "text": "3 sparring sessions in one camp"},
+ "strong_hips": {"name": "Strong Hips", "icon": "shield", "good": true, "source": "camp", "need": 3, "mods": {"td_def": 1.18}, "text": "3 wrestling sessions in one camp"},
+ "cage_craft": {"name": "Cage Craft", "icon": "cage", "good": true, "source": "camp", "need": 2, "mods": {"td_def": 1.12, "td_off": 1.12}, "text": "2 cage sessions in one camp"},
+ "homework": {"name": "Homework Done", "icon": "eye", "good": true, "source": "camp", "need": 1, "mods": {"defence": 1.10, "accuracy": 1.04}, "text": "Study 60% of his tape"},
+ "clear_head": {"name": "Clear Head", "icon": "calm", "good": true, "source": "camp", "need": 1, "mods": {"composure": 1.2, "stamina_regen": 1.08}, "text": "Give him a day off in camp"},
+ "razor_sharp": {"name": "Razor Sharp", "icon": "bolt", "good": true, "source": "state", "mods": {"accuracy": 1.08, "speed": 1.08}, "text": "Sharpness over 75"},
+ "rusty": {"name": "Rusty", "icon": "drop", "good": false, "source": "state", "mods": {"accuracy": 0.90, "defence": 0.94}, "text": "Sharpness under 30"},
+ "drained": {"name": "Drained", "icon": "drop", "good": false, "source": "state", "mods": {"stamina_regen": 0.82, "power": 0.94}, "text": "Energy under 45 on fight night"},
+ "banged_up": {"name": "Banged Up", "icon": "cross", "good": false, "source": "state", "mods": {"chin": 0.90}, "text": "Health under 55 on fight night"},
+ "distracted": {"name": "Distracted", "icon": "drop", "good": false, "source": "state", "mods": {"defence": 0.92, "composure": 0.85}, "text": "Trust under 35"},
+ "believer": {"name": "Believes In You", "icon": "heart", "good": true, "source": "state", "mods": {"composure": 1.15, "chin": 1.05}, "text": "Trust over 80"},
+ "read_him": {"name": "Read Him", "icon": "eye", "good": true, "source": "iq", "secs": 12, "mods": {"defence": 1.20}},
+ "counter_timing": {"name": "Counter Timing", "icon": "fist", "good": true, "source": "iq", "vs": ["boxer", "brawler"], "secs": 14, "mods": {"accuracy": 1.18, "power": 1.06}},
+ "check_the_kick": {"name": "Check The Kick", "icon": "shield", "good": true, "source": "iq", "vs": ["kickboxer"], "secs": 16, "mods": {"defence": 1.22}},
+ "wall_walker": {"name": "Wall Walker", "icon": "cage", "good": true, "source": "iq", "vs": ["wrestler", "grappler"], "secs": 18, "mods": {"td_def": 1.35, "getup": 1.6}},
+ "second_wind": {"name": "Second Wind", "icon": "bolt", "good": true, "source": "insp", "secs": 12, "mods": {"stamina_regen": 1.9, "speed": 1.08}},
+ "dig_deep": {"name": "Dig Deep", "icon": "heart", "good": true, "source": "insp", "when": "hurt", "secs": 10, "mods": {"chin": 1.30, "composure": 1.3}},
+ "fired_up": {"name": "Fired Up", "icon": "flame", "good": true, "source": "insp", "secs": 12, "mods": {"power": 1.15, "aggression": 1.25}},
+ "patched_up": {"name": "Patched Up", "icon": "cross", "good": true, "source": "med", "secs": 30, "mods": {"chin": 1.06, "defence": 1.05}},
+ "ice_cold": {"name": "Ice Cold", "icon": "calm", "good": true, "source": "med", "secs": 20, "mods": {"composure": 1.2}},
+ "mixed_messages": {"name": "Mixed Messages", "icon": "drop", "good": false, "source": "clash", "secs": 12, "mods": {"defence": 0.88, "accuracy": 0.93}}
+}

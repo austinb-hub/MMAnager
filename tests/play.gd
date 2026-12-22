@@ -1,0 +1,112 @@
+extends Node
+## Plays the real game, screens and all, with nobody watching. Catches crashes and dead ends.
+## godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- <fights>
+
+var main: Node
+var fights := 2
+var moods := {}
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 0:
+		fights = int(a[0])
+	seed(9)
+	DirAccess.remove_absolute(Game.SAVE_PATH)
+	main = load("res://main.tscn").instantiate()
+	add_child(main)
+	await _wait(0.5)
+	_press_first("SIGN HIM")
+	await _wait(0.5)
+	assert(Game.roster.size() == 1)
+	var guard := 0
+	var seen := {}
+	while Game.active and Game.fights_total < fights and guard < 4000:
+		guard += 1
+		await _wait(0.15)
+		if main.fight != null:
+			if not seen.has(main.fight):
+				seen[main.fight] = true
+				print("  fight night, day ", Game.day())
+			await _wait(1.0)
+			continue
+		if _tap_screen():
+			continue
+		if _press_first("BACK TO THE GYM"):
+			print("  result seen, record ", Game.current().record())
+			continue
+		if main._filming:
+			main._skip = true
+			continue
+		var f := Game.current()
+		if f == null:
+			break
+		if not f.request.is_empty():
+			main.desk._answer(guard % 2 == 0)
+			print("  time off asked")
+			continue
+		if f.booking.is_empty():
+			main.open_menu("phone")
+			await _wait(0.3)
+			_press_first("TAKE IT")
+			await _wait(0.2)
+			if main.menu: main.menu.close()
+			await _wait(0.2)
+			if not f.booking.is_empty(): print("  booked ", f.booking.opponent.full_name())
+		for m in ["gym", "corner", "money", "fighter", "scout"]:
+			if not moods.has(m):
+				moods[m] = true
+				main.open_menu(m)
+				await _wait(0.3)
+				if m == "gym":
+					_press_first("BUY")
+					await _wait(0.2)
+				main.menu.close()
+				await _wait(0.2)
+		var done := false
+		if Game.blocked(f, "arena") == "" and Game.hour() >= 12.0:
+			main.open_menu("phone")
+			await _wait(0.3)
+			_press_first("GO")
+			await _wait(0.4)
+			continue
+		var order := [["recover", "sleep"], ["recover", "nap"]] if f.energy < 40.0 else [["scout", "tape"], ["train", ["spar", "wrestle", "bag", "run", "kicks"][guard % 5]], ["train", "bag"], ["recover", "nap"], ["recover", "sleep"]]
+		if f.scouted > 70.0: order.erase(["scout", "tape"])
+		for o in order:
+			if Game.blocked(f, o[1]) == "":
+				main.open_menu(o[0])
+				await _wait(0.2)
+				main._do(o[1])
+				done = true
+				break
+		if not done:
+			var why := ""
+			for id in Data.action_order: why += id + "=" + Game.blocked(f, id) + " "
+			print("  STUCK at ", Game.date_text(), " ", Game.clock_text(), " ", why)
+			break
+		await _wait(0.4)
+	print("PLAYED %d fights by day %d, $%d, %s, upgrades %s" % [Game.fights_total, Game.day(), Game.cash, "still going" if Game.active else "run over", Game.upgrades])
+	get_tree().quit(0 if Game.fights_total >= fights else 1)
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+func _press_first(text: String) -> bool:
+	for n in main.layer.find_children("*", "Slab", true, false) + main.layer.find_children("*", "Control", true, false):
+		if n is Slab and n.clickable and not n.disabled:
+			for l in n.find_children("*", "Label", true, false):
+				if l.text == text:
+					n._press()
+					return true
+	return false
+
+## Carries on past a report card.
+func _tap_screen() -> bool:
+	for c in main.layer.get_children():
+		for l in c.find_children("*", "Label", true, false):
+			if l.text == "Tap to carry on" and not c.is_queued_for_deletion():
+				var e := InputEventMouseButton.new()
+				e.pressed = true
+				e.button_index = MOUSE_BUTTON_LEFT
+				c.gui_input.emit(e)
+				return true
+	return false

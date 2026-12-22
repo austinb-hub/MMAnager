@@ -1,0 +1,22 @@
+{
+ "first": ["Cal", "Danny", "Marcus", "Teo", "Isaac", "Jonah", "Reggie", "Milo", "Andre", "Kofi", "Luis", "Sam", "Owen", "Tariq", "Nate", "Ezra", "Viktor", "Hugo", "Dario", "Eli"],
+ "last": ["Whitlock", "Oduya", "Kesh", "Strand", "Barlow", "Reyes", "Mercer", "Adeyemi", "Falk", "Castellan", "Novak", "Pike", "Tran", "Hollis", "Brandt", "Okonjo", "Vance", "Marsh", "Delgado", "Quill"],
+ "traits": {
+  "heavy_hands": {"name": "Heavy hands", "text": "Hits harder than he should", "good": true, "stat": {"power": 9}},
+  "iron_chin": {"name": "Iron chin", "text": "Very hard to put away", "good": true, "stat": {"chin": 10}},
+  "gas_tank": {"name": "Gas tank", "text": "Never seems to tire", "good": true, "stat": {"cardio": 10}},
+  "natural": {"name": "Natural", "text": "Learns faster than anyone", "good": true, "learn": 1.25},
+  "loyal": {"name": "Loyal", "text": "Trust falls slowly", "good": true, "trust_loss": 0.5},
+  "party": {"name": "Party boy", "text": "Asks for more days off", "good": false, "asks": 2.0},
+  "glass": {"name": "Fragile", "text": "Picks up injuries", "good": false, "risk": 1.8},
+  "hothead": {"name": "Hothead", "text": "Mood drops fast", "good": false, "mood_loss": 1.7},
+  "lazy": {"name": "Hates mornings", "text": "Training gives a little less", "good": false, "learn": 0.88}
+ },
+ "requests": [
+  {"id": "birthday", "text": "It's Dana's birthday. Can I have the day off?", "hours": 8},
+  {"id": "family", "text": "My folks are in town. Can I take today off?", "hours": 8},
+  {"id": "fishing", "text": "I need to clear my head. Fishing today?", "hours": 8},
+  {"id": "wedding", "text": "My cousin's getting married. Can I go?", "hours": 8}
+ ],
+ "looks": {"skin": ["8f5a3c", "c08a64", "d3a78a", "5a3424", "3f241a", "e0b797", "a8714c"], "hair": ["1a1210", "2b1a12", "6b4022", "a5682f", "0d0b0b", "8a8278"], "shorts": ["8f1410", "0f2f6e", "1b1c20", "1f5a3a", "b07a14", "4b1f5e"]}
+}

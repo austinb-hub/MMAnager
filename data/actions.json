@@ -1,0 +1,16 @@
+[
+ {"id": "bag", "menu": "train", "name": "Heavy bag", "hours": 2, "energy": -18, "mood": -1, "sharp": 5, "gains": {"boxing": 1.5, "power": 0.6}, "risk": 2, "skill": "boxing", "station": "bag", "clip": "bag", "image": "bag"},
+ {"id": "spar", "menu": "train", "name": "Sparring", "hours": 3, "energy": -32, "health": -5, "mood": 1, "sharp": 12, "gains": {"boxing": 1.4, "kicking": 0.9, "defence": 0.8}, "risk": 11, "skill": "boxing", "station": "floor", "clip": "spar", "image": "spar", "camp": "battle_tested"},
+ {"id": "wrestle", "menu": "train", "name": "Wrestling", "hours": 3, "energy": -28, "health": -2, "mood": -1, "sharp": 6, "gains": {"wrestling": 1.5, "defence": 1.3, "ground": 0.7}, "risk": 6, "skill": "wrestling", "station": "mats", "clip": "wrestle", "image": "wrestle", "camp": "strong_hips"},
+ {"id": "run", "menu": "train", "name": "Treadmill", "hours": 1, "energy": -15, "mood": -1, "sharp": 2, "gains": {"cardio": 1.3}, "risk": 1, "skill": "fitness", "station": "treadmill", "clip": "run", "image": "run"},
+ {"id": "kicks", "menu": "train", "name": "Kick drills", "hours": 2, "energy": -20, "mood": 0, "sharp": 5, "gains": {"kicking": 1.7}, "risk": 4, "skill": "kicking", "station": "bag", "clip": "kicks", "image": "kicks"},
+ {"id": "cage", "menu": "train", "name": "Cage drills", "hours": 3, "energy": -26, "mood": 1, "sharp": 9, "gains": {"defence": 2.0, "wrestling": 1.2, "cardio": 0.6}, "risk": 5, "skill": "wrestling", "station": "cage", "needs": "cage", "clip": "wrestle", "image": "wrestle", "camp": "cage_craft"},
+ {"id": "sleep", "menu": "recover", "name": "Sleep", "until": 7, "from": 19, "energy": 85, "health": 5, "mood": 3, "clip": "rest", "image": "sleep"},
+ {"id": "nap", "menu": "recover", "name": "Nap", "hours": 2, "energy": 18, "health": 1, "clip": "rest", "image": "nap"},
+ {"id": "physio", "menu": "recover", "name": "Physio", "hours": 2, "energy": 5, "health": 14, "cash": -70, "clip": "rest", "image": "physio"},
+ {"id": "ice", "menu": "recover", "name": "Ice bath", "hours": 1, "energy": 12, "health": 8, "mood": -2, "needs": "ice_bath", "station": "ice_bath", "clip": "ice", "image": "ice"},
+ {"id": "day_off", "menu": "recover", "name": "Day off", "hours": 8, "energy": 25, "health": 5, "mood": 18, "trust": 6, "sharp": -4, "clip": "", "image": "dayoff", "camp": "clear_head"},
+ {"id": "tape", "menu": "scout", "name": "Watch tape", "hours": 2, "energy": -3, "mood": -1, "scout": 22, "clip": "tape", "image": "tape", "camp_at": {"scout": 60, "buff": "homework"}},
+ {"id": "talk", "menu": "fighter", "name": "Have a talk", "hours": 1, "mood": 5, "trust": 4, "clip": "", "image": "talk"},
+ {"id": "arena", "menu": "phone", "name": "Head to the arena", "to_fight": true, "clip": "", "image": "talk"}
+]

@@ -1,0 +1,48 @@
+# Design
+
+## Agreed
+
+- You are the **manager**. One desk is the whole menu; tapping an object opens a big, bold menu over the blurred desk.
+- PC, mouse or touch. Three facts up front, **hold** for full numbers and graphs. Nothing depends on hovering.
+- One action at a time. Each costs hours and moves Energy, Health, Mood or Trust. Skills never decay; sharpness does.
+- Estimates are shown outside fights and never during them.
+- Rounds last **30 seconds**. The corner acts by itself through three stats:
+  - **Fight IQ**: buffs against the opponent's style
+  - **Inspiration**: energy and heart
+  - **Medical**: healing between rounds
+- Buffs show as an icon and a name. You can only throw in the towel.
+- The gym can be upgraded: equipment, building, staff. A better gym has room for more fighters, up to **four**.
+- A run ends when you are broke or have no fighters. A world title wins it.
+
+## Several fighters on one clock
+
+`Game.advance()` moves time to the moment the next fighter is free, then waits for you.
+Fighters compete for stations (`station` in `actions.json`) and share coaches at 75% each.
+A fighter can be handed to a coach (`Game.set_coach`), who picks his sessions at 88% of the gain; several fighters can share one coach.
+All of this works in the core and is covered by tests.
+
+## Adding things
+
+| To add | Do this |
+|---|---|
+| A training or recovery action | One entry in `data/actions.json`. A new `clip` needs a case in `GymView.film()` |
+| A coach or cornerman | One entry in `data/staff.json`, picture `assets/ui/staff_<id>.jpg` |
+| An upgrade | One entry in `data/upgrades.json`, its look in `GymView.rebuild()`, picture `assets/ui/up_<id>.jpg` |
+| A buff | One entry in `data/buffs.json`. `mods` keys are read by `FightSim.Fighting.mod()` |
+| A strike | Keyframes in `tools/characters/moves.py`, run `rig.py`, then one entry in `data/fight_moves.json` |
+| A promotion | One entry in `data/orgs.json` |
+
+## Fights
+
+`FightSim` decides everything and emits events (`strikes`, `takedown`, `ground_strikes`, `submission`, `standup`, `break`, `buff`...).
+`Fight` turns events into animation, camera and sound. They only meet through those events, so either can be replaced.
+Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`Fight.PAIR`).
+
+## Not in the demo yet
+
+- Weight cuts, injuries that last, contracts, sponsors, press
+- Clinch work against the fence, more submissions, guard and side control
+- Portraits for staff are one model in different colours
+- Southpaws, women's models, more body types, hair and faces
+- Music, commentary, walkouts
+- Settings screen and exported builds
