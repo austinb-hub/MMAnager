@@ -104,9 +104,11 @@ Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_h
 - One shared frame for the office and the gym. Nothing is re-centred. Every object stays at its real
   place, and every glb drops in at the origin. Use the room table above. Desk props keep their places
   from `desk()` in `tools/art/desk.py`.
-- The desk is a steel tanker L. Main run: top x -1.15 to 1.15, y -0.15 to 0.87, surface at z = 0.76
-  (props stand there, as in `desk.py`). Return along the right wall: x 1.15 to 1.79, y -0.55 to 0.87.
-  Drawers face the camera (the manager's side), with the kneehole between the cabinets at x -0.635 to 0.635.
+- The desk is a straight steel tanker desk, aged green with a brown top, centred under the window and
+  against the back wall. Top: x -1.15 to 1.15, y -0.15 to 0.975, surface at z = 0.76 (props stand there,
+  as in `desk.py`). Drawers face the camera (the manager's side), with the kneehole between the cabinets at
+  x -0.635 to 0.635.
+- A baseboard 0.14 high and 2.5 cm deep runs along the back and side walls.
 - Parts of one object should touch or stand at least 1 cm apart. The ink lines turn thinner gaps and steps
   into jagged or dashed edges.
 
