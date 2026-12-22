@@ -10,6 +10,7 @@ Everything in `assets/characters` comes out of these scripts, so any body, face,
    - `phys.py` is a jointed body with muscles, run in the MuJoCo physics engine. `react.py` hits it: every reaction and knockout is that body taking the blow. The table at the top says where each strike lands and how hard.
    - `pairs.py` puts two of those bodies on the mat together, so weight, grips and contact are worked out instead of drawn. `mat.py` holds the key poses for the takedown, the ground shots, the submissions, the escapes and the stand-ups.
    - `moves.py` has the few poses still made by hand. `full.py` puts the whole set together, and `clips.py` keeps every limb on the right side of the mat.
+   - `solve.py` keeps every pose within what a body can do (`LIM`), and `calm` in `full.py` stops elbows, wrists and ankles flipping over. `joints.py` measures all of it.
 5. `export.py` writes `fighter.glb`, `crew_m.glb`, `crew_f.glb`, `ref.glb` and `moves.json`. `python3 export.py fighter` does only one. `badge.py` letters the referee's shirt.
 6. `reach.py` works out how far apart two fighters must stand for each strike to touch. Put its numbers in `data/fight_moves.json`.
 

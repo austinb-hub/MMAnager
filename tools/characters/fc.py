@@ -59,7 +59,7 @@ class FC(Clips):
         """he demonstrates and holds; a fighter gets back to his guard. everything after t runs k times quicker"""
         T=tt[-1];n=int(round((t+(T-t)/k)*60));new=np.arange(n+1)/60;src=np.where(new<t,new,t+(new-t)*k);e=np.clip((new-t)/.08,0,1);src=np.where(new<t,new,t+(new-t)*(1+(k-1)*e*.5)*(e<1)+((new-t)*k-(k-1)*.04)*(e>=1));src=np.minimum(src,T)
         return new,{a:CubicSpline(tt,b,axis=0)(src) for a,b in p.items()}
-    def move(s,name,src,t0,t1,speed=1.,mirror=False,tin=.08,tout=.2,yaw=0.,hold=None,extra=None,**m):
+    def move(s,name,src,t0,t1,speed=1.,mirror=False,tin=.15,tout=.2,yaw=0.,hold=None,extra=None,**m):
         tt,p=s.take(src,t0,t1,speed,mirror,yaw=yaw);s.place(p);p=fix_feet(tt,p,.30);s.guard_up(tt,p);d=(p['pel'][-1]-p['pel'][0])*[1,0,1];w=SM(tt/tt[-1])[:,None]
         for k in KP:p[k]=p[k]-w*d
         if extra:p=extra(tt,p) or p
@@ -111,7 +111,7 @@ class FC(Clips):
     def side(s,n,a):
         tt,p=s.take(a,.2,1.75,1.45);d=p['pel'][-1]-p['pel'][0];s.place(p);p=fix_feet(tt,p,.3);s.guard_up(tt,p);d=d*[1,0,1];w=SM((tt-.12)/(tt[-1]-.35))[:,None]
         for k in KP:p[k]=p[k]-w*d
-        s.done[n]=(tt,ease_to(tt,norm(p),s.S,s.S,.08,.16),dict(loop=False,hit=None,root=(round(float(d[0]),3),round(float(d[2]),3))))
+        s.done[n]=(tt,ease_to(tt,norm(p),s.S,s.S,.17,.18),dict(loop=False,hit=None,root=(round(float(d[0]),3),round(float(d[2]),3))))
     def elbow(s,tt,p,t):
         w=bump(tt,t,.13,.16)[:,None];q=dict(h0=(.34,1.40,-.14),hp0=(1,.02,.55),hup0=(.3,.9,.4))
         for k,v in q.items():p[k]=p[k]*(1-w)+np.array(v)*w

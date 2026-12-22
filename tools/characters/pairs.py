@@ -40,8 +40,9 @@ def interp(keys,fps=60,loop=False):
     return tt,norm(o)
 RY=np.diag([-1.,1,-1])
 class Duo:
-    def __init__(s,sv,rest):
-        s.sv=sv;s.a,s.b=Body(rest,'a_'),Body(rest,'b_');s.m,s.d=scene([s.a,s.b],fr=.9);s.pa,s.pb=Player(s.m,s.d,s.a),Player(s.m,s.d,s.b)
+    def __init__(s,sv,rest,wrap=()):
+        """wrap: parts that hold each other, so they are not pushed apart"""
+        s.sv=sv;s.rest=rest;s.a,s.b=Body(rest,'a_'),Body(rest,'b_');s.m,s.d=scene([s.a,s.b],fr=.9,wrap=wrap);s.pa,s.pb=Player(s.m,s.d,s.a),Player(s.m,s.d,s.b)
     def tb(s,p):
         q=s.pb.targets(s.sv(other(p)));q['hips']=(RY@q['hips'][0]+[0,0,D_],RY@q['hips'][1]);return q
     def run(s,ka,kb,ta=None,tb=None,grips=(),blows=(),loop=False,weight=.45,warm=.0,fps=60):

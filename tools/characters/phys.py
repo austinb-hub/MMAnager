@@ -28,8 +28,8 @@ class Body:
             j=f'<freejoint name="{t}{b}"/>' if p is None else (f'<joint name="{t}{b}" type="hinge" axis="1 0 0" range="{"-3 150" if k=="farm" else "-150 3"}" limited="true" damping="{D[k]}" armature=".02"/>' if k in('farm','shin') else f'<joint name="{t}{b}" type="ball" damping="{D[k]}" armature=".02" limited="true" range="0 {dict(spine=38,chest=32,neck=42,head=40,uarm=165,thigh=125,foot=45)[k]}"/>')
             return f'<body name="{t}{b}" gravcomp="1" pos="{" ".join("%.5f"%x for x in pos)}" quat="{" ".join("%.6f"%x for x in q)}">{j}{G[b]}'+''.join(node(c) for c in SEGS if PAR[c]==b)+'</body>'
         return node('hips')
-def scene(bodies,dt=.001,fr=1.1,self_col=True):
-    ex=''
+def scene(bodies,dt=.001,fr=1.1,self_col=True,wrap=()):
+    ex=''.join(f'<exclude body1="{x}" body2="{y}"/>' for x,y in wrap)
     for b in bodies:
         t=b.tag;P=[(x,PAR[x]) for x in SEGS if PAR[x]]+[('head','chest'),('uarm_r','spine'),('uarm_l','spine'),('neck','uarm_r'),('neck','uarm_l'),('chest','hips'),('thigh_r','spine'),('thigh_l','spine'),('thigh_r','thigh_l')];ex+=''.join(f'<exclude body1="{t}{x}" body2="{t}{y}"/>' for x,y in P)
     X=f'''<mujoco><compiler angle="degree" autolimits="true"/><option timestep="{dt}" integrator="implicitfast" gravity="0 -9.81 0" iterations="30"/><default><geom friction="{fr} .02 .002" solref=".012 1" solimp=".88 .97 .004"/></default>
@@ -50,8 +50,10 @@ class Player:
             L=s.rl[b].T@(W[p].T@W[b])
             if b[:4] in('farm','shin'):q[b]=Ro.from_matrix(L).as_rotvec()[0]
             else:q[b]=L
+        for k in'rl':q['hand_'+k]=W['farm_'+k].T@M[BI['hand_'+k],:3,:3] # the wrist is not simulated: it keeps to the pose
         return q
     def set(s,q):
+        s._q=q
         for b in SEGS:
             a=s.qa[b]
             if PAR[b] is None:s.d.qpos[a:a+3]=q[b][0];s.d.qpos[a+3:a+7]=quat(q[b][1])
@@ -79,7 +81,7 @@ class Player:
         p['pel']=I@(X('hips')+H[:,1]*.035);p['pf'],p['pu']=I@H[:,2],I@H[:,1];p['cf'],p['cu']=I@C[:,2],I@C[:,1];p['hf'],p['hu']=I@N[:,2],I@N[:,1]
         for i,k in((0,'r'),(1,'l')):
             sh,el=X('uarm_'+k),X('farm_'+k);F=RM('farm_'+k);wr=el+F[:,1]*np.linalg.norm(s.b.R[BI['hand_'+k],:3,3]-s.b.R[BI['farm_'+k],:3,3]);p[f'h{i}']=I@wr;ax=nm(wr-sh);q=el-sh;q=q-ax*(q@ax);p[f'hp{i}']=I@(nm(q) if np.linalg.norm(q)>.02 else -F[:,2])
-            hp,kn,an=X('thigh_'+k),X('shin_'+k),X('foot_'+k);p[f'ft{i}']=I@an;ax=nm(an-hp);q=kn-hp;q=q-ax*(q@ax);T=RM('thigh_'+k);p[f'kp{i}']=I@(nm(q) if np.linalg.norm(q)>.02 else T[:,2]);O=RM('foot_'+k);p[f'fd{i}'],p[f'fu{i}']=I@O[:,2],I@O[:,1];p[f'toe{i}']=np.zeros(1);p[f'hup{i}']=I@F[:,2]
+            hp,kn,an=X('thigh_'+k),X('shin_'+k),X('foot_'+k);p[f'ft{i}']=I@an;ax=nm(an-hp);q=kn-hp;q=q-ax*(q@ax);T=RM('thigh_'+k);p[f'kp{i}']=I@(nm(q) if np.linalg.norm(q)>.02 else T[:,2]);O=RM('foot_'+k);p[f'fd{i}'],p[f'fu{i}']=I@O[:,2],I@O[:,1];p[f'toe{i}']=np.zeros(1);p[f'hup{i}']=I@(F@s._q['hand_'+k])[:,2]
         return p
 
 class Lab:
@@ -118,6 +120,6 @@ def blendq(a,b,w):
     for k in a:
         if isinstance(a[k],tuple):q[k]=b[k]
         elif np.isscalar(a[k]):q[k]=a[k]*(1-w)+b[k]*w
-        elif k[:5]in('thigh','foot_'):q[k]=slerp(a[k],b[k],w)
+        elif k[:5]in('thigh','foot_','hand_'):q[k]=slerp(a[k],b[k],w)
         else:q[k]=b[k]
     return q

@@ -10,13 +10,17 @@ class Full(FC):
         s.combo();s.run()
         Walk(s).build()
         for n,src,a,b in(('sit','111_28',4.0,5.4),):pass
-        s.shell();lab=Lab(s.sv,R);reactions(s,lab);knockouts(s,lab);soft_things(s,lab);s.risers();matwork(s,Duo(s.sv,R));s.done_with_him();return D
+        s.shell();lab=Lab(s.sv,R);reactions(s,lab);knockouts(s,lab);soft_things(s,lab);s.risers();matwork(s,Duo(s.sv,R));s.done_with_him()
+        for n in D:calm(s.sv,D[n])
+        return D
     def crew(s):
         """the few clips the people in clothes need"""
         s.stance();D=s.done
         for n in('kneel_talk','kneel_treat'):
             a=moves.A[n];tt,p=s.keyed(n,30);p=s.overlap(tt,p,a['loop']);D[n]=(tt,p,dict(loop=True,hit=None))
-        Walk(s).build();return D
+        Walk(s).build()
+        for n in D:calm(s.sv,D[n])
+        return D
     def shell(s):
         """tight guard: forearms up, chin down, knees soft. physics adds the jolt"""
         S=s.S;N=38;tt=np.arange(N)/60;p={k:np.repeat(np.atleast_1d(S[k])[None],N,0) for k in KP+KD+KS};w=np.where(tt<.12,SM(tt/.12),1-SM((tt-.30)/.26))[:,None]
@@ -47,6 +51,26 @@ class Full(FC):
         tt,p=interp([(0,e),(.45,sit_),(.95,kn),(1.40,up_),(1.8,en),(1.95,en)]);D['armbar_up']=(tt,ease_to(tt,p,e,None,.05),dict(loop=False,hit=None,root=(X,Z)))
 def wobA(p):
     q=dict(p);q['pel']=q['pel']+[0,.03,0];q['cu']=unit(q['cu']+[-.1,.2,0]);return q
+def calm(sv,clip):
+    """no joint may flip over: elbows and knees keep pointing the way they point when the limb is bent, wrists and ankles turn through their own range"""
+    tt,p,m=clip;N=len(tt);mode='wrap' if m['loop'] else 'nearest';T=TURN.T;f=lambda x,s_:gf(x,s_,axis=0,mode=mode)
+    def go(s_,sf):
+        Ms=[sv(frame_(p,i)) for i in range(N)]
+        for i,k in((0,'r'),(1,'l')):
+            for a,b,c,up,key,front in(('uarm_','farm_','hand_','chest','hp',-1),('thigh_','shin_','foot_','hips','kp',1)):
+                Q,W=[],[]
+                for M in Ms:
+                    A,B,C=(M[BI[x+k],:3,3] for x in(a,b,c));ax=nm(C-A);q=B-A;q=q-ax*(q@ax);h=np.linalg.norm(q);P=M[BI[up],:3,:3];Q.append(P.T@(nm(q) if h>.012 else front*M[BI[{'uarm_':'uarm2_','thigh_':'thigh2_'}[a]+k],:3,2]));W.append(min(1.,h/.12)**2+.004)
+                Q,W=np.array(Q),np.array(W)[:,None];q=nm(f(Q*W,s_)/f(W,s_));p[f'{key}{i}']=np.array([T@Ms[j][BI[up],:3,:3]@q[j] for j in range(N)])
+        Ms=[sv(frame_(p,i)) for i in range(N)]
+        for i,k in((0,'r'),(1,'l')):
+            B_=sv.r['farm_'+k].T@sv.r['hand_'+k];tw=np.radians([about(M[BI['farm_'+k],:3,:3].T@M[BI['hand_'+k],:3,:3]@B_.T)[0] for M in Ms]);sg=1 if k=='l' else -1;mid=np.radians(-42);tw=mid+(sg*tw-mid+np.pi)%(2*np.pi)-np.pi;tw=f(tw,s_)*sg
+            p[f'hup{i}']=np.array([T@(Ms[j][BI['farm_'+k],:3,:3]@Ro.from_rotvec([0,tw[j],0]).as_matrix()@B_)[:,2] for j in range(N)])
+            F,U=[],[]
+            for j,M in enumerate(Ms):
+                R=M[BI['foot_'+k],:3,:3];t=float(p[f'toe{i}'][j][0]);c=1/np.sqrt(1+t*t);y,z=R[:,1],R[:,2];F.append(T@(c*(z+t*y)));U.append(T@(c*(y-t*z)))
+            p[f'fd{i}'],p[f'fu{i}']=nm(f(np.array(F),sf)),nm(f(np.array(U),sf))
+    go(3.,2.2);go(1.5,1.2)
 def groundpass(C,sh):
     from people import BF,W0,BI
     u=np.unique(BF);G=lambda *b:u[W0[u][:,[BI[x] for x in b]].sum(1)>.5][::3]
