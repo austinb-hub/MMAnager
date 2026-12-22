@@ -33,6 +33,11 @@ func _ready() -> void:
 	var training := office.tag_at(gym.cam, "training")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(training): bad.append("clipboard tag under the HUD or off screen")
 	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(-0.03, 0.77, -0.10))) != "training": bad.append("clipboard does not open training")
+	for part: String in ["glove_left_mitt", "glove_right_mitt", "glove_right_thumb", "sports_tape_0_roll"]:
+		var mesh := office.find_child(part, true, false) as MeshInstance3D
+		var middle := gym.cam.unproject_position(mesh.global_transform * mesh.get_aabb().get_center())
+		if not Rect2(0, 90, size.x, size.y - 210).has_point(middle): bad.append(part + " under the HUD or off screen")
+		if office.pick(gym.cam, middle) != "training": bad.append(part + " does not open training")
 	var scouting := office.tag_at(gym.cam, "scouting")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(scouting): bad.append("TV tag under the HUD or off screen")
 	for part: String in ["tv_screen", "tape_1"]:
