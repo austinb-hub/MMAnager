@@ -19,6 +19,7 @@ func _ready() -> void:
 	Game.upgrades = OWNED.duplicate()
 	gym = GymView.new()
 	add_child(gym)
+	gym._filming = true       # or the camera goes back to the office every frame
 	await _frames(3)
 	var bag := Vector3(0.0, 0, -2.85)
 	var mid := Vector3(1.6, 0, -4.4)

@@ -215,18 +215,6 @@ static func overlay(shader: Shader, order: int) -> MeshInstance3D:
 static func lines() -> MeshInstance3D:
 	return overlay(preload("res://fight/outline.gdshader"), 10)
 
-## Press misprint, under the interface.
-static func press_sheet() -> CanvasLayer:
-	var sheet := ColorRect.new()
-	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sheet.material = ShaderMaterial.new()
-	(sheet.material as ShaderMaterial).shader = preload("res://fight/press.gdshader")
-	var under := CanvasLayer.new()
-	under.layer = -1
-	under.add_child(sheet)
-	return under
-
 func _print() -> void:
 	add_child(lines())
 	_hit = overlay(preload("res://fight/impact.gdshader"), 9)        # under the lines
@@ -234,4 +222,3 @@ func _print() -> void:
 	(_hit.material_override as ShaderMaterial).set_shader_parameter("blood", Color("c4120f"))
 	_hit.visible = false
 	add_child(_hit)
-	add_child(press_sheet())

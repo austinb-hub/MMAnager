@@ -207,7 +207,6 @@ func _print() -> void:
 	(lines.material_override as ShaderMaterial).set_shader_parameter("reach", 99.0)
 	(lines.material_override as ShaderMaterial).set_shader_parameter("top", 99.0)
 	add_child(lines)
-	add_child(Arena.press_sheet())
 
 # ------------------------------------------------------------------ people
 
