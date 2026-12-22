@@ -18,6 +18,7 @@ uniform float lamp_reach = 0.0;
 uniform sampler2D print : source_color, filter_linear_mipmap_anisotropic, hint_default_transparent;   // a printed page, over the ink
 const vec3 NIGHT = vec3(0.46, 0.40, 0.46);
 const float LAMP = 1.2;           // under the lamp, inks print this much brighter than in full
+instance uniform float id = 0.35;                      // what the ink lines take it for, see fight/outline.gdshader
 instance uniform float hover = 0.0;                    // 1 with the cursor on it: printed in full and brighter, and raised by lift
 instance uniform vec3 lift = vec3(0.0);                // metres in the world
 varying vec3 at;
@@ -46,7 +47,7 @@ void fragment() {
 	vec3 d = world - lamp_at;
 	pool = lamp_on ? smoothstep(lamp_cos, mix(lamp_cos, 1.0, 0.45), dot(normalize(d), lamp_dir)) * smoothstep(lamp_reach, lamp_reach * 0.6, length(d)) : 0.0;
 	pool = max(pool, hover);
-	ROUGHNESS = 0.35;
+	ROUGHNESS = id;
 	SPECULAR = 0.0;
 	if (glow && lamp_on) {
 		ALBEDO = vec3(0.0);
