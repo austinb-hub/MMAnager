@@ -7,6 +7,7 @@ const DIR := "res://assets/models/office/"
 const LAYER := 2              ## render and physics layer of the office; only the office sun lights it
 const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
 const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
+const PHOTOS := 6            ## photos on the corkboard, photo_0 to photo_5
 const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
 
 var spots := {}               ## key -> Node3D where its tag pins
@@ -16,6 +17,7 @@ var lamp_on := true:          ## the desk lamp and its pool; off, the whole offi
 		lamp_on = on
 		_show_lamp()
 var _calendar: SubViewport
+var _printed := {}           ## key -> ShaderMaterial that prints it
 var _lamp: SpotLight3D
 var _inks: Array[ShaderMaterial] = []
 
@@ -48,10 +50,24 @@ func _ready() -> void:
 		add_child(_lamp)
 		_lamp.global_transform = Transform3D(Basis.looking_at(-at.global_basis.y), at.global_position)    # Blender -Z is glTF -Y
 	_show_lamp()
+	_pin_photos()
 
-## Draw what changes with the days again.
+## Draw what changes with the days again, and pin up the team as it is now.
 func refresh() -> void:
 	(_calendar.get_node("calendar") as WallCalendar).refresh()
+	_pin_photos()
+
+## The head coach on photo_0, then his staff in the order they were hired. Photos nobody needs are hidden.
+func _pin_photos() -> void:
+	for i in PHOTOS:
+		var photo := find_child("photo_%d" % i, true, false) as Node3D
+		photo.visible = i < Game.corner.size()
+		if photo.visible:
+			var pic := Kit.pic("staff_" + Game.corner[i]).get_image()
+			pic.generate_mipmaps()       # it hangs far away; without them the faces turn to noise
+			var key := "photo_%d" % i
+			prints[key] = ImageTexture.create_from_image(pic)
+			_printed[key].set_shader_parameter("print", prints[key])
 
 ## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
@@ -86,7 +102,7 @@ func _ink(was: Material) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://desk/office.gdshader")
 	_inks.append(mat)
-	var p := was.resource_name.split("_") if was else PackedStringArray()
+	var p := was.resource_name.split("_", true, 2) if was else PackedStringArray()
 	var c := Color(p[1]) if p.size() > 1 else (was as StandardMaterial3D).albedo_color
 	mat.set_shader_parameter("color", c)
 	if p.size() > 1 and p[0] == "room":
@@ -99,7 +115,8 @@ func _ink(was: Material) -> ShaderMaterial:
 	if p.size() > 1 and p[0] == "print":
 		mat.set_shader_parameter("shape", 0.0)      # paper reads the same on every wall
 		if p.size() > 2:
-			mat.set_shader_parameter("print", prints[p[2]])
+			_printed[p[2]] = mat
+			mat.set_shader_parameter("print", prints.get(p[2]))
 	return mat
 
 func _show_lamp() -> void:

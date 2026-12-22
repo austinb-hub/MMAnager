@@ -59,7 +59,8 @@ the side walls.
 - Lamp: on the desk, in front of the glass.
 - Calendar: left side wall, y 0.22 to 0.74, z 1.34 to 1.97. Nearer the camera than y 0.2, a side wall is cut
   by the edge of a 16:9 frame.
-- Corkboard: right side wall, about y -0.2 to 0.75, z 1.3 to 1.95.
+- Corkboard: right side wall, y 0.20 to 0.92, z 1.30 to 1.95. Like the calendar, it stays behind y 0.2 so that
+  a 16:9 frame does not cut it.
 - Chair: empty office chair, pushed back from the desk and turned to the lower left, cut by the frame
   corner. It must never cover the desk top. It is not clickable. It gets its own item thread.
 
@@ -118,14 +119,15 @@ Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_h
 Each mesh gets one material, named by its ink. Godot reads the name, not the colour:
 
 - `ink_<hex>`: one flat ink, for example `ink_8a3a27`.
-- `grain_<hex>_<hex>`: a base ink with a second ink in stretched blots along x, as wood grain (nothing
-  uses it since the desk turned to steel; it stays for wooden props).
+- `grain_<hex>_<hex>`: a base ink with a second ink in stretched blots along x, as wood grain. On a side
+  wall the stretch runs into the wall, so the blots come out round: the corkboard uses it as cork.
 - `room_<hex>`: walls, floor, ceiling. Shape shading stops at the shade tone, never black, and they cast
   no shadow (the ceiling would shade the whole room).
 - `print_<hex>`: flat paper and other printed sheets. No shape shading, only cast shadows. Use it for anything
   flat on the left wall: that wall faces away from the poster light, so an `ink_` there turns solid black.
 - `print_<hex>_<key>`: the same, with the texture `Office.prints[<key>]` printed over it. The mesh needs a UV map
-  that fills 0 to 1. The calendar page is `print_f0e3c4_calendar`.
+  that fills 0 to 1, or covers only the part of the picture to show. The key may contain `_`. The calendar page is
+  `print_f0e3c4_calendar`, the photos on the corkboard are `print_ffffff_photo_0` to `print_ffffff_photo_5`.
 - `glow_<hex>`: a part that gives light, flat ink with no shading, no night and no shadow, while the lamp is on.
   When the lamp is off it prints as an `ink_`. It casts no shadow. The lamp's inner shade and bulb use it.
 
@@ -194,6 +196,17 @@ These replace `desk/spots.json`.
 (`WallCalendar.page_viewport()`), and `Office.prints["calendar"]` is that picture. It draws once, not every
 frame, so call `Office.refresh()` when the days change (where `Desk` now redraws its calendar). The size of the
 picture, `WallCalendar.SHEET`, has the same shape as the mesh `calendar_page`. The spot key is `calendar`.
+
+## The corkboard
+
+The photos show the team as it is now: `Game.head` on `photo_0` (top middle, the largest), then `Game.staff` in the
+order they were hired on `photo_1` to `photo_5`. Anyone past that gets no photo. Each `photo_<n>` is an empty that
+holds the paper, the picture and the pin, and `Office` hides the ones nobody needs. The pictures are
+`assets/ui/staff_<id>.jpg`, and the UV map crops them to head and shoulders. `Office` gives them mipmaps, because the
+imported files have none and small faces turn to noise. Call `Office.refresh()` when someone is hired or released.
+The spot key is `team`.
+
+The photo paper is a single flat sheet. Paper with thickness gets dashed ink lines along its edge.
 
 ## The window
 
