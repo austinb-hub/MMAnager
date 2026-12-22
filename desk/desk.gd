@@ -1,7 +1,7 @@
 class_name Desk
 extends Control
 ## The desk itself. A painted picture with a real hole for the window, so the live gym shows through.
-## Object positions come from desk/spots.json, written by the same script that renders the picture.
+## Object positions come from desk/spots.json. The picture is made in Blender by tools/art/desk.py.
 
 signal opened(what: String)
 signal end_day
@@ -28,7 +28,6 @@ var _end: Slab
 var _play: Slab
 var _roster: Control
 var _toast_y := 0
-var _glow: TextureRect
 var _tv: ColorRect
 var _t := 0.0
 var _badge: Label
@@ -49,14 +48,6 @@ func _ready() -> void:
 	add_child(img)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_glow = TextureRect.new()
-	_glow.texture = preload("res://assets/textures/soft.png")
-	_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_glow.material = add
-	_glow.modulate = Color(0.55, 0.32, 0.14, 0.35)
-	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lp: Array = _spots.lamp
-	add_child(Kit.at(_glow, lp[0] - 260, lp[1] - 190, 520, 420))
 	_tv = ColorRect.new()
 	_tv.material = add
 	_tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -241,7 +232,6 @@ func toast(text: String, good: bool) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_glow.modulate.a = 0.34 + 0.025 * sin(_t * 2.1) + 0.012 * sin(_t * 17.0)
 	_tv.color = Color(0.30, 0.38, 0.5, 1.0) * (0.10 + 0.05 * sin(_t * 9.0) + 0.03 * sin(_t * 23.0))
 	if visible and _badge.get_parent().visible:
 		_ring -= delta

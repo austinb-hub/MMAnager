@@ -57,7 +57,7 @@ Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`
 
 ## The poster look
 
-Fights and the gym are printed: flat ink, flat shadow, black outline. The desk picture is still realistic.
+The whole game is printed: flat ink, flat shadow, black outline.
 `fight/poster.gdshaderinc` shades everything in the cage. `Actor.poster` (on by default) builds people with the `#ifdef POSTER` parts of their usual shaders.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
 `fight/press.gdshader` adds paper grain and misprint under the HUD. The arena has no tonemapping, so an ink on screen is the colour written in code.
@@ -65,6 +65,7 @@ Fights and the gym are printed: flat ink, flat shadow, black outline. The desk p
 Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blackout.
 Gym colours are `GymView.INKS`, one set before the new lights and one after. `gym/room.gdshader` draws the walls, floor and lamp pools.
 Menu pictures are taken in the game: run `tests/pictures.tscn`, then save them as 480 x 720 jpg in `assets/ui`. Do it again when the look or the models change.
+The desk is a picture made in Blender by `tools/art/desk.py`, which copies the same rules. Keep its objects where `desk/spots.json` says, or the buttons miss them.
 
 ## Heavy bags
 

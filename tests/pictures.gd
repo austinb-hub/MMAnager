@@ -47,6 +47,7 @@ func _ready() -> void:
 		"up_treadmill_pro": [[], Vector3(-1.5, 1.7, -4.7), Vector3(-3.55, 0.62, -3.0), 44.0],
 		"up_weights": [[], Vector3(1.5, 1.35, -5.0), Vector3(1.05, 0.62, -6.7), 40.0],
 		"act_tape": [[], Vector3(1.35, 1.45, -2.35), Vector3(1.62, 1.10, -4.05), 44.0],
+		"tv": [],            # not for a menu: the screen on the desk, saved as tools/art/desk_tv.png
 	}
 	for id in SHIRTS:
 		var f: float = float(Actor.complete(Data.staff[id].look).get("height", 1.0)) * (0.955 if Data.staff[id].look.get("woman", false) else 1.0)
@@ -66,6 +67,11 @@ func _ready() -> void:
 	get_tree().quit()
 
 func _take(n: String, s: Array) -> void:
+	if n == "tv":
+		var tape := _tape()
+		await _frames(4)
+		tape.get_image().save_png("%s/tv.png" % out)
+		return
 	var u := OWNED.duplicate()
 	if n.begins_with("up_") and not n.trim_prefix("up_") in u + ["showers"]:
 		u.append(n.trim_prefix("up_"))
