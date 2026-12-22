@@ -16,7 +16,8 @@ void light() {
 	dark = max(dark * press.x, (1.0 - ATTENUATION) * press.y);
 	float shade = ink_edge(0.27, dark);
 	float ink = ink_edge(0.80, dark);
-	float shine = smoothstep(0.93, 0.95, dot(NORMAL, normalize(key + VIEW))) * press.z * (1.0 - ink);
+	// half strength and tinted by the ink under it, so sweat reads as a lighter tone, not a white patch
+	float shine = smoothstep(0.93, 0.95, dot(NORMAL, normalize(key + VIEW))) * press.z * (1.0 - ink) * 0.5;
 	DIFFUSE_LIGHT += mix(vec3(1.0), SHADE, shade) * (1.0 - ink) * (1.0 - shine);
-	SPECULAR_LIGHT += INK * ink + PAPER * shine;
+	SPECULAR_LIGHT += INK * ink + mix(ALBEDO, PAPER, 0.35) * shine;
 }
