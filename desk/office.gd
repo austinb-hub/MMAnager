@@ -8,8 +8,13 @@ const LAYER := 2              ## render and physics layer of the office; only th
 const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
 
 var spots := {}               ## key -> Node3D where its tag pins
+var prints := {}              ## key -> Texture2D drawn over the materials named print_<hex>_<key>
+var _calendar: SubViewport
 
 func _ready() -> void:
+	_calendar = WallCalendar.page_viewport()
+	add_child(_calendar)
+	prints["calendar"] = _calendar.get_texture()
 	for f in ResourceLoader.list_directory(DIR):
 		if f.ends_with(".glb"):
 			var n: Node = load(DIR + f).instantiate()
@@ -24,7 +29,11 @@ func _ready() -> void:
 	add_child(sun)
 	sun.basis = Basis.looking_at(SUN)
 
-## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>), office layer, a collider on every mesh.
+## Draw what changes with the days again.
+func refresh() -> void:
+	(_calendar.get_node("calendar") as WallCalendar).refresh()
+
+## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>]), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
 	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
 		spots[s.name.trim_prefix("spot_")] = s
@@ -63,6 +72,10 @@ func _ink(was: Material) -> ShaderMaterial:
 	if p.size() > 2 and p[0] == "grain":
 		mat.set_shader_parameter("second", Color(p[2]))
 		mat.set_shader_parameter("cover", 0.56)
+	if p.size() > 1 and p[0] == "print":
+		mat.set_shader_parameter("shape", 0.0)      # paper reads the same on every wall
+		if p.size() > 2:
+			mat.set_shader_parameter("print", prints[p[2]])
 	return mat
 
 ## Which spot is under this screen point, "" for none. Office meshes without a spot block the ray.

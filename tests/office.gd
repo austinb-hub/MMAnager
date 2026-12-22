@@ -6,6 +6,8 @@ func _ready() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	var gym := GymView.new()
 	add_child(gym)
+	Game.new_run(5)       # nothing here may call save_run(), it would overwrite the real save
+	var f := Game.sign_prospect(0)
 	var office := Office.new()
 	add_child(office)
 	gym.cam.fov = GymView.OFFICE_CAM.fov
@@ -18,8 +20,36 @@ func _ready() -> void:
 	if not Rect2(Vector2.ZERO, size).has_point(window): bad.append("gym tag off screen")
 	if office.pick(gym.cam, window) != "gym": bad.append("window does not open the gym")
 	if office.pick(gym.cam, Vector2(size.x * 0.5, size.y * 0.92)) != "": bad.append("desk opens something")
-	if office.pick(gym.cam, Vector2(size.x * 0.1, size.y * 0.3)) != "": bad.append("wall opens something")
+	if office.pick(gym.cam, Vector2(size.x * 0.1, size.y * 0.62)) != "": bad.append("wall opens something")
+	var cal := office.tag_at(gym.cam, "calendar")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(cal): bad.append("calendar tag under the HUD or off screen")
+	if office.pick(gym.cam, cal + Vector2(0, 60)) != "calendar": bad.append("calendar does not open")
+	# the page follows the days: day 9 is a Wednesday, second row; a fight on day 24, fourth row, Thursday
+	await RenderingServer.frame_post_draw
+	var before := office.prints.calendar.get_image() as Image
+	Game.today = 9
+	f.booking = {"day": 24}
+	office.refresh()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var after := office.prints.calendar.get_image() as Image
+	if not _has(before, 0, Kit.GOLD): bad.append("calendar does not mark the first day")
+	if not _has(after, 9, Kit.GOLD): bad.append("calendar does not mark today")
+	if not _has(after, 8, WallCalendar.PEN): bad.append("calendar does not cross off yesterday")
+	if not _has(after, 24, WallCalendar.PEN): bad.append("calendar does not circle the fight")
+	if _has(after, 20, WallCalendar.PEN): bad.append("calendar marks an empty day")
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out + "/office.png")
 	print("office ok" if bad.is_empty() else "office FAILED: %s" % ", ".join(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)
+
+## Is this colour printed in a day's square? Only while the page starts at day 0.
+func _has(page: Image, d: int, color: Color) -> bool:
+	var cell := WallCalendar.GRID.size * WallCalendar.SHEET / Vector2(7, WallCalendar.ROWS)
+	var from := WallCalendar.GRID.position * WallCalendar.SHEET + Vector2(d % 7, d / 7) * cell
+	for y in range(0, int(cell.y), 2):
+		for x in range(0, int(cell.x), 2):
+			var c := page.get_pixelv(Vector2i(from) + Vector2i(x, y))
+			if Vector3(c.r - color.r, c.g - color.g, c.b - color.b).length() < 0.3:
+				return true
+	return false
