@@ -1,6 +1,7 @@
 shader_type canvas_item;
 // The press: inks a hair out of line, paper fibre, and specks the ink missed. Sits under the HUD.
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
+uniform float specks = 0.35;
 uniform vec3 paper : source_color = vec3(0.941, 0.890, 0.769);
 
 float hash(ivec2 p) {
@@ -21,6 +22,6 @@ void fragment() {
 	vec2 p = FRAGCOORD.xy / s + vec2(mod(floor(TIME * 8.0), 64.0)) * vec2(91.0, 57.0);
 	float fibre = noise(p * 0.9) * 0.6 + noise(p * 0.33) * 0.4 - 0.5;
 	float speck = smoothstep(0.80, 0.90, noise(p * 0.42) * 0.62 + noise(p * 0.17 + 40.0) * 0.38);
-	c = mix(c, paper, speck * 0.35);
+	c = mix(c, paper, speck * specks);
 	COLOR = vec4(c * (1.0 + 0.09 * fibre), 1.0);
 }

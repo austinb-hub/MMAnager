@@ -52,12 +52,12 @@ func _cage() -> void:
 	var cage: Node3D = preload("res://assets/models/arena_cage.glb").instantiate()
 	add_child(cage)
 	print_flat(cage)
-	var pad := _ink(Color("3a3029") if title else Color("8c2a1c"))
+	var pad := ink(Color("3a3029") if title else Color("8c2a1c"))
 	for m: MeshInstance3D in cage.find_children("*", "MeshInstance3D", true, false):
 		if (m.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.s > 0.7:
 			m.set_surface_override_material(0, pad)
 
-static func _ink(c: Color) -> ShaderMaterial:
+static func ink(c: Color) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://fight/prop.gdshader")
 	mat.set_shader_parameter("color", c)
@@ -65,10 +65,13 @@ static func _ink(c: Color) -> ShaderMaterial:
 
 ## Reprints a model in flat ink, keeping its own colours.
 static func print_flat(model: Node) -> void:
-	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+	var all := model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		all.append(model)
+	for m: MeshInstance3D in all:
 		for i in m.mesh.get_surface_count():
 			var was := m.mesh.surface_get_material(i) as StandardMaterial3D
-			m.set_surface_override_material(i, _ink(was.albedo_color if was and was.albedo_color.get_luminance() > 0.12 else Crowd.tone(1.0)))
+			m.set_surface_override_material(i, ink(was.albedo_color if was and was.albedo_color.get_luminance() > 0.12 else Crowd.tone(1.0)))
 
 func _floor() -> void:
 	var st := SurfaceTool.new()
@@ -179,37 +182,53 @@ func _lights() -> void:
 
 ## No tonemapping, glow or fog, so every ink comes out exactly as it was mixed.
 func _environment() -> void:
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Crowd.tone(1.0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env = flat_environment(Crowd.tone(1.0))
 	var w := WorldEnvironment.new()
 	w.environment = env
 	add_child(w)
 
-## Ink lines on the picture, then the paper and press marks over all of it.
-func _print() -> void:
-	var lines := QuadMesh.new()
+static func flat_environment(ground: Color) -> Environment:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = ground
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	return e
+
+## A sheet over the whole picture, drawn after everything in it.
+static func overlay(shader: Shader, order: int) -> MeshInstance3D:
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://fight/outline.gdshader")
+	mat.shader = shader
 	mat.set_shader_parameter("ink", Crowd.tone(1.0))
-	mat.render_priority = 10
-	_flat(lines, mat).extra_cull_margin = 16384.0
-	var frame := ShaderMaterial.new()
-	frame.shader = preload("res://fight/impact.gdshader")
-	frame.set_shader_parameter("ink", Crowd.tone(1.0))
-	frame.set_shader_parameter("paper", Crowd.PAPER)
-	frame.set_shader_parameter("blood", Color("c4120f"))
-	frame.render_priority = 9        # under the lines
-	_hit = _flat(QuadMesh.new(), frame)
-	_hit.extra_cull_margin = 16384.0
-	_hit.visible = false
+	mat.render_priority = order
+	var m := MeshInstance3D.new()
+	m.mesh = QuadMesh.new()
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = 16384.0
+	return m
+
+## The black lines round everything.
+static func lines() -> MeshInstance3D:
+	return overlay(preload("res://fight/outline.gdshader"), 10)
+
+## Paper and press marks, under the interface.
+static func press_sheet(specks := 0.35) -> CanvasLayer:
 	var sheet := ColorRect.new()
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.material = ShaderMaterial.new()
 	(sheet.material as ShaderMaterial).shader = preload("res://fight/press.gdshader")
+	(sheet.material as ShaderMaterial).set_shader_parameter("specks", specks)
 	var under := CanvasLayer.new()
 	under.layer = -1
 	under.add_child(sheet)
-	add_child(under)
+	return under
+
+func _print() -> void:
+	add_child(lines())
+	_hit = overlay(preload("res://fight/impact.gdshader"), 9)        # under the lines
+	(_hit.material_override as ShaderMaterial).set_shader_parameter("paper", Crowd.PAPER)
+	(_hit.material_override as ShaderMaterial).set_shader_parameter("blood", Color("c4120f"))
+	_hit.visible = false
+	add_child(_hit)
+	add_child(press_sheet())

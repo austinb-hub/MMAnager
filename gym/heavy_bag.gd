@@ -99,14 +99,15 @@ func _build(m: Node3D) -> void:
 	_body.add_child(skin)
 	_mat.shader = preload("res://gym/bag.gdshader")
 	_mat.set_shader_parameter("color", _color(leather))
-	_mat.set_shader_parameter("rough", leather.mesh.surface_get_material(0).roughness)
 	_mat.set_shader_parameter("band_color", _color(parts["x_001"]))
 	_mat.set_shader_parameter("band_y", _home.y - parts["x_001"].position.y)
 	_mat.set_shader_parameter("half_height", half)
 	if parts.has("x_004"):
 		_mat.set_shader_parameter("stripe", parts["x_004"].mesh.get_aabb().size.y * 0.5)
 		_mat.set_shader_parameter("stripe_color", _color(parts["x_004"]))
-	_links(parts["x_003"].mesh.surface_get_material(0))
+	_links(Arena.ink(_color(parts["x_003"])))
+	for id in ["c", "c_001", "c_002", "c_003", "x_003"]:
+		Arena.print_flat(parts[id])
 	m.free()
 	for i in DENTS:
 		_dents.append({"at": Vector3.ZERO, "push": Vector3.ZERO, "now": 0.0, "kept": 0.0, "crease": 0.0, "size": 0.08})

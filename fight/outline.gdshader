@@ -5,7 +5,8 @@ render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, fog_
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_linear, repeat_disable;
 uniform vec3 ink : source_color;
-uniform float cage = 4.95;
+uniform float reach = 4.95;       // no lines further than this from the middle
+uniform float top = 2.6;
 
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 
@@ -36,7 +37,7 @@ void fragment() {
 	}
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, near, 1.0);
 	vec3 world = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
-	float inside = step(length(world.xz), cage) * step(world.y, 2.6);
+	float inside = step(length(world.xz), reach) * step(world.y, top);
 	float line = smoothstep(0.018, 0.04, bend);
 	line = max(line, smoothstep(0.10, 0.16, parts));
 	line = max(line, smoothstep(0.30, 0.55, crease) * 0.9 * step(0.1, kind(nc.w)));

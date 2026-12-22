@@ -43,7 +43,6 @@ var _sparks: Array[GPUParticles3D] = []
 
 func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void:
 	sim = s
-	Actor.poster = true
 	fighters = [f, opponent]
 	arena = Arena.new()
 	arena.title = info.get("title", false)
@@ -92,7 +91,6 @@ func start() -> void:
 	_run()
 
 func _exit_tree() -> void:
-	Actor.poster = false
 	Engine.time_scale = 1.0
 	Sfx.stop_loop("crowd")
 

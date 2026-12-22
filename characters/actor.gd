@@ -53,8 +53,8 @@ const FACE := {
 const LOOSE := ["mount", "takedown", "sprawl", "standup", "rnc", "armbar", "triangle", "ko_", "get_up", "sit", "ice", "rest", "run", "kneel"]
 
 
-## Set while building people for the arena: same shaders, printed flat (see fight/poster.gdshaderinc).
-static var poster := false
+## People are printed flat (see fight/poster.gdshaderinc). Off, the same shaders are realistic: tests/people.gd uses that.
+static var poster := true
 static var _printed := {}
 
 var anim: AnimationPlayer

@@ -57,12 +57,14 @@ Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`
 
 ## The poster look
 
-Fights are printed: flat ink, flat shadow, black outline. The gym and menus are not.
-`fight/poster.gdshaderinc` shades everything in the cage. `Fight.setup()` turns on `Actor.poster`, which builds people with the `#ifdef POSTER` parts of their usual shaders.
+Fights and the gym are printed: flat ink, flat shadow, black outline. The desk picture is still realistic.
+`fight/poster.gdshaderinc` shades everything in the cage. `Actor.poster` (on by default) builds people with the `#ifdef POSTER` parts of their usual shaders.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
 `fight/press.gdshader` adds paper grain and misprint under the HUD. The arena has no tonemapping, so an ink on screen is the colour written in code.
 `fight/impact.gdshader` is the red, black and paper picture a knockdown freezes on. `Fight.IMPACT_SECS` is how long it holds.
 Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blackout.
+Gym colours are `GymView.INKS`, one set before the new lights and one after. `gym/room.gdshader` draws the walls, floor and lamp pools.
+Menu pictures are taken in the game: run `tests/pictures.tscn`, then save them as 480 x 720 jpg in `assets/ui`. Do it again when the look or the models change.
 
 ## Heavy bags
 
