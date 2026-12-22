@@ -227,7 +227,6 @@ func _strikes(ev: Dictionary) -> void:
 func _impact(side: int, hit: Dictionary, m: Dictionary) -> void:
 	var him := actors[1 - side]
 	var where: Vector3 = him.bone_position({"head": "head", "body": "chest", "legs": "shin_l"}[m.target])
-	if m.target == "head": where += Vector3.UP * 0.07
 	match String(hit.res):
 		"miss":
 			return
@@ -567,7 +566,7 @@ func _aim_camera(delta: float) -> void:
 			else:
 				pos = f + out * (2.75 + gap * 0.45) + Vector3.UP * 1.34
 				look = f + Vector3.UP * 1.08
-				fov = 39.0
+				fov = 37.0
 		"tight":
 			pos = f + out * 1.75 + Vector3.UP * 0.85
 			look = f + Vector3.UP * 0.36

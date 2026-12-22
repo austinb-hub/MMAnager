@@ -29,7 +29,9 @@ All of this works in the core and is covered by tests.
 | A coach or cornerman | One entry in `data/staff.json`, picture `assets/ui/staff_<id>.jpg` |
 | An upgrade | One entry in `data/upgrades.json`, its look in `GymView.rebuild()`, picture `assets/ui/up_<id>.jpg` |
 | A buff | One entry in `data/buffs.json`. `mods` keys are read by `FightSim.Fighting.mod()` |
-| A strike | Keyframes in `tools/characters/moves.py`, run `rig.py`, then one entry in `data/fight_moves.json` |
+| A strike | A motion capture stretch in `tools/characters/clips.py` or poses in `moves.py`, run `export.py`, then one entry in `data/fight_moves.json` (`reach.py` gives the range) |
+| A face or body type | A shape in `tools/characters/people.py`, run `export.py`, then use its name in a look's `face` |
+| A haircut | A length rule in `characters/shaders/hairstyle.gdshaderinc` |
 | A promotion | One entry in `data/orgs.json` |
 
 ## Fights

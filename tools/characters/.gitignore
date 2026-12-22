@@ -1,0 +1,5 @@
+tex/
+*.so
+__pycache__/
+*.jpg
+*.png

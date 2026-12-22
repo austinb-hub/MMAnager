@@ -1,6 +1,11 @@
 {
  "bag_combo": {
   "hit": null,
+  "hits": [
+   0.203,
+   0.435,
+   0.764
+  ],
   "len": 1.4,
   "loop": true,
   "root": null
@@ -111,6 +116,12 @@
   "hit": 0.281,
   "len": 0.518,
   "loop": false,
+  "root": null
+ },
+ "ice": {
+  "hit": null,
+  "len": 1.5,
+  "loop": true,
   "root": null
  },
  "idle": {

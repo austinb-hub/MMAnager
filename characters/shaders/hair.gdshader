@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_burley;
 uniform float layer : hint_range(0, 1) = 0.5;
 uniform vec3 hair : source_color = vec3(0.05, 0.03, 0.02);
 uniform float beard : hint_range(0, 1) = 0.0;
+uniform float brow : hint_range(0, 1) = 1.0;
 uniform sampler2D map_h : filter_linear_mipmap;
 varying vec3 rp;
 varying float len;
@@ -25,6 +26,7 @@ void vertex() {
 void fragment() {
 	vec3 m = texture(map_h, UV).rgb;
 	if (style == 0) m.r *= 0.0;
+	m.b *= smoothstep(1.0 - brow, 1.25 - brow, m.b);
 	float dens = max(max(m.r, m.b * 0.95), m.g * smoothstep(0.12, 0.55, beard));
 	vec2 q = UV * vec2(0.364, 0.68) * 900.0;
 	bool curly = style == 3 && m.r > max(m.g, m.b);
@@ -51,9 +53,9 @@ void fragment() {
 	float blur = step(0.62, max(fwidth(q.x), fwidth(q.y)));
 	ALPHA = mix(near, far, blur) * step(0.05, dens);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	float v = mix(0.45 + 1.0 * r, 0.6 + 0.8 * noise2(cq + 3.0), blur);
+	float v = mix(0.45 + 1.0 * r, 0.75 + 0.4 * noise2(cq + 3.0), blur);
 	ALBEDO = (hair * 1.25 + 0.006) * v * (0.30 + 1.0 * layer);
-	vec3 t = vec3(r - 0.5, hash21(id + 1.7) - 0.5, 0.0) * mix(1.1, 0.5, blur);
+	vec3 t = vec3(r - 0.5, hash21(id + 1.7) - 0.5, 0.0) * mix(1.0, 0.3, blur);
 	NORMAL = normalize(NORMAL + t);
 	ROUGHNESS = 0.50;
 	SPECULAR = 0.45;

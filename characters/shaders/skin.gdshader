@@ -6,6 +6,7 @@ uniform bool head = false;
 uniform vec3 skin : source_color = vec3(0.56, 0.34, 0.23);
 uniform vec3 hair : source_color = vec3(0.05, 0.03, 0.02);
 uniform float beard : hint_range(0, 1) = 0.0;
+uniform float brow : hint_range(0, 1) = 1.0;
 uniform float body_hair : hint_range(0, 1) = 0.35;
 uniform float definition : hint_range(0, 1.5) = 1.0;
 uniform float sweat : hint_range(0, 1) = 0.0;
@@ -34,7 +35,7 @@ void fragment() {
 	vec3 hm = texture(map_h, UV).rgb;
 	vec2 px = UV * (head ? vec2(0.364, 0.68) : vec2(1.0));
 	float light = dot(skin, vec3(0.35, 0.5, 0.15));
-	vec3 c = skin * vec3(0.95, 0.89, 0.85) * (1.0 + (d.r - 0.5) * 1.25);
+	vec3 c = skin * mix(vec3(0.88, 0.95, 0.98), vec3(0.95, 0.89, 0.85), smoothstep(0.04, 0.22, light)) * (1.0 + (d.r - 0.5) * 1.25);
 	float blot = vnoise(rp * 9.0) - 0.5;
 	c *= vec3(1.0 + 0.10 * blot, 1.0 - 0.10 * blot, 1.0 - 0.12 * blot);
 	float blood = d.g;
@@ -86,12 +87,12 @@ void fragment() {
 	float cover = 0.0;
 	if (head) {
 		float len = hair_length(rp);
-		float sc = hm.r * (style == 0 ? 0.40 : smoothstep(0.0, 0.006, len) * 0.35 + 0.55);
-		float want = max(max(sc, hm.b * 0.72), hm.g * clamp(beard * 0.95, 0.0, 0.85));
+		float sc = hm.r * (style == 0 ? 0.40 : smoothstep(0.0, 0.006, len) * 0.35 + 0.55) + (style == 6 || style == 5 ? 0.15 * hm.r : 0.0);
+		float want = max(max(sc, hm.b * 0.72 * brow), hm.g * clamp(beard * 0.95, 0.0, 0.85));
 		vec2 q = px * 1300.0;
 		float dots = smoothstep(0.55, 0.25, length(fract(q) - 0.5 + 0.3 * (hash21(floor(q) + 4.0) - 0.5))) * step(hash21(floor(q)), want * 1.15);
 		float blur = clamp(max(fwidth(q.x), fwidth(q.y)) * 1.3 - 0.2, 0.0, 1.0);
-		cover = clamp(mix(dots * 0.75 + want * 0.35, want * 0.85, blur), 0.0, 1.0);
+		cover = clamp(mix(max(dots * 0.75 + want * 0.35, smoothstep(0.8, 1.0, want)), want * 0.85 + 0.15 * smoothstep(0.8, 1.0, want), blur), 0.0, 1.0);
 		c = mix(c, hair * 0.7 + c * 0.10, cover);
 	}
 	ALBEDO = c;

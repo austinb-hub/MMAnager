@@ -11,7 +11,7 @@ float hair_length(vec3 p) {
 	if (style == 3) return mix(0.0014, 0.0080, side) + 0.024 * top;
 	if (style == 4) return 0.0010 + 0.034 * smoothstep(0.034, 0.022, abs(p.x)) * smoothstep(1.655, 1.72, p.y);
 	if (style == 5) return mix(0.0075, 0.014, side) + 0.012 * top;
-	return 0.0085;
+	return mix(0.0060, 0.0150, smoothstep(1.62, 1.75, p.y));
 }
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise2(vec2 p) {

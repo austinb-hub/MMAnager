@@ -34,7 +34,7 @@ const FACE := {
 	"mount_top_idle": [0.0, 1.0, {"angry": 0.8}], "choke_top": [0.2, 1.0, {"grit": 1.0, "angry": 1.0}],
 	"choke_bottom": [0.2, 1.0, {"grit": 1.0, "blink": 0.7, "angry": 0.6}], "celebrate": [0.0, 1.0, {"open": 1.0, "blink": 0.2}],
 	"dejected": [0.0, 1.0, {"blink": 0.35}], "run": [0.0, 1.0, {"open": 0.45}], "bag_combo": [0.0, 1.0, {"angry": 0.8, "grit": 0.35}],
-	"rest": [0.0, 1.0, {"blink": 0.75}], "sit": [0.0, 1.0, {"open": 0.55}], "ref_stop": [0.0, 1.0, {"open": 0.7, "angry": 0.4}],
+	"rest": [0.0, 1.0, {"blink": 0.75}], "sit": [0.0, 1.0, {"open": 0.55}], "ice": [0.0, 1.0, {"grit": 0.55, "blink": 0.25}], "ref_stop": [0.0, 1.0, {"open": 0.7, "angry": 0.4}],
 	"kneel_talk": [0.0, 1.0, {"open": 0.35}],
 }
 
@@ -138,6 +138,7 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			s.set_shader_parameter("hair", hair)
 			s.set_shader_parameter("beard", float(look.get("beard", 0.0)))
 			s.set_shader_parameter("style", int(look.style))
+			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else 1.0)
 			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0)
 			for m in ["n", "d", "h"]:
 				s.set_shader_parameter("map_" + m, _tex(part + "_" + m))
@@ -159,6 +160,7 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 				m.set_shader_parameter("hair", hair)
 				m.set_shader_parameter("style", int(look.style))
 				m.set_shader_parameter("beard", beard)
+				m.set_shader_parameter("brow", 0.45 if look.get("woman", false) else 1.0)
 				m.set_shader_parameter("beard_len", 0.0015 + 0.011 * beard * beard)
 				m.set_shader_parameter("map_h", _tex("head_h"))
 				if first == null:
@@ -192,6 +194,7 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 				s.set_shader_parameter("trim", Color(String(look.get("trim", "d9d5cc" if c.get_luminance() < 0.4 else "17181c"))))
 			elif n == "shirt":
 				c = clothes.get("shirt", c)
+				s.set_shader_parameter("fold", 0.45)
 				s.set_shader_parameter("kind", 2 if clothes.get("striped", false) else 0)
 			elif n == "pants":
 				c = clothes.get("pants", c)
@@ -235,7 +238,7 @@ func _process(delta: float) -> void:
 	_talk += delta
 	for k in _expr:
 		var e: Array = _expr[k]
-		var t := float(want.get(k, 0.0))
+		var t := float(want.get(k, 0.13 if k == "blink" else 0.0))
 		if k == "swell":
 			t = _swell
 		elif k == "open" and current == "kneel_talk":

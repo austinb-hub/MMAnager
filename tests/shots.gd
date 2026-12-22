@@ -132,6 +132,32 @@ func _moments() -> void:
 	await _frames(16)
 	await _snap("m7_win")
 
+## The knockout, frame by frame, and both faces after a hard fight.
+func _ko() -> void:
+	var f := _begin(6)
+	Game.accept_offer(Game.offers[1])
+	main.desk.visible = false
+	main.remove_child(main.gym)
+	var sim := Game.make_fight(f)
+	var x := Fight.new()
+	add_child(x)
+	x.setup(f, f.booking.opponent, sim, f.booking)
+	x.gap = 1.2
+	x._cam_mode = "side"
+	x.hud.visible = false
+	sim.sides[1].cut = 0.7
+	sim.sides[1].head = 40.0
+	sim.sides[0].head = 30.0
+	sim.sides[0].body = 25.0
+	await _frames(8)
+	x._strikes({"side": 0, "seq": [{"move": "head_kick", "res": "ko", "heavy": true}]})
+	for i in 7:
+		await _frames(3 if i < 5 else 7)
+		await _snap("k%d" % i)
+	x._celebrate(0)
+	await _frames(30)
+	await _snap("k8_win")
+
 func _screens() -> void:
 	await _frames(14)
 	main._fade.color.a = 0.0

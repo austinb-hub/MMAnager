@@ -29,8 +29,13 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 | `fight/` | Shows a fight: arena, camera, moves, corner scenes |
 | `gym/` | The live gym behind the window, upgrades, training clips |
 | `desk/`, `ui/` | The desk, menus and the shared look (`ui/kit.gd`) |
-| `characters/` | The fighter model, skin, sweat and damage |
-| `tools/` | Python and C scripts that made the models, moves, pictures and sounds |
+| `characters/` | The people: faces, bodies, skin, hair, sweat, damage and expressions |
+| `tools/` | Python and C scripts that made the models, moves, pictures and sounds. `tools/characters/README.md` explains the people |
 | `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design and what comes next.
+
+## Credits
+
+- Body, face shapes and rig weights are built from MakeHuman's CC0 data.
+- The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
