@@ -73,7 +73,7 @@ To film one: `godot --path . --fixed-fps 30 res://tests/fight_shots.tscn -- <fol
 The whole game is printed: flat ink, flat shadow, black outline.
 `fight/poster.gdshaderinc` shades everything in the cage. `Actor.poster` (on by default) builds people with the `#ifdef POSTER` parts of their usual shaders.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
-`fight/press.gdshader` adds a slight colour misprint under the HUD. The arena has no tonemapping, so an ink on screen is the colour written in code.
+Nothing shifts the colours afterwards: a misprint puts a coloured double next to every line. The arena has no tonemapping, so an ink on screen is the colour written in code.
 `fight/impact.gdshader` is the red, black and paper picture a knockdown freezes on. `Fight.IMPACT_SECS` is how long it holds.
 Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blackout.
 Gym colours are `GymView.INKS`, one set before the new lights and one after. `gym/room.gdshader` draws the walls, floor and lamp pools.
