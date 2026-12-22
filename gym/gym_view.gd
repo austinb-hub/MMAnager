@@ -6,7 +6,7 @@ extends Node3D
 const WINDOW_CAM := {"pos": Vector3(0.02, 1.70, 1.16), "look": Vector3(0.02, 1.045, -0.62), "fov": 43.3}
 ## Where each station is, where the fighter stands, and which way he faces.
 const SPOTS := {
-	"bag": {"at": Vector3(0.0, 0, -2.85), "yaw": PI / 2.0, "cam": Vector3(-0.95, 1.30, -0.75), "look": Vector3(0.22, 1.14, -2.85), "fov": 42.0},
+	"bag": {"at": Vector3(0.0, 0, -2.85), "yaw": PI / 2.0, "cam": Vector3(-0.95, 1.40, -0.75), "look": Vector3(0.30, 1.22, -2.85), "fov": 38.0},
 	"bag2": {"at": Vector3(-2.6, 0, -4.6), "yaw": PI / 2.0, "cam": Vector3(-3.4, 1.35, -2.5), "look": Vector3(-2.35, 1.12, -4.6), "fov": 42.0},
 	"run": {"at": Vector3(-3.6, 0.19, -3.0), "yaw": 0.6, "cam": Vector3(-0.75, 1.25, -3.75), "look": Vector3(-3.45, 1.08, -2.85), "fov": 42.0},
 	"spar": {"at": Vector3(2.45, 0.06, -4.6), "yaw": PI / 2.0, "cam": Vector3(1.75, 1.35, -1.75), "look": Vector3(3.0, 1.05, -4.6), "fov": 42.0},
@@ -14,6 +14,10 @@ const SPOTS := {
 	"rest": {"at": Vector3(-1.05, 0.0, -5.9), "yaw": PI / 2.0, "cam": Vector3(0.0, 1.35, -3.7), "look": Vector3(-1.15, 0.45, -5.9), "fov": 42.0},
 	"ice": {"at": Vector3(4.6, 0.02, -2.5), "yaw": -PI / 2.0, "cam": Vector3(2.7, 1.35, -1.6), "look": Vector3(4.5, 0.85, -2.5), "fov": 42.0},
 }
+
+const BAG_GUARD := 0.85                ## how far from the face of the bag he waits between combos
+const PUNCHES := [["jab", "cross"], ["jab", "cross", "hook"], ["jab", "jab", "cross"], ["cross", "hook", "cross"], ["jab", "body_cross", "hook"]]
+const KICKS := [["body_kick"], ["jab", "cross", "body_kick"], ["front_kick"], ["head_kick"]]
 
 var cam: Camera3D
 var env: Environment
@@ -23,6 +27,8 @@ var _people := {}                     ## fighter id -> {actor, clip}
 var _extra: Array[Node3D] = []
 var _seen_upgrades := []
 var _level := -1
+var _bags := {}                       ## spot -> HeavyBag
+var _workers := {}                    ## spot -> who is hitting that bag, and how far along he is
 var _t := 0.0                     ## game time, so slow PCs still see whole clips
 
 func _ready() -> void:
@@ -39,6 +45,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	for spot in _workers:
+		_work(_workers[spot], _bags[spot], delta)
 
 func window_camera() -> void:
 	cam.fov = WINDOW_CAM.fov
@@ -105,6 +113,14 @@ func _put(model: String, pos: Vector3, yaw := 0.0) -> Node3D:
 	_props.add_child(n)
 	return n
 
+func _hang_bag(spot: String, model: String, pos: Vector3) -> void:
+	var b := HeavyBag.make(model)
+	b.position = pos
+	_props.add_child(b)
+	_bags[spot] = b
+	if _workers.has(spot):
+		b.hitter = _workers[spot].actor
+
 ## Reads the owned upgrades and dresses the room to match.
 func rebuild() -> void:
 	var u: Array = Game.upgrades
@@ -117,8 +133,8 @@ func rebuild() -> void:
 		c.queue_free()
 	for c in _lights.get_children():
 		c.queue_free()
-	_put("bag_pro" if u.has("bag_pro") else "bag_old", Vector3(0.66, 0, -2.85))
-	_put("bag_old", Vector3(-1.94, 0, -5.6)).scale = Vector3.ONE * 0.94
+	_hang_bag("bag", "bag_pro" if u.has("bag_pro") else "bag_old", Vector3(0.66, 0, -2.85))
+	_hang_bag("bag2", "bag_old", Vector3(-1.94, 0, -5.6))
 	_put("treadmill", Vector3(-3.6, 0, -3.0), 0.6 + PI)
 	if u.has("treadmill_pro"):
 		_put("treadmill", Vector3(-4.8, 0, -3.5), 0.6 + PI)
@@ -222,6 +238,7 @@ func update_people() -> void:
 	var ids := Game.roster.map(func(f: Fighter) -> int: return f.id)
 	for id in _people.keys():
 		if not ids.has(id):
+			_pose(_people[id].actor, "", "")
 			_people[id].actor.queue_free()
 			_people.erase(id)
 	var order: Array = Game.roster.duplicate()
@@ -241,14 +258,21 @@ func update_people() -> void:
 
 func _pose(a: Actor, spot: String, action: String) -> void:
 	a.visible = spot != ""
+	for id in _workers.keys():
+		if _workers[id].actor == a and id != spot:
+			_stop_work(id)
 	if spot == "":
+		return
+	if _bags.has(spot):
+		if not _workers.has(spot) or _workers[spot].actor != a:
+			_start_work(a, spot, KICKS if action == "kicking" else PUNCHES)
+		else:
+			_workers[spot].combos = KICKS if action == "kicking" else PUNCHES
 		return
 	var s: Dictionary = SPOTS[spot]
 	a.position = s.at
 	a.rotation.y = s.yaw
-	var clip: String = {"bag": "bag_combo", "bag2": "bag_combo", "run": "run", "spar": "idle", "wrestle": "mount_top_idle", "rest": "sit", "ice": "ice"}[spot]
-	if spot == "bag" and action == "":
-		clip = "bag_combo"
+	var clip: String = {"run": "run", "spar": "idle", "wrestle": "mount_top_idle", "rest": "sit", "ice": "ice"}[spot]
 	if a.current != clip:
 		a.play(clip, 0.0, 1.0, randf() * 0.4)
 	if spot == "rest":
@@ -257,12 +281,64 @@ func _pose(a: Actor, spot: String, action: String) -> void:
 	if spot == "ice":
 		a.position.y = 0.12
 
+# ------------------------------------------------------------------ bag work
+
+func _start_work(a: Actor, spot: String, combos: Array) -> void:
+	var bag: HeavyBag = _bags[spot]
+	bag.hitter = a
+	_workers[spot] = {"actor": a, "combos": combos, "queue": [], "move": "", "t": 0.0, "rest": randf_range(0.1, 0.5)}
+	a.position = bag.position - Vector3(BAG_GUARD + bag.radius, 0, 0)
+	a.rotation.y = PI / 2.0
+	for combo in PUNCHES + KICKS:
+		for move in combo:
+			bag.reach(a, move)            # measured here, once, so it never interrupts a combo
+	a.play("idle", 0.0)
+
+func _stop_work(spot: String) -> void:
+	_bags[spot].hitter = null
+	_workers.erase(spot)
+
+## Throws combos, stepping in so each strike meets the bag where it is now, not where it hung.
+func _work(w: Dictionary, bag: HeavyBag, delta: float) -> void:
+	var a: Actor = w.actor
+	w.t += delta
+	if w.move == "":
+		var middle := bag.centre_at(1.3)
+		_stand(a, middle, BAG_GUARD + bag.radius, delta * 5.0)
+		# Lets a big swing come back before he goes again.
+		if w.t < w.rest or (middle.x - bag.position.x > 0.10 and w.t < w.rest + 1.2):
+			return
+		if w.queue.is_empty():
+			w.queue = w.combos.pick_random().duplicate()
+	else:
+		var hit := a.hit_time(w.move)
+		if w.t < hit:
+			var reach := bag.reach(a, w.move)
+			_stand(a, bag.centre_at(reach.y), reach.x, delta / maxf(hit - w.t + delta, delta))
+		# The next strike starts on the way back from this one.
+		if w.t < (a.length(w.move) - 0.10 if not w.queue.is_empty() else a.length(w.move)):
+			return
+	w.t = 0.0
+	if w.queue.is_empty():
+		w.move = ""
+		w.rest = randf_range(0.25, 0.7)
+		a.play("idle", 0.15)
+		return
+	w.move = w.queue.pop_front()
+	a.play(w.move, 0.08)
+
+func _stand(a: Actor, middle: Vector3, distance: float, k: float) -> void:
+	var goal := Vector3(middle.x - distance, 0.0, middle.z)
+	a.position = a.position.lerp(goal, clampf(k, 0.0, 1.0))
+
 # ------------------------------------------------------------------ clips
 
 ## Films about three seconds of the action. Returns early when skipped.
 func film(f: Fighter, clip: String, skip: Callable) -> void:
 	for p in _people.values():
 		p.actor.visible = false
+	for id in _workers.keys():
+		_stop_work(id)
 	var me := Actor.fighter(f.look)
 	add_child(me)
 	_extra.append(me)
@@ -295,16 +371,6 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 			await _film_spar(me, s, end, skip)
 		"wrestle":
 			await _film_wrestle(me, s, end, skip)
-		"kicks":
-			me.position.x -= 0.24
-			while _t < end and not skip.call():
-				for m in ["low_kick", "body_kick", "head_kick"]:
-					if _t >= end or skip.call():
-						break
-					me.play(m, 0.1)
-					await _tick(me.hit_time(m), skip)
-					Sfx.play("body", -9.0, randf_range(0.9, 1.1))
-					await _tick(me.length(m) - me.hit_time(m) + 0.12, skip)
 		"run":
 			me.play("run", 0.0)
 			while _t < end and not skip.call():
@@ -320,20 +386,22 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 			while _t < end - 0.8 and not skip.call():
 				await _tick(0.2, skip)
 		_:
-			me.play("bag_combo", 0.0)
+			var bag: HeavyBag = _bags["bag"]
+			bag.struck.connect(_thud)
+			_start_work(me, "bag", KICKS if clip == "kicks" else PUNCHES)
 			while _t < end and not skip.call():
-				var last := 0.0
-				for t in Data.clips.bag_combo.hits:
-					await _tick(t - last, skip)
-					last = t
-					Sfx.play("body", -10.0, randf_range(0.9, 1.15))
-				await _tick(me.length("bag_combo") - last, skip)
+				await _tick(0.1, skip)
+			_stop_work("bag")
+			bag.struck.disconnect(_thud)
 	drift.kill()
 	for x in _extra:
 		x.queue_free()
 	_extra.clear()
 	window_camera()
 	update_people()
+
+func _thud(power: float) -> void:
+	Sfx.play("body", lerpf(-16.0, -5.0, power), randf_range(1.08, 1.18) - 0.25 * power)
 
 func _tick(t: float, skip: Callable) -> void:
 	var left := t
