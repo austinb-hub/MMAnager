@@ -24,6 +24,22 @@ func _ready() -> void:
 	var cal := office.tag_at(gym.cam, "calendar")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(cal): bad.append("calendar tag under the HUD or off screen")
 	if office.pick(gym.cam, cal + Vector2(0, 60)) != "calendar": bad.append("calendar does not open")
+	var team := office.tag_at(gym.cam, "team")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(team): bad.append("corkboard tag under the HUD or off screen")
+	if office.pick(gym.cam, team + Vector2(0, 60)) != "team": bad.append("corkboard does not open the corner")
+	# the photos follow the team
+	Game.staff = []
+	office.refresh()
+	if _photos(office) != 1: bad.append("corkboard shows more than the head coach when he is alone")
+	Game.staff = ["duda", "lou", "rosa", "cho", "amado", "marsh"]
+	office.refresh()
+	if _photos(office) != Office.PHOTOS: bad.append("a big team does not fill the corkboard")
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "/office_full_team.png")
+	Game.staff = ["duda", "lou"]
+	office.refresh()
+	if _photos(office) != 3: bad.append("corkboard keeps photos of people who left")
 	# the page follows the days: day 9 is a Wednesday, second row; a fight on day 24, fourth row, Thursday
 	await RenderingServer.frame_post_draw
 	var before := office.prints.calendar.get_image() as Image
@@ -51,6 +67,9 @@ func _ready() -> void:
 	if on.get_pixelv(under).get_luminance() < off.get_pixelv(under).get_luminance() * 1.1: bad.append("lamp does not light the desk")
 	print("office ok" if bad.is_empty() else "office FAILED: %s" % ", ".join(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)
+
+func _photos(office: Office) -> int:
+	return range(Office.PHOTOS).filter(func(i: int) -> bool: return (office.find_child("photo_%d" % i, true, false) as Node3D).visible).size()
 
 ## Is this colour printed in a day's square? Only while the page starts at day 0.
 func _has(page: Image, d: int, color: Color) -> bool:
