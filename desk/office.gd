@@ -28,6 +28,7 @@ var _rung := 0.0             ## seconds since it started ringing
 var _phone_light: MeshInstance3D
 var _phone_lit: ShaderMaterial
 var _calendar: SubViewport
+var _report: SubViewport
 var _printed := {}           ## key -> ShaderMaterial that prints it
 var _lamp: SpotLight3D
 var _inks: Array[ShaderMaterial] = []
@@ -36,6 +37,8 @@ func _ready() -> void:
 	_calendar = WallCalendar.page_viewport()
 	add_child(_calendar)
 	prints["calendar"] = _calendar.get_texture()
+	_report = FighterReport.page_viewport()
+	add_child(_report)
 	for f in ResourceLoader.list_directory(DIR):
 		if f.ends_with(".glb"):
 			var n: Node = load(DIR + f).instantiate()
@@ -61,6 +64,7 @@ func _ready() -> void:
 		add_child(_lamp)
 		_lamp.global_transform = Transform3D(Basis.looking_at(-at.global_basis.y), at.global_position)    # Blender -Z is glTF -Y
 	_show_lamp()
+	_print_report()
 	_pin_photos()
 	_phone_light = find_child("phone_light", true, false)
 	_phone_lit = ShaderMaterial.new()      # not in _inks: it stays lit when the lamp is off
@@ -84,10 +88,20 @@ func _rattle() -> void:
 	for i in 7:
 		tw.tween_property(handset, "rotation:x", deg_to_rad(-RING_TILT) if i % 2 == 0 and i < 6 else 0.0, 0.05)
 
-## Draw what changes with the days again, and pin up the team as it is now.
+## Draw what changes with the days and the current fighter again, and pin up the team as it is now.
 func refresh() -> void:
 	(_calendar.get_node("calendar") as WallCalendar).refresh()
+	(_report.get_node("report") as FighterReport).refresh()
+	_print_report()
 	_pin_photos()
+
+## Copies the report once it is drawn, with mipmaps: a viewport's own texture has none, and the small print turns to noise.
+func _print_report() -> void:
+	await RenderingServer.frame_post_draw
+	var pic := _report.get_texture().get_image()
+	pic.generate_mipmaps()
+	prints["report"] = ImageTexture.create_from_image(pic)
+	_printed["report"].set_shader_parameter("print", prints["report"])
 
 ## The head coach on photo_0, then his staff in the order they were hired. Photos nobody needs are hidden.
 func _pin_photos() -> void:
