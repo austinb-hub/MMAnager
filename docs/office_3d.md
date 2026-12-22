@@ -3,7 +3,7 @@
 The office is being rebuilt as a real 3D scene, one item per thread. This file holds the rules every
 item thread follows: the camera and room first, then the pipeline (files, axes, materials, light,
 clickable spots). Items: shell (desk, walls, window, floor, ceiling), calendar, corkboard, lamp, phone,
-clipboard, gloves and wraps, blueprint, TV and tapes, chair, small props.
+clipboard, gloves and tape, blueprint, TV and tapes, chair, small props.
 
 Until the last thread, the game still shows the old poster (`assets/ui/desk.png`, `desk/spots.json`,
 `tools/art/desk.py`). The 3D office lives only in `tests/office.tscn`. The thread that finishes the
@@ -236,12 +236,13 @@ A `SubViewport` texture has no mipmaps, so small print on a sheet that lies flat
 the drawn report into an `ImageTexture` with mipmaps (`Office._print_report`), one drawn frame after `refresh()`. The board
 is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones got dashed ink lines.
 
-## The gloves and wraps
+## The gloves and tape
 
-The collection `gloves` is the pair of red gloves and two rolled hand wraps, where `desk()` had them. They are part of
-the training click target through `spot_training-gloves`; the tag stays on the clipboard. The rings on the wraps are flush
-bands of a second ink, not grooves: a roll's top is only about 10 pixels high on screen, and grooves gave the ink lines more
-edges than it has pixels, so it turned to noise. Do the same for any detail that small.
+The collection `gloves` is a pair of red boxing gloves lying on the desk, and two rolls of tape in place of the poster's
+hand wraps. They are part of the training click target through `spot_training-gloves`; the tag stays on the clipboard. The
+gloves lie with the fists and thumbs in view. Seen from behind, with the cuffs to the camera, they did not read as gloves.
+Keep detail that is only a few pixels high flush with its surface: grooves and small bevels give the ink lines more edges
+than there are pixels, and turn to noise.
 
 ## The window
 
