@@ -34,7 +34,7 @@ Slow PC? Turn off MSAA and volumetric fog first: *Project Settings > Rendering*,
 | `desk/`, `ui/` | The desk, menus and the shared look (`ui/kit.gd`) |
 | `characters/` | The people: faces, bodies, skin, hair, sweat, damage and expressions |
 | `tools/` | Python and C scripts that made the models, moves, pictures and sounds. `tools/characters/README.md` explains the people |
-| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Smooth movement over whole fights: `godot --headless --path . --fixed-fps 60 res://tests/smooth.tscn -- 3`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
+| `tests/` | Rules: `godot --headless --path . res://tests/tests.tscn`. Joints that bend wrong in whole fights: `godot --headless --path . --fixed-fps 60 res://tests/joints.tscn -- 3`. Smooth movement: `godot --headless --path . --fixed-fps 60 res://tests/smooth.tscn -- 3`. Whole game on autopilot: `godot --headless --path . --fixed-fps 12 res://tests/play.tscn -- 2` |
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design and what comes next.
 
