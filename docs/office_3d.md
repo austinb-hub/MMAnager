@@ -241,7 +241,8 @@ is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones g
 The screen shows a still picture with its PLAY tag drawn in, `assets/ui/tv_screen.jpg` (cropped from
 `tools/art/desk_tv.png`), printed with mipmaps as `Office.prints["tv"]`. The game has no footage of opponents to play.
 Everything in the collection `tv`, the three tapes included, opens the spot `scouting`. The grille slats, the bezel
-and the tapes are thicker than on the poster, to keep their ink lines whole.
+and the tapes are thicker than on the poster, to keep their ink lines whole. The antenna's rods are
+1.9 cm thick for the same reason: at 1.1 cm the ink lines swallowed them and they printed black.
 
 ## The window
 
