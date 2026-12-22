@@ -9,6 +9,7 @@ varying vec3 press;   // darkest the shape shading may get, darkest a cast shado
 
 float ink_edge(float edge, float v) { float w = max(fwidth(v) * 0.7, 0.0001); return smoothstep(edge - w, edge + w, v); }
 
+#ifndef OWN_LIGHT
 void light() {
 	vec3 key = normalize(vec3(-0.62, 0.62, 0.48));
 	float lit = dot(NORMAL, key) * 0.5 + 0.5;
@@ -21,3 +22,4 @@ void light() {
 	DIFFUSE_LIGHT += mix(vec3(1.0), SHADE, shade) * (1.0 - ink) * (1.0 - shine);
 	SPECULAR_LIGHT += INK * ink + mix(ALBEDO, PAPER, 0.35) * shine;
 }
+#endif

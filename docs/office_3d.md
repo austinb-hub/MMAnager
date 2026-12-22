@@ -126,10 +126,12 @@ Each mesh gets one material, named by its ink. Godot reads the name, not the col
   flat on the left wall: that wall faces away from the poster light, so an `ink_` there turns solid black.
 - `print_<hex>_<key>`: the same, with the texture `Office.prints[<key>]` printed over it. The mesh needs a UV map
   that fills 0 to 1. The calendar page is `print_f0e3c4_calendar`.
+- `glow_<hex>`: a part that gives light, flat ink with no shading, no night and no shadow, while the lamp is on.
+  When the lamp is off it prints as an `ink_`. It casts no shadow. The lamp's inner shade and bulb use it.
 
 `Office` replaces every material with `desk/office.gdshader`. That shader includes
 `fight/poster.gdshaderinc`, so the result is flat ink, one darker shade tone, then black. It tints
-everything to night. The lamp thread adds the lamp's pool of light. Don't use textures unless the item
+everything to night, except in the desk lamp's pool (see "The lamp" below). Don't use textures unless the item
 truly needs a printed picture (photos, the TV screen). Keep the inks from `tools/art/desk.py`.
 
 ## Light
@@ -140,6 +142,32 @@ truly needs a printed picture (photos, the TV screen). Keep the inks from `tools
   light the office.
 - Ink lines and the paper come from the gym's passes (`Arena.lines`, `Arena.press_sheet`), which cover
   the whole picture.
+
+### The lamp
+
+The desk lamp is the only light in the office besides the sun. It does what the "lamp" pass of the old
+poster did: it cuts one hard-edged pool out of the night.
+
+- In Blender, the empty `lamp_light` sits in the shade and points along its -Z. `Office` puts a `SpotLight3D`
+  there (layer 2 only, so it never lights the gym).
+- The pool is a cone from `lamp_light`: 118 degrees wide (`Office.LAMP_CONE` is half of it), out to
+  `Office.LAMP_REACH` (5 m). The shader works it out from the position, so the edge is one hard ink edge. The
+  pool covers most of the desk top and a big oval on the right side wall.
+- Inside the pool, inks print in full colour with no night tint, and never black. Shape shading still gives
+  the shade tone. Sun shadows do not reach into the pool.
+- The lamp's own cast shadows, and faces turned away from it, print the shade tone inside the pool. Never
+  black, and never the night tint.
+- Outside the pool nothing changes: night tint, shade tone, black.
+- No colour cast and no fall-off. The light's colour and energy do nothing. Only the cone and the reach
+  matter.
+- `Office.lamp_on` (default on) switches the light, the pool and the `glow_` parts. Off, the whole office
+  prints at night. The game has no day and night yet, so nothing turns it off. `tests/office.tscn` shoots
+  both.
+
+For every later prop: look at it in both pictures, `office.png` and `office_lamp_off.png`. Most desk props
+and the corkboard sit in the pool. Anything outside the pool, or seen with the lamp off, must still read
+at the night tint. Props in the pool throw shade-tone shadows, so keep important printed detail out of
+those shadows.
 
 ## Clickable spots
 
@@ -175,5 +203,6 @@ the office while a clip is filmed.
 1. Open `tools/art/office.blend`. Add a collection named after the item to the `office` scene. Model it
    in place, with materials named as above and a `spot_<key>` empty if it is clickable.
 2. Export it with `tools/art/office_export.py` (pass `'ONLY': ['<item>']`). Save the .blend.
-3. Run `godot --path . res://tests/office.tscn -- <folder>` and look at `<folder>/office.png`. It uses
+3. Run `godot --path . res://tests/office.tscn -- <folder>` and look at `<folder>/office.png` and
+   `<folder>/office_lamp_off.png`. It uses
    `GymView.OFFICE_CAM`. If you add a spot, add a check for it to `tests/office.gd`.
