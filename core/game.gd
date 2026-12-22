@@ -18,6 +18,7 @@ const TIRED := 32.0              ## planned days stop training below this energy
 const HURT := 45.0               ## and below this health
 const QUITTING := 15.0           ## trust that means he is about to leave
 const FIGHT_FIT := 70.0          ## health that counts as recovered
+const TOUR_AFTER := 3           ## days played by hand before the head coach shows you the calendar
 const READY_WAIT := 3            ## days a free fighter waits for another stop before he makes one
 
 var rng := RandomNumberGenerator.new()
@@ -41,6 +42,7 @@ var champion := false
 var refused_offers := 0
 var last_ask := 0                ## last day anyone asked for time off or got a call
 var notices: Array = []          ## what planned days should stop for, cleared when they start again
+var hand_days := 0               ## days played by hand, or -1 once you know the calendar
 var _planning := false           ## a planned day is running, so nobody needs small reminders
 
 # ------------------------------------------------------------------ run
@@ -66,6 +68,7 @@ func new_run(seed_value := -1) -> void:
 	champion = false
 	refused_offers = 0
 	last_ask = 0
+	hand_days = 0
 	notices = []
 	for id in Data.staff_order:
 		if Data.staff[id].get("start", false):
@@ -138,6 +141,9 @@ func due_fighter() -> Fighter:
 	return null
 
 # ------------------------------------------------------------------ actions
+
+func head_name() -> String:
+	return String(Data.staff[head].name).trim_prefix("Dr. ").split(" ")[0]
 
 ## The staff id who teaches this to him, or "" when nobody does.
 func coach_for(f: Fighter, id: String) -> String:
@@ -374,6 +380,8 @@ func _waiting() -> Array:
 func _night() -> void:
 	for f in roster:
 		_sleep(f)
+	if hand_days >= 0 and not _planning:
+		hand_days += 1
 	today += 1
 	_new_day()
 
@@ -455,6 +463,15 @@ func _new_day() -> void:
 		message.emit("You're in the red. The bank stops at −$1,500.", false)
 
 # ------------------------------------------------------------------ calendar
+
+## The head coach offers to run the week once, unless you found the calendar yourself.
+func offers_tour() -> bool:
+	return hand_days >= TOUR_AFTER
+
+func end_tour() -> void:
+	if hand_days >= 0:
+		hand_days = -1
+		save_run()
 
 ## The stamp on a date: painted for that day, or else from his usual week.
 func stamp_for(f: Fighter, d: int) -> String:
@@ -1136,7 +1153,7 @@ func save_run() -> void:
 		d.booking = pack.call(f.booking)
 		fs.append(d)
 	var data := {"version": SAVE_VERSION, "today": today, "cash": cash, "ledger": ledger, "upgrades": upgrades, "staff": staff, "head": head, "food_bill": food_bill, "roster": fs, "selected": selected,
-		"offers": offers.map(pack), "next_id": next_id, "fights_total": fights_total, "champion": champion, "last_ask": last_ask}
+		"offers": offers.map(pack), "next_id": next_id, "fights_total": fights_total, "champion": champion, "last_ask": last_ask, "hand_days": hand_days}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -1163,7 +1180,7 @@ func load_run() -> bool:
 		return o
 	today = int(d.today); cash = int(d.cash); ledger = d.ledger; upgrades = d.upgrades; staff = d.staff; head = d.head; food_bill = int(d.food_bill)
 	next_id = int(d.next_id); fights_total = int(d.fights_total); champion = d.champion
-	last_ask = int(d.get("last_ask", 0)); notices = []
+	last_ask = int(d.get("last_ask", 0)); hand_days = int(d.get("hand_days", 0)); notices = []
 	roster = []
 	for x in d.roster:
 		var f := Fighter.from_dict(x)

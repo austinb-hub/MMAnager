@@ -65,7 +65,6 @@ If the bones change, check `PARTS`: it says which bones hit and where the fist o
 ## Not in the demo yet
 
 - Weight cuts, injuries that last, contracts
-- A live wall calendar on the desk, and the head coach introducing the calendar
 - Clinch work against the fence, guard and side control, more submissions (rear naked choke, armbar and arm triangle are in)
 - Portraits for staff are one model in different colours
 - Southpaws, women's models, more body types, hair and faces

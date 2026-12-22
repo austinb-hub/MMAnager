@@ -14,6 +14,7 @@ const LABELS := {"training": "Train", "phone": "Phone", "cal": "", "recovery": "
 const CALENDAR := Rect2(150, 0, 265, 265)      ## the wall calendar in the picture
 
 var _spots := {}
+var _wall: WallCalendar
 var _tags := {}
 var _hud: Hud
 var _fight: Slab
@@ -22,6 +23,8 @@ var _fight_t: Label
 var _date: Slab                   ## the next special day he has agreed to
 var _bubble: Control
 var _bubble_text: Label
+var _tour: Control                ## the head coach, pointing at the calendar
+var _tour_text: Label
 var _yes: Slab
 var _no: Slab
 var _end: Slab
@@ -47,6 +50,8 @@ func _ready() -> void:
 	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(img)
+	_wall = WallCalendar.new()
+	add_child(_wall)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow = TextureRect.new()
@@ -63,14 +68,15 @@ func _ready() -> void:
 	var tv: Array = _spots.areas.tv
 	add_child(Kit.at(_tv, tv[0], tv[1], tv[2], tv[3]))
 	_spots.areas["calendar"] = [CALENDAR.position.x, CALENDAR.position.y, CALENDAR.size.x, CALENDAR.size.y]
-	_spots["calendar"] = [300, 238]
+	_spots["calendar"] = [150, 296]
 	for k in LABELS.keys() + ["calendar"]:
 		_make_spot(k)
 	_make_bubble()
+	_make_tour()
 	_fight = Slab.new(Kit.RED)
 	_fight.clickable = true
 	_fight.shadow = 6.0
-	add_child(Kit.at(_fight, -30, 26, 330, 98))
+	add_child(Kit.at(_fight, -30, 436, 330, 98))
 	_fight_n = Kit.label("25", 86, "title")
 	_fight.add_child(Kit.at(_fight_n, 58, 6))
 	_fight_t = Kit.label("", 30, "title")
@@ -78,7 +84,7 @@ func _ready() -> void:
 	_fight.pressed.connect(func() -> void: opened.emit("phone"))
 	_date = Slab.new(Kit.INK)
 	_date.shadow = 6.0
-	add_child(Kit.at(_date, -30, 136, 330, 46))
+	add_child(Kit.at(_date, -30, 546, 330, 46))
 	_date.add_child(Kit.at(Kit.label("", 22, "bold"), 58, 9))
 	_roster = Control.new()
 	_roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,6 +151,29 @@ func _make_bubble() -> void:
 	s.add_child(Kit.at(_no, 110, 126, 88, 50))
 	_no.pressed.connect(func() -> void: _answer(false))
 
+func _make_tour() -> void:
+	_tour = Control.new()
+	_tour.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(Kit.at(_tour, 452, 60))
+	var s := Slab.new(Kit.CREAM)
+	s.slant = 0.0
+	s.shadow = 5.0
+	_tour.add_child(Kit.at(s, 0, 0, 350, 190))
+	var tail := Polygon2D.new()
+	tail.polygon = PackedVector2Array([Vector2(2, 50), Vector2(-40, 66), Vector2(2, 86)])
+	tail.color = Kit.CREAM
+	_tour.add_child(tail)
+	_tour_text = Kit.wrap(Kit.label("", 21, "bold", Kit.INK), 298)
+	s.add_child(Kit.at(_tour_text, 16, 10))
+	var show := Slab.button("Show me", 25, Kit.GREEN)
+	s.add_child(Kit.at(show, 12, 130, 150, 50))
+	show.pressed.connect(func() -> void: _open("calendar"))
+	var no := Slab.button("No thanks", 25, Kit.RED)
+	s.add_child(Kit.at(no, 168, 130, 150, 50))
+	no.pressed.connect(func() -> void:
+		Game.end_tour()
+		refresh())
+
 ## He has started his day, or today is stamped as yours, so the plan only offers to finish it.
 func _by_hand() -> bool:
 	var f := Game.current()
@@ -165,6 +194,9 @@ func refresh() -> void:
 	if _bubble.visible:
 		_bubble_text.text = f.request.text
 		_no.visible = not f.request.get("required", false)
+	_wall.queue_redraw()
+	_tour.visible = Game.offers_tour() and not _bubble.visible
+	_tour_text.text = "%s says: “Let me run the week. Set it on the calendar, and I'll call you when something comes up.”" % Game.head_name()
 	_end.visible = not _bubble.visible and not f.day_over
 	_play.visible = _end.visible
 	_play.set_text("Finish day" if _by_hand() else "Play days")

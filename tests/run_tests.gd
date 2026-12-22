@@ -234,6 +234,25 @@ func _test_calendar() -> void:
 	G.load_run()
 	f = G.current()
 	check(G.stamp_for(f, 8) == "hard" and G.stamp_for(f, 12) == "rest", "stamps survive a save")
+	G.new_run(20)
+	f = G.sign_prospect(0)
+	_quiet(f)
+	G.play_day()
+	var early := false
+	for i in 3:
+		_quiet(f)
+		early = early or G.offers_tour()
+		G.end_day(f)
+	check(not early and G.offers_tour(), "the head coach offers the calendar after 3 days by hand, planned days do not count")
+	G.save_run()
+	G.load_run()
+	check(G.offers_tour(), "his offer survives a save")
+	G.end_tour()
+	f = G.current()
+	_quiet(f)
+	G.end_day(f)
+	G.load_run()
+	check(not G.offers_tour(), "and he makes it once")
 
 func _plan(f: Fighter, stamp: String) -> Array:
 	_quiet(f)
