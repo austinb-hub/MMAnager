@@ -323,15 +323,6 @@ def small(v):
 rgb, al = small(out * a2[..., None]), small(a2)
 rgb = rgb / np.maximum(al, 1e-4)
 rgb = np.where(rgb < .0031308, rgb * 12.92, 1.055 * np.maximum(rgb, 1e-9) ** (1 / 2.4) - .055)
-# paper: fibres and a few specks the ink missed, as in fight/press.gdshader
-rng = np.random.default_rng(5)
-def noise(c):
-    g = rng.random((int(H / c) + 3, int(W / c) + 3)); y, x = np.mgrid[0:H, 0:W] / c; i, j = y.astype(int), x.astype(int); u, v = y - i, x - j
-    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
-    return (g[i, j] * (1 - v) + g[i, j + 1] * v) * (1 - u) + (g[i + 1, j] * (1 - v) + g[i + 1, j + 1] * v) * u
-fibre = noise(1.3) * .6 + noise(3.6) * .4 - .5
-speck = step(.80, .90, noise(2.9) * .62 + noise(7) * .38)
-rgb = rgb + (np.array([int(PAPER[i:i + 2], 16) / 255 for i in (0, 2, 4)]) - rgb) * speck[..., None] * .15
-rgb = np.clip(rgb * (1 + .09 * fibre[..., None]), 0, 1)
+rgb = np.clip(rgb, 0, 1)
 px = np.ascontiguousarray((np.concatenate([rgb, np.clip(al, 0, 1)], -1) * 255 + .5).astype(np.uint8))
 o = oiio.ImageOutput.create(OUT); o.open(OUT, oiio.ImageSpec(W, H, 4, 'uint8')); o.write_image(px); o.close()

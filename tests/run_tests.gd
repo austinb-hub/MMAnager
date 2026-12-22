@@ -25,7 +25,9 @@ func _ready() -> void:
 	_test_corner()
 	_test_fights()
 	_test_clips()
+	await _test_broadcast()
 	_test_save()
+	_test_old_save()
 	_test_long_run()
 	_test_bag()
 	print("\n%s" % ("ALL PASSED" if failed == 0 else "%d FAILED" % failed))
@@ -479,9 +481,143 @@ func _test_fights() -> void:
 		without += 1 if FightSim.new(a, b, 3, {"iq": 1, "insp": 1, "med": 0, "good": [], "bad": []}, i).run_to_end().winner == 0 else 0
 	print("        win rate with a great corner %d%%, a poor one %d%%" % [with / 4, without / 4])
 	check(with > without + 15, "a good corner matters")
+	_test_rivals(rng)
 	var t := FightSim.new(Fighter.generate(rng, 50.0), Fighter.generate(rng, 50.0), 3, {}, 3)
 	t.throw_towel()
 	check(t.result.method == "Towel" and t.result.winner == 1, "towel ends it as a loss")
+
+## The man across the cage has a camp, a condition and a corner of his own, and three judges watch.
+func _test_rivals(rng: RandomNumberGenerator) -> void:
+	var corners := [{"iq": 3, "insp": 4, "med": 0}, {"iq": 5, "insp": 6, "med": 4}, {"iq": 9, "insp": 6, "med": 4}, {"iq": 10, "insp": 8, "med": 5}]
+	var even := []
+	var had := []
+	var split := 0
+	var decided := 0
+	var level := 0
+	for t in 4:
+		var org: Dictionary = D.orgs[t]
+		var won := 0
+		var n := 500
+		var buffs := 0
+		for i in n:
+			var a := Fighter.generate(rng, 38.0 + 13.0 * t)
+			var b := Fighter.generate(rng, 38.0 + 13.0 * t)
+			a.camp_buffs = G._camp_for(a, [1, 1, 2, 3][t])
+			b.camp_buffs = G._camp_for(b, rng.randi_range(org.buffs[0], org.buffs[1]))
+			G._fight_day(b)
+			var r := FightSim.new(a, b, int(org.rounds), corners[t], i, org.corner).run_to_end()
+			won += 1 if r.winner == 0 else 0
+			buffs += r.stats[1].buffs.size()
+			if r.method == "Decision":
+				decided += 1
+				split += 1 if r.split else 0
+				for j in 3:
+					level += 1 if r.stats[0].cards[j] == r.stats[1].cards[j] else 0
+		even.append(won * 100 / n)
+		had.append(snappedf(float(buffs) / n, 0.1))
+	print("        even fights won, by promotion %s, his buffs a fight %s, split decisions %d%%" % [even, had, split * 100 / decided])
+	check(even.all(func(w: int) -> bool: return w >= 43 and w <= 58), "an even fight is close to a coin toss at every level")
+	check(had[3] > had[0] + 1.5, "better promotions bring better prepared opponents")
+	check(split > decided * 0.05 and split < decided * 0.35, "judges disagree now and then")
+	check(level == 0, "no judge's card is level")
+	var tall := Fighter.generate(rng, 50.0)
+	var small := Fighter.generate(rng, 50.0)
+	tall.reach = small.reach + 5
+	check(FightSim._length(tall, small, D.moves.cross) > 1.0 and FightSim._length(tall, small, D.moves.hook) < 1.0, "reach helps at range and not in close")
+	check(tall.height >= 68 and tall.height <= 73 and tall.weight <= 156.0 and tall.weight >= 153.0, "everyone is a lightweight")
+	G.new_run(12)
+	var f: Fighter = G.sign_prospect(0)
+	var o: Dictionary = G.offers[0]
+	check(o.risk in ["Low", "Medium", "High"], "an offer comes with a risk")
+	G.accept_offer(o)
+	f.camp_buffs = ["battle_tested", "slick"]
+	G.end_day(f)
+	check(f.booking.risk == o.risk, "and it does not move during camp")
+	f.booking.opponent.camp_buffs = ["slick", "deep_tank"]
+	check(FightSim.new(f, f.booking.opponent, 3, {}, 1).sides[1].had == ["slick", "deep_tank"], "his buffs are kept track of")
+
+func _mouse(at: Vector2, down := -1) -> void:
+	var e: InputEventMouse = InputEventMouseMotion.new() if down < 0 else InputEventMouseButton.new()
+	if e is InputEventMouseButton:
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down == 1
+	e.position = at
+	e.global_position = at
+	get_viewport().push_input(e, true)
+
+## The interface over a fight, worked with a real mouse.
+func _test_broadcast() -> void:
+	print("Broadcast")
+	G.new_run(6)
+	var f: Fighter = G.sign_prospect(0)
+	G.accept_offer(G.offers[0])
+	f.camp_buffs = ["battle_tested", "homework", "slick"]
+	var men: Array[Fighter] = [f, f.booking.opponent]
+	var sim: FightSim = G.make_fight(f)
+	var hud := FightHud.new()
+	add_child(hud)
+	hud.setup(men, sim, f.booking)
+	for b in ["read_him", "fired_up", "ice_cold", "wall_walker", "second_wind"]:
+		sim._give(0, b)
+		hud.buff(b, true)
+	await get_tree().process_frame
+	check(hud._shown.size() == 7 and hud._shown[-1].more.size() == hud._order.size() - 6, "six badges, and one for the rest")
+	check(D.buffs[hud._shown[0].id].has("secs") and hud._shown[0].position.x > hud._shown[5].position.x, "the ones on a timer sit next to his name")
+	_mouse(hud._shown[0].get_global_rect().get_center())
+	await get_tree().process_frame
+	check(hud._shown[0].has_meta("tip"), "hovering a badge says what it is")
+	_mouse(Vector2(800, 300))
+	await get_tree().process_frame
+	check(not hud._shown[0].has_meta("tip"), "and moving off it hides that")
+	_mouse(hud._shown[-1].get_global_rect().get_center(), 1)
+	await get_tree().process_frame
+	check(hud._shown[-1].has_meta("tip") and hud._shown[-1].lines().size() >= 2, "tapping the last one lists the rest")
+	_mouse(Vector2(800, 300), 1)
+	_mouse(Vector2(800, 300), 0)
+	var thrown := [0]
+	hud.towel.connect(func() -> void: thrown[0] += 1)
+	var at := hud._towel_btn.get_global_rect().get_center()
+	_mouse(at)
+	_mouse(at, 1)
+	for i in 5:
+		hud._towel_btn._process(0.1)
+	_mouse(at, 0)
+	for i in 10:
+		hud._towel_btn._process(0.1)
+	check(thrown[0] == 0, "letting go of the towel early does nothing")
+	_mouse(at, 1)
+	for i in 11:
+		hud._towel_btn._process(0.1)
+	check(thrown[0] == 1, "holding it for a second throws it in")
+	var a := hud.announcer
+	var most := 0
+	var least := 9
+	for r in 60:
+		a.hush()
+		a.new_round(1)
+		var n := 0
+		for i in 300:                # thirty seconds with something happening all the time
+			a.late = i > 165
+			var was := a._said
+			a.call_out(["heavy", "takedown", "stuffed", "standup"][i % 4], "Kesh", "Brandt", "left hook")
+			n += a._said - was
+			a._process(0.1)
+		most = maxi(most, n)
+		least = mini(least, n)
+	check(least >= 1 and most <= 3, "one to three comments a round (%d to %d)" % [least, most])
+	a.hush()
+	a.call_out("knockdown", "Kesh", "Brandt")
+	a.say("Something else.")
+	check(a._rank == 3, "nothing talks over a big moment")
+	var long := []
+	for k in D.announcer:
+		for l: String in D.announcer[k].lines:
+			if l.format({"a": "Kesh", "b": "Brandt", "move": "hook to the body", "n": "one"}).split(" ").size() > 8:
+				long.append(l)
+	check(long.is_empty(), "he keeps it short %s" % [long])
+	var plain: Array = D.announcer.values().filter(func(e: Dictionary) -> bool: return e.lines.size() < 5)
+	check(plain.is_empty(), "five versions of everything")
+	hud.queue_free()
 
 func _test_save() -> void:
 	print("Saving")
@@ -502,6 +638,27 @@ func _test_save() -> void:
 	check(int(f.dates[0].day) == G.day() + 3 and G.event_questions(f.dates[0]).size() == 3, "and so does the diary")
 	check(snap == [G.head, f.camp, f.left(), f.picks, G.day(), G.cash, f.full_name(), f.booking.opponent.full_name(), snappedf(f.stats.boxing, 0.01)], "comes back the same")
 	check(G.make_fight(f).run_to_end().has("winner"), "saved fight still works")
+
+## A save from before risk, height, reach and opponents' buffs has to open and fight.
+func _test_old_save() -> void:
+	G.new_run(13)
+	var f: Fighter = G.sign_prospect(1)
+	G.accept_offer(G.offers[0])
+	G.save_run()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
+	for x in d.roster + d.offers.map(func(o: Dictionary) -> Dictionary: return o.opponent) + [d.roster[0].booking.opponent]:
+		for k in ["height", "reach", "weight"]:
+			x.erase(k)
+		x.look.erase("arm")
+	d.roster[0].booking.erase("risk")
+	d.roster[0].booking["estimate"] = 0.7
+	var file := FileAccess.open(G.SAVE_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(d))
+	file.close()
+	check(G.load_run(), "a save from the version before opens")
+	f = G.current()
+	check(f.height >= 68 and f.reach > 60 and f.booking.risk == "Low", "and gets what it was missing")
+	check(G.make_fight(f).run_to_end().has("winner"), "and can fight")
 
 ## Plays full runs with a simple routine, to catch dead ends and broken balance.
 func _test_long_run() -> void:

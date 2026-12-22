@@ -1,7 +1,7 @@
 extends Node3D
 ## Films chosen moments of a fight up close, for checking the moves.
-## godot res://tests/fight_shots.tscn -- <folder> <what> [every n-th frame]
-## what: exchange, reactions, defence, tko, start, reel:<1..3>, ko:<move>, down, sub:<hold>, escape:<hold>, takedown, sprawl, ground, verdict, circle
+## godot res://tests/fight_shots.tscn -- <folder> <what> [every n-th frame] [hud] [org=<id>]
+## what: broadcast, tale, hud, cards, corner, exchange, reactions, defence, tko, start, reel:<1..3>, ko:<move>, down, sub:<hold>, escape:<hold>, takedown, sprawl, ground, verdict, circle
 
 var x: Fight
 var out := ""
@@ -17,12 +17,20 @@ func _ready() -> void:
 	Game.new_run(6)
 	var f := Game.sign_prospect(0)
 	Game.accept_offer(Game.offers[1])
+	for w in a:
+		if w.begins_with("org="):
+			for o in Data.orgs:
+				if o.id == w.trim_prefix("org="):
+					f.booking.org = o.name
+					f.booking.rounds = int(o.rounds)
+	f.camp_buffs = ["battle_tested", "homework"]
+	f.health = 50.0
 	var sim := Game.make_fight(f)
 	x = Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
 	x.at = [Vector3(-0.83, 0, 0), Vector3(0.83, 0, 0)]
-	x.hud.visible = false
+	x.hud.visible = a.has("hud")
 	x._cam_mode = "side"
 	x._place(0.0)
 	x._aim_camera(1000.0)
@@ -74,7 +82,7 @@ func _circle(_w: String) -> void:
 
 func _ko(w: String) -> void:
 	await _hit(0, [["jab", "hit"], [w, "ko", 1]])
-	x.sim.result = {"method": "KO"}
+	x.sim.result = {"method": "KO", "winner": 0, "time": "1:12"}
 	await x._show_stoppage(0)
 
 func _down(_w: String) -> void:
@@ -108,7 +116,7 @@ func _tko(_w: String) -> void:
 	_mount(0)
 	await x.wait(0.4)
 	await x._ground_strikes({"side": 0, "seq": [{"move": "mount_punch_r", "res": "hit", "heavy": true}, {"move": "mount_punch_l", "res": "ko", "heavy": true}]})
-	x.sim.result = {"method": "TKO"}
+	x.sim.result = {"method": "TKO", "winner": 0, "time": "3:40"}
 	await x._show_stoppage(0)
 
 func _sub(w: String) -> void:
@@ -117,7 +125,7 @@ func _sub(w: String) -> void:
 	_mount(s)
 	await x.wait(0.3)
 	await x._submission({"side": s, "ok": true, "hold": w})
-	x.sim.result = {"method": "Submission", "hold": w}
+	x.sim.result = {"method": "Submission", "hold": w, "winner": s, "time": "4:05"}
 	await x._show_tap(s)
 
 func _escape(w: String) -> void:
@@ -126,7 +134,41 @@ func _escape(w: String) -> void:
 	await x._submission({"side": 0, "ok": false, "hold": w})
 
 func _verdict(_w: String) -> void:
+	x.sim.sides[0].cards = [29, 28, 30]
+	x.sim.sides[1].cards = [28, 29, 27]
+	x.sim.result = {"method": "Decision", "winner": 0, "split": true, "time": "5:00"}
 	await x._decision({"winner": 0})
+
+func _tale(_w: String) -> void:
+	await x._intro()
+	await x.wait(0.3)
+
+func _corner(_w: String) -> void:
+	await x._break({"dur": 3.0})
+
+## The interface with everything on it.
+func _hud(_w: String) -> void:
+	for b in ["read_him", "second_wind", "fired_up", "wall_walker", "ice_cold"]:
+		x.sim._give(0, b)
+		x.hud.buff(b, true)
+	x.hud.round_label(2)
+	x.sim.clock = 23.4
+	x.hud.announcer.say("Big head kick from Kesh!")
+	await _hit(0, [["head_kick", "hit"]])
+	x.hud._shown[0].mouse_entered.emit()
+	await x.wait(0.5)
+	x.hud._shown[0].mouse_exited.emit()
+	x.hud._shown[-1].mouse_entered.emit()
+	x.hud._towel_btn._holding = true
+	await x.wait(0.6)
+
+## A real fight from the tale of the tape to the last word. broadcast:<seed>
+func _broadcast(w: String) -> void:
+	var f := x.fighters[0]
+	x.sim = FightSim.new(f, x.fighters[1], x.sim.rounds, Game.corner_stats(), int(w), Game.org_named(f.booking.org).corner)
+	x.hud._sim = x.sim
+	x.start()
+	await x.finished
 
 func _start(_w: String) -> void:
 	await x._show({"type": "round_start", "round": 1, "dur": 2.0})
@@ -148,12 +190,12 @@ func _reel(part: String) -> void:
 			await x._takedown({"side": 0, "ok": true})
 			await x._ground_strikes({"side": 0, "seq": [{"move": "mount_punch_r", "res": "hit", "heavy": true}, {"move": "mount_elbow", "res": "block", "heavy": false}]})
 			await x._submission({"side": 0, "ok": true, "hold": "armbar"})
-			x.sim.result = {"method": "Submission", "hold": "armbar"}
+			x.sim.result = {"method": "Submission", "hold": "armbar", "winner": 0, "time": "4:05"}
 			x._show_tap(0)
 			await x.wait(2.4)
 		"3":
 			await _hit(1, [["jab", "miss"]])
 			await _hit(0, [["cross", "hit"], ["head_kick", "ko", 1]])
-			x.sim.result = {"method": "KO"}
+			x.sim.result = {"method": "KO", "winner": 0, "time": "1:12"}
 			x._show_stoppage(0)
 			await x.wait(1.9)

@@ -55,6 +55,25 @@ func _ready() -> void:
 	for part: String in ["tv_screen", "tape_1"]:
 		var m := office.find_child(part, true, false) as MeshInstance3D
 		if office.pick(gym.cam, gym.cam.unproject_position(m.global_transform * m.get_aabb().get_center())) != "scouting": bad.append(part + " does not open scouting")
+	for part: String in ["pills_bottle", "pills_cap", "kit_tape_roll", "ice_pack", "cash_tin", "cash_lid", "cash_bill_0", "mug_cup"]:
+		var m := office.find_child(part, true, false) as MeshInstance3D
+		var opens := "" if part.begins_with("mug") else ("money" if part.begins_with("cash") else "recovery")
+		var middle := gym.cam.unproject_position(m.global_transform * m.get_aabb().get_center())
+		if part == "kit_tape_roll": middle.y += 14      # its middle is a hole
+		if office.pick(gym.cam, middle) != opens: bad.append(part + " opens '%s'" % office.pick(gym.cam, middle))
+	for key: String in ["recovery", "money"]:
+		if not Rect2(0, 90, size.x, size.y - 210).has_point(office.tag_at(gym.cam, key)): bad.append(key + " tag under the HUD or off screen")
+	# the bills follow the cash
+	var cash_now := Game.cash
+	for want: Array in [[-300, 0], [0, 0], [499, 1], [500, 3], [4200, 6], [50000, 12]]:
+		Game.cash = want[0]
+		office.refresh()
+		var bills := range(12).filter(func(i: int) -> bool: return (office.find_child("cash_bill_%d" % i, true, false) as Node3D).visible).size()
+		if bills != want[1]: bad.append("$%d shows %d bundles" % [want[0], bills])
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out + "/office_cash_%d.png" % want[1])
+	Game.cash = cash_now
 	# the photos follow the team
 	Game.staff = []
 	office.refresh()

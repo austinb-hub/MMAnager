@@ -357,3 +357,29 @@ func _record() -> void:
 	Game.accept_offer(Game.offers[1])
 	main._fight_night(f)
 	await get_tree().create_timer(float(OS.get_cmdline_user_args()[2])).timeout
+
+## Offers with their risk, held open for the numbers, then the results screen after a decision.
+func _risk() -> void:
+	var f := _begin()
+	main.open_menu("phone")
+	await _frames(20)
+	await _snap("risk_offers")
+	var row: Node = main.menu.body.get_children().filter(func(c: Node) -> bool: return c is TileRow)[0]
+	row._on_held(true, 1)
+	await _frames(6)
+	await _snap("risk_numbers")
+	main.menu.close()
+	Game.accept_offer(Game.offers[2])
+	main.open_menu("phone")
+	await _frames(20)
+	await _snap("risk_booked")
+	main.menu.close()
+	var res := {}
+	for i in 60:
+		f.booking.opponent.camp_buffs = ["slick", "deep_tank"]
+		res = Game.make_fight(f).run_to_end()
+		if res.method == "Decision":
+			break
+	Screens.fight_result(main.layer, f, Game.finish_fight(f, res), func() -> void: pass)
+	await _frames(20)
+	await _snap("risk_result")

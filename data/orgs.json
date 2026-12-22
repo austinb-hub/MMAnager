@@ -1,6 +1,6 @@
 [
- {"tier": 0, "camp_fee": 0.6, "name": "County Amateurs", "win_bonus": 0, "purse": [250, 450], "rating": [30, 44], "wins": 0, "rounds": 3},
- {"tier": 1, "camp_fee": 2, "name": "Ironworks FC", "win_bonus": 1.0, "purse": [1400, 3200], "rating": [40, 58], "wins": 2, "rounds": 3},
- {"tier": 2, "camp_fee": 6, "name": "Northline Fighting", "win_bonus": 1.0, "purse": [7000, 15000], "rating": [56, 74], "wins": 6, "rounds": 3},
- {"tier": 3, "camp_fee": 25, "name": "Meridian", "win_bonus": 1.0, "purse": [40000, 120000], "rating": [72, 90], "wins": 11, "rounds": 5}
+ {"tier": 0, "camp_fee": 0.6, "name": "County Amateurs", "win_bonus": 0, "purse": [250, 450], "rating": [30, 44], "wins": 0, "rounds": 3, "id": "county", "buffs": [0, 1], "corner": {"iq": 5, "insp": 4, "med": 3}, "accent": "F2E6C8", "panel": "4A3C33", "mat": {"paper": "f0e3c4", "ink": "17120f", "second": "17120f"}},
+ {"tier": 1, "camp_fee": 2, "name": "Ironworks FC", "win_bonus": 1.0, "purse": [1400, 3200], "rating": [40, 58], "wins": 2, "rounds": 3, "id": "ironworks", "buffs": [1, 1], "corner": {"iq": 6, "insp": 6, "med": 4}, "accent": "FFC65C", "panel": "382C25", "mat": {"paper": "f0e3c4", "ink": "17120f", "second": "c4120f"}},
+ {"tier": 2, "camp_fee": 6, "name": "Northline Fighting", "win_bonus": 1.0, "purse": [7000, 15000], "rating": [56, 74], "wins": 6, "rounds": 3, "id": "northline", "buffs": [1, 2], "corner": {"iq": 8, "insp": 8, "med": 5}, "accent": "8FD6BE", "panel": "1F3B38", "mat": {"paper": "dfe6d6", "ink": "12322d", "second": "2f7f6a"}},
+ {"tier": 3, "camp_fee": 25, "name": "Meridian", "win_bonus": 1.0, "purse": [40000, 120000], "rating": [72, 90], "wins": 11, "rounds": 5, "id": "meridian", "buffs": [2, 3], "corner": {"iq": 11, "insp": 10, "med": 6}, "accent": "D6DBE2", "panel": "33363D", "mat": {"paper": "4a4c52", "ink": "d9dde3", "second": "9aa1ab"}}
 ]

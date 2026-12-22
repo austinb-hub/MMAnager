@@ -8,6 +8,7 @@ const SIDES := 10
 
 var env: Environment
 var title := false            ## set before adding to the scene
+var org := {}                 ## the promotion, from data/orgs.json. Set before adding too
 var crowd := Crowd.new()
 var _excite := 0.15
 var _target := 0.15
@@ -83,8 +84,11 @@ func _floor() -> void:
 			st.add_vertex(p)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://fight/canvas.gdshader")
-	mat.set_shader_parameter("art", preload("res://assets/textures/canvas.png"))
-	mat.set_shader_parameter("paper", Color("e9d9b2") if title else Crowd.PAPER)
+	var look: Dictionary = org.get("mat", Data.orgs[1].mat)
+	mat.set_shader_parameter("art", load("res://assets/textures/mats/%s.png" % org.get("id", "ironworks")))
+	mat.set_shader_parameter("paper", Color(String(look.paper)).darkened(0.05 if title else 0.0))
+	mat.set_shader_parameter("first", Color(String(look.ink)))
+	mat.set_shader_parameter("second", Color(String(look.second)))
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	m.material_override = mat
@@ -211,14 +215,13 @@ static func overlay(shader: Shader, order: int) -> MeshInstance3D:
 static func lines() -> MeshInstance3D:
 	return overlay(preload("res://fight/outline.gdshader"), 10)
 
-## Paper and press marks, under the interface.
-static func press_sheet(specks := 0.35) -> CanvasLayer:
+## Press misprint, under the interface.
+static func press_sheet() -> CanvasLayer:
 	var sheet := ColorRect.new()
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.material = ShaderMaterial.new()
 	(sheet.material as ShaderMaterial).shader = preload("res://fight/press.gdshader")
-	(sheet.material as ShaderMaterial).set_shader_parameter("specks", specks)
 	var under := CanvasLayer.new()
 	under.layer = -1
 	under.add_child(sheet)
