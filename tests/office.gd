@@ -27,6 +27,9 @@ func _ready() -> void:
 	var team := office.tag_at(gym.cam, "team")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(team): bad.append("corkboard tag under the HUD or off screen")
 	if office.pick(gym.cam, team + Vector2(0, 60)) != "team": bad.append("corkboard does not open the corner")
+	var phone := office.tag_at(gym.cam, "phone")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(phone): bad.append("phone tag under the HUD or off screen")
+	if office.pick(gym.cam, phone + Vector2(20, 30)) != "phone": bad.append("phone does not open")
 	# the photos follow the team
 	Game.staff = []
 	office.refresh()
@@ -54,15 +57,32 @@ func _ready() -> void:
 	if not _has(after, 8, WallCalendar.PEN): bad.append("calendar does not cross off yesterday")
 	if not _has(after, 24, WallCalendar.PEN): bad.append("calendar does not circle the fight")
 	if _has(after, 20, WallCalendar.PEN): bad.append("calendar marks an empty day")
+	# a call: the light blinks and the handset rattles, then lies still again until the next ring
+	var handset := office.find_child("phone_handset", true, false) as Node3D
+	var light := office.find_child("phone_light", true, false) as MeshInstance3D
+	if light.material_override: bad.append("phone light is on with nobody calling")
+	office.phone_ringing = true
+	var lifted := false
+	var blinked := false
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 1200:
+		await get_tree().process_frame
+		lifted = lifted or handset.rotation.x < -0.01
+		blinked = blinked or (light.material_override == null and Time.get_ticks_msec() - t > 300)
+	if not lifted: bad.append("handset does not rattle")
+	if not blinked or not light.material_override: bad.append("phone light does not blink")
+	if not is_zero_approx(handset.rotation.x): bad.append("handset does not settle")
 	await RenderingServer.frame_post_draw
 	var on := get_viewport().get_texture().get_image()
 	on.save_png(out + "/office.png")
 	# the desk lamp's pool prints the desk top in full; off, it is night like the rest
 	office.lamp_on = false
+	office.phone_ringing = false
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var off := get_viewport().get_texture().get_image()
 	off.save_png(out + "/office_lamp_off.png")
+	if light.material_override: bad.append("phone light stays on after the call")
 	var under := Vector2i(gym.cam.unproject_position(Vector3(-0.55, 0.76, -0.39)) * Vector2(on.get_size()) / size)
 	if on.get_pixelv(under).get_luminance() < off.get_pixelv(under).get_luminance() * 1.1: bad.append("lamp does not light the desk")
 	print("office ok" if bad.is_empty() else "office FAILED: %s" % ", ".join(bad))
