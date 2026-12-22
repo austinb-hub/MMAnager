@@ -8,7 +8,7 @@ const WINDOW_CAM := {"pos": Vector3(0.02, 1.70, 1.16), "look": Vector3(0.02, 1.0
 const SPOTS := {
 	"bag": {"at": Vector3(0.0, 0, -2.85), "yaw": PI / 2.0, "cam": Vector3(-0.95, 1.30, -0.75), "look": Vector3(0.22, 1.14, -2.85), "fov": 42.0},
 	"bag2": {"at": Vector3(-2.6, 0, -4.6), "yaw": PI / 2.0, "cam": Vector3(-3.4, 1.35, -2.5), "look": Vector3(-2.35, 1.12, -4.6), "fov": 42.0},
-	"run": {"at": Vector3(-3.6, 0.19, -3.0), "yaw": 0.6, "cam": Vector3(-1.75, 1.25, -1.15), "look": Vector3(-3.5, 1.02, -2.9), "fov": 42.0},
+	"run": {"at": Vector3(-3.6, 0.19, -3.0), "yaw": 0.6, "cam": Vector3(-0.75, 1.25, -3.75), "look": Vector3(-3.45, 1.08, -2.85), "fov": 42.0},
 	"spar": {"at": Vector3(2.45, 0.06, -4.6), "yaw": PI / 2.0, "cam": Vector3(1.75, 1.35, -1.75), "look": Vector3(3.0, 1.05, -4.6), "fov": 42.0},
 	"wrestle": {"at": Vector3(2.0, 0.06, -4.6), "yaw": PI / 2.0, "cam": Vector3(1.45, 1.35, -2.15), "look": Vector3(3.15, 0.55, -4.6), "fov": 42.0},
 	"rest": {"at": Vector3(-1.05, 0.0, -5.9), "yaw": PI / 2.0, "cam": Vector3(0.0, 1.35, -3.7), "look": Vector3(-1.15, 0.45, -5.9), "fov": 42.0},
@@ -23,7 +23,7 @@ var _people := {}                     ## fighter id -> {actor, clip}
 var _extra: Array[Node3D] = []
 var _seen_upgrades := []
 var _level := -1
-var _sun: SpotLight3D
+var _t := 0.0                     ## game time, so slow PCs still see whole clips
 
 func _ready() -> void:
 	cam = Camera3D.new()
@@ -36,6 +36,9 @@ func _ready() -> void:
 	_environment()
 	window_camera()
 	rebuild()
+
+func _process(delta: float) -> void:
+	_t += delta
 
 func window_camera() -> void:
 	cam.fov = WINDOW_CAM.fov
@@ -276,11 +279,19 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 	cam.fov = s.fov
 	cam.look_at_from_position(from, s.look)
 	cam.make_current()
+	var key := SpotLight3D.new()
+	key.light_color = Color("ffe2c0")
+	key.light_energy = 3.6
+	key.spot_angle = 38.0
+	key.spot_range = 7.0
+	add_child(key)
+	_extra.append(key)
+	key.look_at_from_position(from + Vector3(0.5, 1.5, 0.3), s.look)
 	var drift := create_tween()
 	var side := (Vector3(s.look) - from).cross(Vector3.UP).normalized()
 	drift.tween_method(func(k: float) -> void:
 		cam.look_at_from_position(from + side * k * 0.55 + (Vector3(s.look) - from) * k * 0.08, s.look), -0.5, 0.5, 5.4)
-	var end := Time.get_ticks_msec() + 5000
+	var end := _t + 5.0
 	match clip:
 		"spar":
 			await _film_spar(me, s, end, skip)
@@ -288,15 +299,17 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 			await _film_wrestle(me, s, end, skip)
 		"kicks":
 			me.position.x -= 0.24
-			while Time.get_ticks_msec() < end and not skip.call():
+			while _t < end and not skip.call():
 				for m in ["low_kick", "body_kick", "head_kick"]:
+					if _t >= end or skip.call():
+						break
 					me.play(m, 0.1)
 					await _tick(me.hit_time(m), skip)
 					Sfx.play("body", -9.0, randf_range(0.9, 1.1))
 					await _tick(me.length(m) - me.hit_time(m) + 0.12, skip)
 		"run":
 			me.play("run", 0.0)
-			while Time.get_ticks_msec() < end and not skip.call():
+			while _t < end and not skip.call():
 				await _tick(0.31, skip)
 				Sfx.play("block", -24.0, 0.6)
 		"rest", "ice":
@@ -306,11 +319,11 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 				me.rotation.y = 0.0
 			else:
 				me.position.y = 0.12
-			while Time.get_ticks_msec() < end - 1500 and not skip.call():
+			while _t < end - 1.5 and not skip.call():
 				await _tick(0.2, skip)
 		_:
 			me.play("bag_combo", 0.0)
-			while Time.get_ticks_msec() < end and not skip.call():
+			while _t < end and not skip.call():
 				var last := 0.0
 				for t in [0.17, 0.50, 0.88]:
 					await _tick(t - last, skip)
@@ -336,7 +349,7 @@ func _partner() -> Actor:
 	_extra.append(p)
 	return p
 
-func _film_spar(me: Actor, s: Dictionary, end: int, skip: Callable) -> void:
+func _film_spar(me: Actor, s: Dictionary, end: float, skip: Callable) -> void:
 	var p := _partner()
 	p.position = s.at + Vector3(1.08, 0, 0)
 	p.rotation.y = -PI / 2.0
@@ -344,7 +357,7 @@ func _film_spar(me: Actor, s: Dictionary, end: int, skip: Callable) -> void:
 	me.play("idle", 0.0)
 	var seq := [[0, "jab", "block"], [0, "cross", "hit_head"], [1, "jab", "slip"], [1, "low_kick", "check"], [0, "hook", "block"], [1, "cross", "block"], [0, "body_cross", "hit_body"]]
 	var i := 0
-	while Time.get_ticks_msec() < end and not skip.call():
+	while _t < end and not skip.call():
 		var e: Array = seq[i % seq.size()]
 		i += 1
 		var a: Actor = [me, p][e[0]]
@@ -359,11 +372,11 @@ func _film_spar(me: Actor, s: Dictionary, end: int, skip: Callable) -> void:
 			Sfx.play("block" if e[2] in ["block", "check"] else "hit_1", -12.0, randf_range(0.9, 1.1))
 		await _tick(0.42, skip)
 
-func _film_wrestle(me: Actor, s: Dictionary, end: int, skip: Callable) -> void:
+func _film_wrestle(me: Actor, s: Dictionary, end: float, skip: Callable) -> void:
 	var p := _partner()
 	p.position = s.at + Vector3(Fight.PAIR, 0, 0)
 	p.rotation.y = -PI / 2.0
-	while Time.get_ticks_msec() < end and not skip.call():
+	while _t < end and not skip.call():
 		me.play("takedown_att", 0.1)
 		p.play("takedown_def", 0.1)
 		await _tick(1.08, skip)

@@ -131,3 +131,64 @@ func _moments() -> void:
 	x._celebrate(0)
 	await _frames(16)
 	await _snap("m7_win")
+
+func _screens() -> void:
+	await _frames(14)
+	main._fade.color.a = 0.0
+	await _frames(1)
+	await _snap("s0_pick")
+	var f := _begin(6)
+	Game.accept_offer(Game.offers[1])
+	for c in ["spar", "run"]:
+		main.desk.visible = false
+		main.gym.film(f, c, func() -> bool: return false)
+		await _frames(9)
+		await _snap("s1_" + c)
+		await _frames(50)
+	main._refresh()
+	f.request = {"id": "birthday", "text": "It's Dana's birthday. Can I have the day off?", "hours": 8, "day": 0}
+	main._refresh()
+	await _frames(4)
+	await _snap("s2_ask")
+	f.request = {}
+	main._refresh()
+	Screens.report(main.layer, f, {"action": "spar", "gains": {"boxing": 2.1, "kicking": 1.0, "defence": 1.2}, "energy": -32.0, "health": -5.0, "mood": 1.0, "trust": 0.0, "notes": [{"text": "Breakthrough! It finally clicked.", "good": true}], "buff": "battle_tested", "auto": false}, func() -> void: pass)
+	await _frames(6)
+	await _snap("s3_report")
+	for c in main.layer.get_children(): c.queue_free()
+	var out2 := Game.finish_fight(f, Game.make_fight(f).run_to_end())
+	Screens.fight_result(main.layer, f, out2, func() -> void: pass)
+	await _frames(12)
+	await _snap("s4_result")
+	for c in main.layer.get_children(): c.queue_free()
+	Game.cash = 99999
+	for id in Data.upgrade_order:
+		Game.buy_upgrade(id)
+	Game.make_prospects(3)
+	Game.sign_prospect(1)
+	main._refresh()
+	await _frames(12)
+	await _snap("s5_big_gym")
+	for id in ["duda", "rosa", "cho", "amado"]: Game.hire(id)
+	main.open_menu("corner")
+	await _frames(12)
+	await _snap("s6_corner")
+	main.menu.close()
+
+func _clips() -> void:
+	var f := _begin(6)
+	main.desk.visible = false
+	for c in ["wrestle", "run", "rest"]:
+		var stop := [false]
+		main.gym.film(f, c, func() -> bool: return stop[0])
+		await _frames(13)
+		await _snap("c_" + c)
+		stop[0] = true
+		await _frames(6)
+
+## Use with --write-movie to record the start of a fight.
+func _record() -> void:
+	var f := _begin(6)
+	Game.accept_offer(Game.offers[1])
+	main._fight_night(f)
+	await get_tree().create_timer(float(OS.get_cmdline_user_args()[2])).timeout

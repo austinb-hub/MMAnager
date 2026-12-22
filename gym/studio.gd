@@ -32,7 +32,7 @@ func _setup(look: Dictionary, close: bool, clip: String) -> void:
 		_cam.fov = 24.0
 		_cam.look_at_from_position(Vector3(0.10, 1.60, 1.75), Vector3(0.05, 1.50, 0))
 	else:
-		_cam.fov = 27.0
+		_cam.fov = 27.0 if clip != "celebrate" else 33.0
 		_cam.look_at_from_position(Vector3(0.0, 1.10, 4.3), Vector3(0, 0.93, 0))
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR

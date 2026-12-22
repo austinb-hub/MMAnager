@@ -6,7 +6,7 @@ extends RefCounted
 static func prospects(parent: Control, on_pick: Callable, on_continue: Callable = Callable(), on_back: Callable = Callable()) -> Control:
 	var root := _backdrop(parent, 0.80)
 	var t := Slab.new(Kit.RED)
-	root.add_child(Kit.at(t, -60, 0, 980, 132))
+	root.add_child(Kit.at(t, -60, 0, 1120, 132))
 	t.add_child(Kit.at(Kit.label("Pick your fighter", 108, "title"), 112, 8))
 	if on_continue.is_valid():
 		var c := Slab.button("Continue last run", 38, Kit.GOLD, Kit.INK)
@@ -87,15 +87,15 @@ static func report(parent: Control, f: Fighter, r: Dictionary, done: Callable) -
 	if r.has("buff"):
 		lines.append(["Camp buff earned: %s" % Data.buffs[r.buff].name, Kit.GOLD])
 	var h := 104.0 + lines.size() * 38.0
-	var card := Slab.new(Color(Kit.INK, 0.95))
+	var card := Slab.new(Kit.INK)
 	card.shadow = 10.0
-	root.add_child(Kit.at(card, 60, 780 - h, 660, h))
+	root.add_child(Kit.at(card, 60, 748 - h, 660, h))
 	card.add_child(Kit.at(Kit.label(a.name, 56, "title", Kit.GOLD), h * Kit.SLANT + 24, 14))
 	var y := 82.0
 	for l in lines:
 		card.add_child(Kit.at(Kit.label(l[0], 27, "bold", l[1]), (h - y) * Kit.SLANT + 28, y))
 		y += 38.0
-	root.add_child(Kit.at(Kit.label("Tap to carry on", 24, "bold"), 74, 800))
+	root.add_child(Kit.at(Kit.label("Tap to carry on", 24, "bold"), 78, 764))
 	card.position.x = -700
 	card.create_tween().tween_property(card, "position:x", 60.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	Sfx.play("good" if not r.notes.any(func(n: Dictionary) -> bool: return not n.good) else "bad", -9.0)

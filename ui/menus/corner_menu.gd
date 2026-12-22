@@ -5,7 +5,8 @@ extends Menu
 func build() -> void:
 	var st := Game.corner_stats()
 	var x := 70.0
-	var w := 260.0
+	var n := Game.staff.size()
+	var w := minf(260.0, (1430.0 - 16.0 * (n - 1)) / maxf(1.0, n))
 	for i in Game.staff.size():
 		var id: String = Game.staff[i]
 		var s: Dictionary = Data.staff[id]
@@ -21,14 +22,14 @@ func build() -> void:
 		var bar := Slab.new(Kit.GOLD if on else Color(Kit.INK, 0.94))
 		var ink := Kit.INK if on else Kit.CREAM
 		t.add_child(Kit.at(bar, 0, 236, w + 380 * Kit.SLANT - 236 * Kit.SLANT, 144))
-		bar.add_child(Kit.at(Kit.label(String(s.name).split(" ")[-1], 38, "title", ink), 36, 8))
+		bar.add_child(Kit.at(Kit.label(String(s.name).split(" ")[-1], 38 if w > 210.0 else 29, "title", ink), 36, 8))
 		var yy := 54.0
-		for k in [["iq", "Fight IQ"], ["insp", "Inspiration"], ["med", "Medical"]]:
-			bar.add_child(Kit.at(Kit.label(k[1], 20, "bold", ink), 14 + (144 - yy) * Kit.SLANT, yy))
+		for k in [["iq", "Fight IQ", "IQ"], ["insp", "Inspiration", "Insp."], ["med", "Medical", "Med."]]:
+			bar.add_child(Kit.at(Kit.label(k[1] if w > 230.0 else k[2], 20, "bold", ink), 14 + (144 - yy) * Kit.SLANT, yy))
 			var d := Dots.new()
 			d.n = int(s[k[0]])
 			d.color = ink
-			bar.add_child(Kit.at(d, 138 + (144 - yy) * Kit.SLANT, yy + 5, 110, 16))
+			bar.add_child(Kit.at(d, w - 122 + (144 - yy) * Kit.SLANT, yy + 5, 110, 16))
 			yy += 28.0
 		t.pressed.connect(func() -> void:
 			if not on and Game.corner.size() >= Game.MAX_SEATS:
