@@ -130,6 +130,9 @@ Each mesh gets one material, named by its ink. Godot reads the name, not the col
   `print_f0e3c4_calendar`, the photos on the corkboard are `print_ffffff_photo_0` to `print_ffffff_photo_5`.
 - `glow_<hex>`: a part that gives light, flat ink with no shading, no night and no shadow, while the lamp is on.
   When the lamp is off it prints as an `ink_`. It casts no shadow. The lamp's inner shade and bulb use it.
+- `screen_<hex>_<key>`: a screen that gives its own light. It shows the texture `Office.prints[<key>]` like a
+  `print_`, but always lit: no shading, no night, no shadow, and the desk lamp changes nothing. The TV is
+  `screen_ffffff_tv`.
 
 `Office` replaces every material with `desk/office.gdshader`. That shader includes
 `fight/poster.gdshaderinc`, so the result is flat ink, one darker shade tone, then black. It tints
@@ -232,6 +235,14 @@ record change. The spot key is `training`.
 A `SubViewport` texture has no mipmaps, so small print on a sheet that lies flat turns to noise. `Office` therefore copies
 the drawn report into an `ImageTexture` with mipmaps (`Office._print_report`), one drawn frame after `refresh()`. The board
 is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones got dashed ink lines.
+
+## The TV and tapes
+
+The screen shows a still picture with its PLAY tag drawn in, `assets/ui/tv_screen.jpg` (cropped from
+`tools/art/desk_tv.png`), printed with mipmaps as `Office.prints["tv"]`. The game has no footage of opponents to play.
+Everything in the collection `tv`, the three tapes included, opens the spot `scouting`. The grille slats, the bezel
+and the tapes are thicker than on the poster, to keep their ink lines whole. The antenna's rods are
+1.9 cm thick for the same reason: at 1.1 cm the ink lines swallowed them and they printed black.
 
 ## The window
 
