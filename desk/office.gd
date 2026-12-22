@@ -3,10 +3,12 @@ extends Node3D
 ## The office in front of the gym window, in the same world as GymView: the window is a real hole.
 ## Loads every glb in assets/models/office as it is (they are exported in place). See docs/office_3d.md.
 
+signal rang                   ## the handset rattles: once when somebody calls, then every RING_GAP
+
 const DIR := "res://assets/models/office/"
 const LAYER := 2              ## render and physics layer of the office; only the office sun lights it
-const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
-const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
+const SUN := Vector3(0.50, -1.0, -0.42)    ## high, from the left behind the camera
+const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees
 const PHOTOS := 6            ## photos on the corkboard, photo_0 to photo_5
 const BILLS := {1: 1, 500: 3, 2000: 6, 6000: 12}    ## cash in dollars -> bundles in the tin from there up, cash_bill_0 to cash_bill_11
 const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
@@ -31,6 +33,7 @@ var _phone_lit: ShaderMaterial
 var _calendar: SubViewport
 var _sheets := {}            ## key -> SubViewport of a sheet that lies on the desk, copied into prints[key]
 var _printed := {}           ## key -> ShaderMaterial that prints it
+var _pinned := {}            ## photo number -> staff id on it
 var _lamp: SpotLight3D
 var _inks: Array[ShaderMaterial] = []
 
@@ -85,6 +88,7 @@ func _process(delta: float) -> void:
 	if phone_ringing:
 		if fmod(_rung, RING_GAP) < delta:
 			_rattle()
+			rang.emit()
 		_rung += delta
 
 ## The handset hinges on its back edge, where its origin is, and knocks in the cradle for 0.35 s.
@@ -117,7 +121,8 @@ func _pin_photos() -> void:
 	for i in PHOTOS:
 		var photo := find_child("photo_%d" % i, true, false) as Node3D
 		photo.visible = i < Game.corner.size()
-		if photo.visible:
+		if photo.visible and _pinned.get(i) != Game.corner[i]:      # a picture takes 5 ms, and refresh() is called a lot
+			_pinned[i] = Game.corner[i]
 			var pic := Kit.pic("staff_" + Game.corner[i]).get_image()
 			pic.generate_mipmaps()       # it hangs far away; without them the faces turn to noise
 			var key := "photo_%d" % i

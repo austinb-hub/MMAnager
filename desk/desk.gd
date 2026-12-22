@@ -1,7 +1,7 @@
 class_name Desk
 extends Control
-## The desk itself. A painted picture with a real hole for the window, so the live gym shows through.
-## Object positions come from desk/spots.json. The picture is made in Blender by tools/art/desk.py.
+## What lies flat over the 3D office: tags on the things you can open, the HUD, messages and buttons.
+## The things themselves are clicked in the scene, see Office.pick and docs/office_3d.md.
 
 signal opened(what: String)
 signal end_day
@@ -10,12 +10,14 @@ signal finish_day
 signal answered(yes: bool)
 signal pick_fighter
 
-const LABELS := {"training": "Train", "phone": "Phone", "cal": "", "recovery": "Life", "money": "Money", "scouting": "Scout", "team": "Corner", "gym": "Gym"}
-const CALENDAR := Rect2(148, 0, 284, 266)      ## the wall calendar in the picture
+const LABELS := {"training": "Train", "phone": "Phone", "recovery": "Life", "money": "Money", "scouting": "Scout", "team": "Corner", "gym": "Gym", "calendar": "Calendar"}
+const TAG_PX := 22
+const TAG_HEIGHT := 36.0          ## small enough to leave the things in view
+const NAME_TAG := Vector2(0, 112)     ## the fighter's own tag from the Train tag, clear of the report between them
 
-var _spots := {}
-var _wall: WallCalendar
-var _tags := {}
+var gym: GymView                  ## set before adding to the scene, with its office
+var _tags := {}                   ## Office spot -> Slab
+var _name_tag: Slab
 var _hud: Hud
 var _fight: Slab
 var _fight_n: Label
@@ -31,37 +33,19 @@ var _end: Slab
 var _play: Slab
 var _roster: Control
 var _toast_y := 0
-var _tv: ColorRect
-var _t := 0.0
 var _badge: Label
-var _ring := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://desk/spots.json"))
-	_spots = d
-	var img := TextureRect.new()
-	img.texture = preload("res://assets/ui/desk.png")
-	img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img.stretch_mode = TextureRect.STRETCH_SCALE
-	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	img.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(img)
-	_wall = WallCalendar.new()
-	add_child(_wall)
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_tv = ColorRect.new()
-	_tv.material = add
-	_tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tv: Array = _spots.areas.tv
-	add_child(Kit.at(_tv, tv[0], tv[1], tv[2], tv[3]))
-	_spots.areas["calendar"] = [CALENDAR.position.x, CALENDAR.position.y, CALENDAR.size.x, CALENDAR.size.y]
-	_spots["calendar"] = [150, 296]
-	for k in LABELS.keys() + ["calendar"]:
-		_make_spot(k)
+	var view := Control.new()      # under everything else, so it gets the clicks nothing flat has taken
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	view.gui_input.connect(_on_view_input.bind(view))
+	add_child(view)
+	for k in LABELS:
+		_make_tag(k)
+	_name_tag = _tag("Fighter", Kit.INK, "fighter")
+	gym.office.rang.connect(_shake_phone)
 	_make_bubble()
 	_make_tour()
 	_fight = Slab.new(Kit.RED)
@@ -92,39 +76,42 @@ func _ready() -> void:
 	add_child(Kit.at(_end, 868, 826, 196, 64))
 	_end.pressed.connect(func() -> void: end_day.emit())
 
-func _make_spot(k: String) -> void:
-	var r: Array = _spots.areas[k]
-	var b := Button.new()
-	b.flat = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for st in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	add_child(Kit.at(b, r[0], r[1], r[2], r[3]))
-	b.pressed.connect(func() -> void: _open(k))
-	var a: Array = _spots[k]
-	var t := Slab.button("Calendar" if k == "calendar" else (LABELS[k] if LABELS[k] != "" else "Fighter"), 29, Kit.RED if k == "training" else Kit.INK)
-	t.shadow = 6.0
+func _on_view_input(e: InputEvent, view: Control) -> void:
+	if not e is InputEventMouse:
+		return
+	var k := gym.office.pick(gym.cam, e.position)
+	view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if k != "" else Control.CURSOR_ARROW
+	if k != "" and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		Sfx.play("ui_tap", -8.0)
+		_open(k)
+
+func _tag(text: String, color: Color, what: String) -> Slab:
+	var t := Slab.button(text, TAG_PX, color)
+	t.custom_minimum_size.y = TAG_HEIGHT
+	t.size = t.custom_minimum_size
+	t.shadow = 4.0
 	add_child(t)
-	t.position = Vector2(a[0], a[1]) - t.size / 2.0
-	t.pressed.connect(func() -> void: _open(k))
+	t.pressed.connect(_open.bind(what))
+	return t
+
+func _make_tag(k: String) -> void:
+	var t := _tag(LABELS[k], Kit.RED if k == "training" else Kit.INK, k)
 	_tags[k] = t
 	if k == "phone":
 		var bd := Slab.new(Kit.CREAM)
 		_badge = Kit.label("3", 24, "title", Kit.RED)
 		_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bd.add_child(Kit.at(_badge, 0, 2, 38, 30))
-		t.add_child(Kit.at(bd, t.size.x - 20, -14, 40, 34))
+		t.add_child(Kit.at(bd, t.size.x - 16, -20, 40, 34))
 
 func _open(k: String) -> void:
-	Sfx.play("ui_tap", -8.0)
-	opened.emit({"training": "train", "recovery": "life", "cal": "fighter", "scouting": "scout", "team": "corner"}.get(k, k))
+	opened.emit({"training": "train", "recovery": "life", "scouting": "scout", "team": "corner"}.get(k, k))
 
 func _make_bubble() -> void:
 	_bubble = Control.new()
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.visible = false
-	add_child(Kit.at(_bubble, 498, 92))
+	add_child(Kit.at(_bubble, 476, 130))
 	var s := Slab.new(Kit.CREAM)
 	s.slant = 0.0
 	s.shadow = 5.0
@@ -145,7 +132,7 @@ func _make_bubble() -> void:
 func _make_tour() -> void:
 	_tour = Control.new()
 	_tour.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(Kit.at(_tour, 452, 60))
+	add_child(Kit.at(_tour, 268, 60))
 	var s := Slab.new(Kit.CREAM)
 	s.slant = 0.0
 	s.shadow = 5.0
@@ -179,13 +166,11 @@ func refresh() -> void:
 	if f == null:
 		return
 	_hud.refresh()
-	var name_tag: Slab = _tags.cal
-	name_tag.set_text(f.first_name)
+	_name_tag.set_text(f.first_name)
 	_bubble.visible = not f.request.is_empty()
 	if _bubble.visible:
 		_bubble_text.text = f.request.text
 		_no.visible = not f.request.get("required", false)
-	_wall.queue_redraw()
 	_tour.visible = Game.offers_tour() and not _bubble.visible
 	_tour_text.text = "%s says: “Let me run the week. Set it on the calendar, and I'll call you when something comes up.”" % Game.head_name()
 	_end.visible = not _bubble.visible and not f.day_over
@@ -196,6 +181,7 @@ func refresh() -> void:
 	if not f.invite.is_empty(): calls += 1
 	_badge.text = str(calls)
 	_badge.get_parent().visible = calls > 0
+	gym.office.phone_ringing = calls > 0
 	_date.visible = not f.dates.is_empty()
 	if _date.visible:
 		var ahead := int(f.dates[0].day) - Game.day()
@@ -226,7 +212,7 @@ func _draw_roster() -> void:
 	if Game.roster.size() < 2 and Game.roster_cap() < 2:
 		return
 	var x := 1586.0
-	var y := 300.0
+	var y := 436.0      # under the corkboard
 	for i in Game.roster.size():
 		var f := Game.roster[i]
 		var on := i == Game.selected
@@ -262,16 +248,25 @@ func toast(text: String, good: bool) -> void:
 		s.queue_free()
 		_toast_y = 0)
 
-func _process(delta: float) -> void:
-	_t += delta
-	_tv.color = Color(0.30, 0.38, 0.5, 1.0) * (0.10 + 0.05 * sin(_t * 9.0) + 0.03 * sin(_t * 23.0))
-	if visible and _badge.get_parent().visible:
-		_ring -= delta
-		if _ring <= 0.0:
-			_ring = 14.0
-			var p: Slab = _tags.phone
-			var tw := create_tween()
-			for i in 6:
-				tw.tween_property(p, "rotation", 0.05 if i % 2 == 0 else -0.05, 0.05)
-			tw.tween_property(p, "rotation", 0.0, 0.05)
-			Sfx.play("phone", -16.0)
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		gym.lean = (e.position / size * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
+
+## The tags stay on their things while the camera leans toward the cursor.
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	for k: String in _tags:
+		_tags[k].position = gym.office.tag_at(gym.cam, k) - _tags[k].size / 2.0
+		_tags[k].position.x = clampf(_tags[k].position.x, 6.0, size.x - _tags[k].size.x - 6.0)      # the side walls can lean out of the frame
+	_name_tag.position = _tags.training.position + _tags.training.size / 2.0 + NAME_TAG - _name_tag.size / 2.0
+
+## In step with the handset, which rattles in its cradle.
+func _shake_phone() -> void:
+	if not is_visible_in_tree():
+		return
+	var tw := create_tween()
+	for i in 6:
+		tw.tween_property(_tags.phone, "rotation", 0.05 if i % 2 == 0 else -0.05, 0.05)
+	tw.tween_property(_tags.phone, "rotation", 0.0, 0.05)
+	Sfx.play("phone", -16.0)

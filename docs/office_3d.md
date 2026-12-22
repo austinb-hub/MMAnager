@@ -1,23 +1,19 @@
 # The 3D office
 
-The office is being rebuilt as a real 3D scene, one item per thread. This file holds the rules every
-item thread follows: the camera and room first, then the pipeline (files, axes, materials, light,
-clickable spots). Items: shell (desk, walls, window, floor, ceiling), calendar, corkboard, lamp, phone,
-clipboard, gloves and tape, blueprint, TV and tapes, chair, small props.
+The office is a real 3D scene. The player sees it between menus, clips and fights, with the live gym behind
+its window. This file describes how it works and the rules for changing it or adding an item: the camera and room
+first, then how it is wired into the game, then the pipeline (files, axes, materials, light, clickable spots).
+Items: shell (desk, walls, window, floor, ceiling), calendar, corkboard, lamp, phone, clipboard, gloves and tape,
+blueprint, TV and tapes, chair, small props.
 
-Until the last thread, the game still shows the old poster (`assets/ui/desk.png`, `desk/spots.json`,
-`tools/art/desk.py`). The 3D office lives only in `tests/office.tscn`. A separate later
-thread switches `main.gd` over to it and deletes those three files.
+Some notes below compare an item with "the poster". That was the flat picture of the desk that the game used before.
 
 ## Camera and framing
 
-The old poster camera sat close over the desk and felt tight. The 3D office pulls back to show the
+The camera shows the
 room: the whole desk, a strip of floor, both side walls and a big window onto the gym.
 
-![Framing, with grey stand-ins for the room and the gym](office_3d_framing.png)
-
-The picture is a blockout. The poster props are real, but the floor, side walls, chair, side-wall props
-and the gym are rough stand-ins.
+![The office in the game](office_3d.png)
 
 ### Camera
 
@@ -27,35 +23,32 @@ and the gym are rough stand-ins.
 | Looks at | `(0, 0.5, 1.05)` | `(0, 1.05, -0.5)` |
 | Lens | 22 mm, 36 mm sensor | `fov = 49.4` (vertical), `keep_aspect = KEEP_HEIGHT` |
 
-In Godot this is `GymView.OFFICE_CAM`. `GymView.WINDOW_CAM` stays on the old poster camera while the game
-still shows the poster, so the gym keeps lining up with the painted window. The thread that switches the
-game to the 3D office points `GymView.cam` at `OFFICE_CAM` and deletes `WINDOW_CAM`.
+In Godot this is `GymView.OFFICE_CAM`. `GymView.window_camera()` puts `GymView.cam` there.
 
 Why these values:
 
-- 2.2 m back from the desk edge (it was 1.16 m) shows the room around the desk, so the shot no longer
-  feels cramped.
+- 2.2 m back from the desk edge shows the room around the desk, so the shot does not
+  feel cramped.
 - 1.95 m high looks down on the desk top, so the chair sits below the props instead of in front of them.
 - 22 mm is wide enough to show both side walls, without the stretched corners of a wider lens.
-- A fixed vertical FOV keeps the desk the same size on every screen. Wider screens show more side wall.
 
 ### The room
 
 | Part | Size and place (Blender) |
 |------|--------------------------|
 | Side walls | x = -1.8 and x = 1.8, from the back wall to past the camera |
-| Back wall | x -1.8 to 1.8, face at y = 0.98 (trim the old 6 m wall) |
+| Back wall | x -1.8 to 1.8, face at y = 0.98 |
 | Window hole | x -1.3 to 1.3, z 1.10 to 2.15, one thin mullion at x = 0 |
 | Floor | z = 0, whole room |
 | Ceiling | z = 3.02, modelled but out of frame |
 
 Nothing behind the camera is modelled. The room is 3.6 m wide so that the side walls show. At 4.4 m
-or more they fall out of frame. The window fills most of the back wall because the wall props moved to
+or more they fall out of frame. The window fills most of the back wall because the wall props hang on
 the side walls.
 
 ### What goes where
 
-- Desk and desk props: where `desk()` in `tools/art/desk.py` puts them.
+- Desk props: where they stand in `tools/art/office.blend`.
 - Lamp: on the desk, in front of the glass.
 - Calendar: left side wall, y 0.22 to 0.74, z 1.34 to 1.97. Nearer the camera than y 0.2, a side wall is cut
   by the edge of a 16:9 frame.
@@ -66,26 +59,41 @@ the side walls.
 
 ### Screen safe areas
 
-The design frame is 1920x1080. The HUD covers the top 90 px (date and fight chips) and the bottom 120 px
-(roster). Keep every clickable item and its tag between them. In this shot the top band is wall and
+The game's canvas is 1600x900 and always 16:9. The HUD covers the bottom 84 px. On the left, the fight chip and the date
+chip cover x 0 to 300, y 436 to 592, below the calendar. On the right, the roster covers x 1336 to 1586 from y 436 down, below the
+corkboard, once the gym can hold two fighters. The checks in `tests/office.gd` also keep the top 90 px and the bottom 120 px free. Keep every clickable item and its tag between them. In this shot the top band is wall and
 window frame, and the bottom band is floor and chair, so nothing is lost under the HUD.
 
 ### Camera movement
 
-- Mouse parallax only. The camera turns up to about 2 degrees and slides up to about 3 cm toward the
-  cursor, eased. Picking still casts from the live camera, and tags follow `Office.tag_at`, so clicks
-  stay correct while it moves.
+- Mouse parallax only. The camera turns up to 2 degrees and slides up to 3 cm toward the
+  cursor, eased (`GymView.LEAN_TURN`, `LEAN_SLIDE`). `Desk` sets `GymView.lean` from the cursor. Picking casts from the
+  live camera, and tags follow `Office.tag_at`, so clicks stay correct while it moves. Leaning right takes the edge of the
+  calendar out of the frame; its tag stops at the edge of the screen.
 - No zoom when an item is clicked. Panels open over the shot as they do now. Each zoom would add a wait
   to every click and need a close-up camera per item.
-- Turning to face a side wall is decided after the side-wall props are modelled, only if they are hard
-  to read from this shot.
-- The parallax is built by the thread that switches the game to the 3D office.
 
 ### The gym through the window
 
-The window now shows about three times more gym than the poster did. When the gym is first seen
-through `OFFICE_CAM`, check the edges and the far wall, and fill anything bare. The clip cameras
-(`GymView.SPOTS`) do not change.
+The sign on the far wall is sized so that all of it shows through the window. It stands just in front of the
+mirrors, which would cover its first letters. When something in the gym moves, look at it through the window too.
+
+## In the game
+
+`main.gd` makes the `GymView` and calls `GymView.add_office()`, which puts an `Office` in the gym's world. Tests that
+only need the gym leave it out. `Desk` is the flat layer on top: tags, HUD, fight and date chips, roster, speech bubbles,
+messages and the End day buttons.
+
+- `Desk` has a full-screen control under all its other parts. A click that nothing flat has taken goes to `Office.pick()`.
+  The cursor turns into a hand over anything that opens.
+- The tags are placed every frame from `Office.tag_at()`. The keys and words are in `Desk.LABELS`. They are small, so that they
+  do not hide the things they name.
+- The current fighter's own tag opens his page. It has no thing in the scene. It hangs below the clipboard, `Desk.NAME_TAG`
+  from the Train tag.
+- `main._refresh()` runs on every `Game.changed` and after every action. It calls `Office.refresh()`, which redraws the
+  calendar, report, blueprint, photos and cash. Nothing else has to call it.
+- `GymView.film()` hides the office, because the clip cameras stand where the desk is. `window_camera()` shows it again.
+- During a fight the gym and the office are out of the scene tree.
 
 ## Files
 
@@ -95,7 +103,9 @@ through `OFFICE_CAM`, check the edges and the far wall, and fill anything bare. 
 | Export script | `tools/art/office_export.py` |
 | Exported models | `assets/models/office/<collection>.glb`, one per collection |
 | Godot host | `desk/office.gd` (`Office`), `desk/office.gdshader` |
-| Check and picture | `tests/office.tscn` |
+| Flat layer on top | `desk/desk.gd` (`Desk`) |
+| Check of the scene, with pictures | `tests/office.tscn` |
+| Check of the real game, with real clicks | `tests/desk.tscn` (set APPDATA to a temp folder first, it saves the game) |
 
 Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_handset`.
 
@@ -104,11 +114,9 @@ Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_h
 - Metres. Blender Z-up exports to glTF Y-up: Blender `(x, y, z)` is Godot `(x, z, -y)`. Blender +Y goes
   into the room, towards the gym.
 - One shared frame for the office and the gym. Nothing is re-centred. Every object stays at its real
-  place, and every glb drops in at the origin. Use the room table above. Desk props keep their places
-  from `desk()` in `tools/art/desk.py`.
+  place, and every glb drops in at the origin. Use the room table above.
 - The desk is a straight steel tanker desk, aged green with a brown top, centred under the window and
-  against the back wall. Top: x -1.15 to 1.15, y -0.15 to 0.975, surface at z = 0.76 (props stand there,
-  as in `desk.py`). Drawers face the camera (the manager's side), with the kneehole between the cabinets at
+  against the back wall. Top: x -1.15 to 1.15, y -0.15 to 0.975, surface at z = 0.76 (props stand there). Drawers face the camera (the manager's side), with the kneehole between the cabinets at
   x -0.635 to 0.635.
 - A baseboard 0.14 high and 2.5 cm deep runs along the back and side walls.
 - Parts of one object should touch or stand at least 1 cm apart. The ink lines turn thinner gaps and steps
@@ -137,12 +145,11 @@ Each mesh gets one material, named by its ink. Godot reads the name, not the col
 `Office` replaces every material with `desk/office.gdshader`. That shader includes
 `fight/poster.gdshaderinc`, so the result is flat ink, one darker shade tone, then black. It tints
 everything to night, except in the desk lamp's pool (see "The lamp" below). Don't use textures unless the item
-truly needs a printed picture (photos, the TV screen). Keep the inks from `tools/art/desk.py`.
+truly needs a printed picture (photos, the TV screen). Reuse the inks already in `office.blend`.
 
 ## Light
 
-- The office is on render layer 2 (`Office.LAYER`). It has its own sun, in the same direction as the old
-  poster sun. That sun lights only layer 2.
+- The office is on render layer 2 (`Office.LAYER`). It has its own sun. That sun lights only layer 2.
 - The gym sun leaves out layer 2. So the office walls do not shade the gym, and the gym sun does not
   light the office.
 - Ink lines and the misprint come from the gym's passes (`Arena.lines`, `Arena.press_sheet`), which cover
@@ -180,8 +187,6 @@ those shadows.
 
 ## Clickable spots
 
-These replace `desk/spots.json`.
-
 - In Blender, add an empty named `spot_<key>` (key as in `Desk.LABELS`: `phone`, `training`, `money`,
   ...). Put it where the item's tag pins.
 - Parent the item's meshes to that empty. They become its click target. A mesh named `hit_<anything>`
@@ -198,9 +203,9 @@ These replace `desk/spots.json`.
 
 ## The calendar
 
-`WallCalendar` draws both the poster page and the 3D page. For 3D it draws into a `SubViewport`
+`WallCalendar` draws the page into a `SubViewport`
 (`WallCalendar.page_viewport()`), and `Office.prints["calendar"]` is that picture. It draws once, not every
-frame, so call `Office.refresh()` when the days change (where `Desk` now redraws its calendar). The size of the
+frame, so call `Office.refresh()` when the days change. The size of the
 picture, `WallCalendar.SHEET`, has the same shape as the mesh `calendar_page`. The spot key is `calendar`.
 
 ## The corkboard
@@ -223,9 +228,8 @@ The spot key is `phone`. `Office.phone_ringing` (default off) says that somebody
 - The handset knocks in its cradle for 0.35 s, at once and then every 14 s (`Office.RING_GAP`). The origin of
   `phone_handset` is on its back edge, which is the hinge.
 
-Nothing in the game sets it yet. The thread that switches the game to the 3D office sets it where `Desk` counts the
-calls for its badge (`calls > 0`: fight offers and `Fighter.invite` look the same), and moves the 14 s timer, the tag
-shake and `Sfx.play("phone")` in `Desk._process` onto the rattle, so that they stay in step.
+`Desk.refresh()` sets it where it counts the calls for the badge (fight offers and `Fighter.invite` look the same). With every
+rattle `Office` emits `rang`, and `Desk` then shakes the phone's tag and plays the ring, so that they stay in step.
 
 ## The clipboard
 

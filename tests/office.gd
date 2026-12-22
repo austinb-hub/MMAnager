@@ -8,10 +8,8 @@ func _ready() -> void:
 	add_child(gym)
 	Game.new_run(5)       # nothing here may call save_run(), it would overwrite the real save
 	var f := Game.sign_prospect(0)
-	var office := Office.new()
-	add_child(office)
-	gym.cam.fov = GymView.OFFICE_CAM.fov
-	gym.cam.look_at_from_position(GymView.OFFICE_CAM.pos, GymView.OFFICE_CAM.look)
+	gym.add_office()
+	var office := gym.office
 	for i in 4:
 		await get_tree().physics_frame
 	var size := get_viewport().get_visible_rect().size

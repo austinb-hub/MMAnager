@@ -15,9 +15,11 @@ var _fade: ColorRect
 func _ready() -> void:
 	gym = GymView.new()
 	add_child(gym)
+	gym.add_office()
 	ui = CanvasLayer.new()
 	add_child(ui)
 	desk = Desk.new()
+	desk.gym = gym
 	ui.add_child(desk)
 	desk.opened.connect(open_menu)
 	desk.pick_fighter.connect(_sign_another)
@@ -64,6 +66,7 @@ func _refresh() -> void:
 	if fight == null and not _filming:
 		gym.rebuild()
 		gym.update_people()
+		gym.office.refresh()
 
 func _new_run_screen() -> void:
 	_reports.clear()

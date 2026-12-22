@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled;
 // The office: one flat ink, shaded like everything else, at night. Under the desk lamp the inks print in
 // full, never black, and fade back to night towards the edge of the pool (docs/office_3d.md).
-// A second ink in stretched blots along x gives wood grain, as tools/art/desk.py did.
+// A second ink in stretched blots along x gives wood grain.
 #define OWN_LIGHT
 #include "res://fight/poster.gdshaderinc"
 uniform vec3 color : source_color = vec3(0.5);

@@ -3,9 +3,10 @@ extends Node3D
 ## The gym seen through the office window. Upgrades appear here as you buy them,
 ## fighters do what they are really doing, and clips are filmed here.
 
-const WINDOW_CAM := {"pos": Vector3(0.02, 1.70, 1.16), "look": Vector3(0.02, 1.045, -0.62), "fov": 43.3}
-## The camera of the 3D office (docs/office_3d.md). It replaces WINDOW_CAM when the poster goes.
+## Where the manager sits, see docs/office_3d.md.
 const OFFICE_CAM := {"pos": Vector3(0.0, 1.95, 2.2), "look": Vector3(0.0, 1.05, -0.5), "fov": 49.4}
+const LEAN_TURN := 2.0       ## degrees the office camera turns toward the cursor at the edge of the screen
+const LEAN_SLIDE := 0.03     ## metres it slides that way
 ## Where each station is, where the fighter stands, and which way he faces.
 const SPOTS := {
 	"bag": {"at": Vector3(0.0, 0, -2.85), "yaw": PI / 2.0, "cam": Vector3(-0.95, 1.40, -0.75), "look": Vector3(0.30, 1.22, -2.85), "fov": 38.0},
@@ -24,6 +25,10 @@ const PUNCHES := [["jab", "cross"], ["jab", "cross", "hook"], ["jab", "jab", "cr
 const KICKS := [["body_kick"], ["jab", "cross", "body_kick"], ["front_kick"], ["head_kick"]]
 
 var cam: Camera3D
+var office: Office                    ## in front of the window, see add_office. Tests that only want the gym leave it out
+var lean := Vector2.ZERO              ## where the cursor is, -1 to 1 from the middle of the screen
+var _leaned := Vector2.ZERO           ## how far the camera has followed it
+var _filming := false
 var _props: Node3D
 var _lights: Node3D
 var _people := {}                     ## fighter id -> {actor, clip}
@@ -48,13 +53,29 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if not _filming:
+		_leaned = _leaned.lerp(lean, 1.0 - exp(-delta * 4.0))
+		_aim_office()
 	for spot in _workers:
 		_work(_workers[spot], _bags[spot], delta)
 
+func add_office() -> void:
+	office = Office.new()
+	add_child(office)
+
 func window_camera() -> void:
-	cam.fov = WINDOW_CAM.fov
-	cam.look_at_from_position(WINDOW_CAM.pos, WINDOW_CAM.look)
+	_filming = false
+	if office:
+		office.visible = true
+	cam.fov = OFFICE_CAM.fov
+	_aim_office()
 	cam.make_current()
+
+func _aim_office() -> void:
+	cam.look_at_from_position(OFFICE_CAM.pos, OFFICE_CAM.look)
+	cam.translate_object_local(Vector3(_leaned.x, -_leaned.y, 0) * LEAN_SLIDE)
+	cam.rotate_y(deg_to_rad(-_leaned.x * LEAN_TURN))
+	cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(-_leaned.y * LEAN_TURN))
 
 # ------------------------------------------------------------------ building
 
@@ -98,8 +119,8 @@ func _room() -> void:
 	sign_text.text = "TOLLIVER'S GYM"
 	sign_text.font = Kit.font("title")
 	sign_text.font_size = 300
-	sign_text.pixel_size = 0.0040
-	sign_text.position = Vector3(0, 2.25, -7.17)
+	sign_text.pixel_size = 0.0029
+	sign_text.position = Vector3(0, 2.13, -7.0)      # all of it shows through the office window, in front of the mirrors
 	sign_text.name = "Sign"
 	add_child(sign_text)
 
@@ -315,6 +336,9 @@ func _stand(a: Actor, middle: Vector3, distance: float, k: float) -> void:
 
 ## Films about three seconds of the action. Returns early when skipped.
 func film(f: Fighter, clip: String, skip: Callable) -> void:
+	_filming = true
+	if office:
+		office.visible = false        # the clip cameras stand where the desk is
 	for p in _people.values():
 		p.actor.visible = false
 	for id in _workers.keys():
