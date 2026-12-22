@@ -158,6 +158,30 @@ func _ko() -> void:
 	await _frames(30)
 	await _snap("k8_win")
 
+## Every frame of a short exchange that ends in a knockout, for making a video.
+func _reel() -> void:
+	var f := _begin(6)
+	Game.accept_offer(Game.offers[1])
+	main.desk.visible = false
+	main.remove_child(main.gym)
+	var sim := Game.make_fight(f)
+	var x := Fight.new()
+	add_child(x)
+	x.setup(f, f.booking.opponent, sim, f.booking)
+	x.gap = 1.3
+	x._cam_mode = "side"
+	x.hud.visible = false
+	await _frames(6)
+	var acts := {4: [0, "jab", "hit", false, "cross", "hit", true], 34: [1, "low_kick", "block", false, "hook", "miss", false], 66: [0, "body_kick", "hit", false], 96: [0, "head_kick", "ko", true]}
+	for i in 132:
+		if acts.has(i):
+			var a: Array = acts[i]
+			var seq := []
+			for k in range(1, a.size(), 3):
+				seq.append({"move": a[k], "res": a[k + 1], "heavy": a[k + 2]})
+			x._strikes({"side": a[0], "seq": seq})
+		await _snap("r%03d" % i)
+
 func _screens() -> void:
 	await _frames(14)
 	main._fade.color.a = 0.0
