@@ -221,6 +221,18 @@ Nothing in the game sets it yet. The thread that switches the game to the 3D off
 calls for its badge (`calls > 0`: fight offers and `Fighter.invite` look the same), and moves the 14 s timer, the tag
 shake and `Sfx.play("phone")` in `Desk._process` onto the rattle, so that they stay in step.
 
+## The clipboard
+
+The sheet is the report on `Game.current()`: name, record, and bars for boxing, wrestling, cardio and chin. Fighters
+have no photo, so the portrait is a silhouette, and the handwriting says nothing. With nobody signed it says
+"NO FIGHTER", with empty bars and no handwriting. `FighterReport` draws it into a `SubViewport`, and the mesh
+`clipboard_sheet` prints it as `print_f0e3c4_report`. Call `Office.refresh()` when the current fighter, his stats or his
+record change. The spot key is `training`.
+
+A `SubViewport` texture has no mipmaps, so small print on a sheet that lies flat turns to noise. `Office` therefore copies
+the drawn report into an `ImageTexture` with mipmaps (`Office._print_report`), one drawn frame after `refresh()`. The board
+is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones got dashed ink lines.
+
 ## The window
 
 The office and the gym are one 3D world, seen by one camera (`GymView.cam`). The window is a real hole

@@ -30,6 +30,9 @@ func _ready() -> void:
 	var phone := office.tag_at(gym.cam, "phone")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(phone): bad.append("phone tag under the HUD or off screen")
 	if office.pick(gym.cam, phone + Vector2(20, 30)) != "phone": bad.append("phone does not open")
+	var training := office.tag_at(gym.cam, "training")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(training): bad.append("clipboard tag under the HUD or off screen")
+	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(-0.03, 0.77, -0.10))) != "training": bad.append("clipboard does not open training")
 	# the photos follow the team
 	Game.staff = []
 	office.refresh()
@@ -57,6 +60,20 @@ func _ready() -> void:
 	if not _has(after, 8, WallCalendar.PEN): bad.append("calendar does not cross off yesterday")
 	if not _has(after, 24, WallCalendar.PEN): bad.append("calendar does not circle the fight")
 	if _has(after, 20, WallCalendar.PEN): bad.append("calendar marks an empty day")
+	# the report follows the fighter: a full bar, an empty one, and nothing filled in when there is nobody
+	f.stats.boxing = 100.0
+	f.stats.chin = 0.0
+	if not await _bar_ends_red(office, 0): bad.append("report does not show a full boxing bar")
+	if await _bar_ends_red(office, 3): bad.append("report fills the chin bar of a fighter with none")
+	var team_now := Game.roster
+	Game.roster = []
+	if await _bar_ends_red(office, 0): bad.append("report shows stats with no fighter")
+	(office.prints.report.get_image() as Image).save_png(out + "/report_nobody.png")
+	Game.roster = team_now
+	f.stats.boxing = 62.0
+	f.stats.chin = 71.0
+	await _bar_ends_red(office, 0)
+	(office.prints.report.get_image() as Image).save_png(out + "/report.png")
 	# a call: the light blinks and the handset rattles, then lies still again until the next ring
 	var handset := office.find_child("phone_handset", true, false) as Node3D
 	var light := office.find_child("phone_light", true, false) as MeshInstance3D
@@ -90,6 +107,14 @@ func _ready() -> void:
 
 func _photos(office: Office) -> int:
 	return range(Office.PHOTOS).filter(func(i: int) -> bool: return (office.find_child("photo_%d" % i, true, false) as Node3D).visible).size()
+
+## Draws the report again and looks at the right end of a stat's bar.
+func _bar_ends_red(office: Office, i: int) -> bool:
+	office.refresh()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var at := FighterReport.BARS.position + Vector2(FighterReport.BARS.size.x - 6, i * FighterReport.ROW + FighterReport.BARS.size.y / 2)
+	return (office.prints.report.get_image() as Image).get_pixelv(Vector2i(at)).is_equal_approx(FighterReport.RED)
 
 ## Is this colour printed in a day's square? Only while the page starts at day 0.
 func _has(page: Image, d: int, color: Color) -> bool:
