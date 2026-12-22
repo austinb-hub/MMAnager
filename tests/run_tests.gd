@@ -166,16 +166,39 @@ func _test_special() -> void:
 	var trust: float = f.trust
 	G.decline(f)
 	check(f.trust < trust and f.left() == 100, "saying no costs trust, not time")
-	G.accept_offer(G.offers[0])
-	f.booking.tier = 1
-	f.booking.day = G.day() + 2
-	check(G._morning_request(f).id == "press_conference", "press conference in fight week")
-	f.request = G._morning_request(f)
-	G.decline(f)
-	check(not f.request.is_empty(), "and it cannot be refused")
+	f.dates = []
 	f.request = {}
-	f.booking.day = G.day() + 1
+	f.invite = G._make_event(f, "podcast", G.day() + 2)
+	G.answer_invite(f, true)
+	check(f.invite.is_empty() and f.dates.size() == 1 and f.left() == 100, "saying yes on the phone only fills the diary")
 	G.end_day(f)
+	f.request = {}
+	G.end_day(f)
+	check(f.request.get("id") == "podcast" and f.dates.is_empty(), "and the day comes round")
+	G.decline(f)
+	check(not f.request.is_empty(), "a promise cannot be broken")
+	f.request = {}
+	f.last_event = G.day()
+	f.invite = G._make_event(f, "paper", G.day() + 2)
+	G.end_day(f)
+	check(f.invite.is_empty(), "an ignored call lapses the day before")
+	f.dates = [G._make_event(f, "paper", G.day() + 7)]
+	var o: Dictionary = G.offers.filter(func(x: Dictionary) -> bool: return x.fighter == f.id)[0]
+	o.tier = 1
+	o.day = G.day() + 8
+	G.accept_offer(o)
+	check(f.dates.size() == 1 and f.dates[0].id == "press_conference" and f.dates[0].day == o.day - 2, "a pro fight books its press conference and clears the days before it")
+	f.dates = []
+	f.sharp = 80.0
+	f.request = {}
+	o.day = G.day() + 3
+	G.end_day(f)
+	check(f.sharp < 80.0, "rest costs sharpness")
+	f.sharp = 80.0
+	for i in 2:
+		f.request = {}
+		G.end_day(f)
+	check(f.sharp == 80.0, "but not in the last two days before a fight")
 	check(G.due_fighter() == f and G.blocked(f, "boxing") == "Fight night", "fight day goes straight to the fight")
 
 func _test_corner() -> void:
@@ -241,11 +264,13 @@ func _test_save() -> void:
 	G.hire_camp(f, "marsh")
 	G.start_action(f, "kicking")
 	f.request = G._make_event(f, "podcast")
+	f.dates = [G._make_event(f, "paper", G.day() + 3)]
 	var snap := [G.head, f.camp, f.left(), f.picks, G.day(), G.cash, f.full_name(), f.booking.opponent.full_name(), snappedf(f.stats.boxing, 0.01)]
 	G.save_run()
 	check(G.load_run(), "loads")
 	f = G.current()
 	check(G.event_questions(f.request).size() == 3, "a waiting question survives")
+	check(int(f.dates[0].day) == G.day() + 3 and G.event_questions(f.dates[0]).size() == 3, "and so does the diary")
 	check(snap == [G.head, f.camp, f.left(), f.picks, G.day(), G.cash, f.full_name(), f.booking.opponent.full_name(), snappedf(f.stats.boxing, 0.01)], "comes back the same")
 	check(G.make_fight(f).run_to_end().has("winner"), "saved fight still works")
 
@@ -269,6 +294,8 @@ func _test_long_run() -> void:
 				asked += 1
 				G.take_special_day(f, G.event_questions(f.request).map(func(q: Dictionary) -> Dictionary: return q.answers[steps % 3]) if f.request.kind != "dayoff" else [])
 				continue
+			if not f.invite.is_empty():
+				G.answer_invite(f, true)
 			if f.booking.is_empty() and f.health > 70.0 and not G.offers.is_empty():
 				G.accept_offer(G.offers[0])
 				for id in ["duda", "hank", "cho"].slice(0, 1 if int(f.booking.tier) == 0 else 3):

@@ -397,7 +397,8 @@ func _sleep(f: Fighter) -> void:
 	f.health = clampf(f.health + 4.0 * [0.5, 1.0, 1.4, 1.8][n], 1.0, 100.0)
 	var trained := f.picks.any(func(x: String) -> bool: return Data.actions[x].menu == "train")
 	f.idle_days = 0 if trained else f.idle_days + 1
-	f.sharp = maxf(0.0, f.sharp - (3.0 if f.idle_days < 2 else 6.0))
+	if not days_to_fight(f) in [1, 2]:       # easing off just before a fight costs nothing
+		f.sharp = maxf(0.0, f.sharp - (3.0 if f.idle_days < 2 else 6.0))
 	f.mood = clampf(f.mood + (60.0 - f.mood) * 0.05 + _mood_bonus(), 0.0, 100.0)
 	if roster.size() > 1 and not f.auto and f.idle_days > 3:
 		change_trust(f, -3.0)
@@ -423,6 +424,7 @@ func _new_day() -> void:
 		if f.food == "cook" and f.meals < 1 and not f.auto:
 			message.emit("%s's fridge is empty" % f.first_name, false)
 		f.request = _morning_request(f)
+		_ring(f)
 	if posmod(today, 7) == 0:
 		_weekly_bills()
 	if posmod(today, 3) == 0:
@@ -437,33 +439,64 @@ func _new_day() -> void:
 
 # ------------------------------------------------------------------ special days
 
+## What he needs answered this morning: a day you agreed to, or a day off he would like.
 func _morning_request(f: Fighter) -> Dictionary:
-	var d := days_to_fight(f)
-	if d == 0:
-		return {}
-	if d == 2 and int(f.booking.tier) >= 1:
-		return _make_event(f, "press_conference")
-	if today < 3 or d == 1 or today - f.last_event < 4:
+	for e in f.dates:
+		if int(e.day) <= today:
+			f.dates.erase(e)
+			e.text = "%s today. It's in the diary." % e.name
+			e.required = true
+			return e
+	if today < 3 or days_to_fight(f) in [0, 1] or today - f.last_event < 4:
 		return {}
 	if rng.randf() < 0.05 * f.trait_mult("asks") * (1.6 if f.mood < 45.0 else 1.0):
 		var r: Array = Data.people.requests
 		return {"kind": "dayoff", "name": "Day off", "text": r[rng.randi() % r.size()].text}
+	return {}
+
+## Press and sponsors call a few days ahead. A call you ignore lapses the day before.
+func _ring(f: Fighter) -> void:
+	if not f.invite.is_empty():
+		if int(f.invite.day) - today <= 1:
+			f.invite = {}
+			f.last_event = today
+		return
+	if today < 3 or today - f.last_event < 4 or f.dates.any(func(e: Dictionary) -> bool: return e.id != "press_conference"):
+		return
+	var when := today + rng.randi_range(2, 4)
+	if not f.booking.is_empty() and when > int(f.booking.day) - 3:
+		return
 	if rng.randf() < 0.08 + 0.10 * f.fame():
 		var bag := []
 		for id in Data.events:
 			for i in int(Data.events[id].chance):
 				bag.append(id)
-		return _make_event(f, bag[rng.randi() % bag.size()])
-	return {}
+		f.invite = _make_event(f, bag[rng.randi() % bag.size()], when)
+		message.emit("The phone is ringing for %s: %s" % [f.first_name, String(f.invite.name).to_lower()], true)
 
-func _make_event(f: Fighter, id: String) -> Dictionary:
+func answer_invite(f: Fighter, yes: bool) -> void:
+	if f.invite.is_empty():
+		return
+	if yes:
+		_add_date(f, f.invite)
+	else:
+		f.last_event = today
+	f.invite = {}
+	save_run()
+	changed.emit()
+
+func _add_date(f: Fighter, e: Dictionary) -> void:
+	f.dates.append(e)
+	f.dates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.day) < int(b.day))
+
+func _make_event(f: Fighter, id: String, when := today) -> Dictionary:
 	var e: Dictionary = Data.events[id]
 	var pay_day := int(snappedf(float(e.get("cash", 0)) * (1.0 + 7.0 * f.fame()), 10.0))
 	var pool: Array = range(Data.questions[e.questions].size())
 	var picked := []
 	for i in 3:
 		picked.append(pool.pop_at(rng.randi() % pool.size()))
-	return {"kind": e.kind, "id": id, "name": e.name, "text": String(e.text) % ("$%d" % pay_day) if pay_day > 0 else e.text, "cash": pay_day, "required": e.get("required", false), "questions": picked}
+	return {"kind": e.kind, "id": id, "name": e.name, "day": when, "text": e.text, "cash": pay_day, "required": e.get("required", false), "questions": picked}
 
 ## The three questions of a special day, ready to show.
 func event_questions(r: Dictionary) -> Array:
@@ -760,6 +793,14 @@ func accept_offer(o: Dictionary) -> void:
 	f.camp = []
 	f.camp_counts = {}
 	f.camp_buffs = []
+	# the days just before a fight are kept clear
+	for e in f.dates.filter(func(x: Dictionary) -> bool: return int(x.day) > int(o.day) - 3):
+		f.dates.erase(e)
+		message.emit("%s is called off. Too close to the fight." % e.name, false)
+	if not f.invite.is_empty() and int(f.invite.day) > int(o.day) - 3:
+		f.invite = {}
+	if int(o.tier) >= 1:
+		_add_date(f, _make_event(f, "press_conference", int(o.day) - 2))
 	offers = offers.filter(func(x: Dictionary) -> bool: return x.fighter != o.fighter)
 	save_run()
 	changed.emit()

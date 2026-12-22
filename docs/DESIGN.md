@@ -4,7 +4,7 @@
 
 - You are the **manager**. One desk is the whole menu; tapping an object opens a big, bold menu over the blurred desk.
 - PC, mouse or touch. Three facts up front, **hold** for full numbers and graphs. Nothing depends on hovering.
-- Skills never decay; sharpness does.
+- Skills never decay; sharpness does, except in the two days before a fight.
 - Estimates are shown outside fights and never during them.
 - Rounds last **30 seconds**. The corner acts by itself through three stats:
   - **Fight IQ**: buffs against the opponent's style
@@ -24,7 +24,8 @@
 - **Open gym** needs no coach: cardio and sharpness only.
 - **Food** is a plan you set once (`food.json`). It trades time against money, and moves sleep, healing and training gains.
 - **Fans** raise purses and bring sponsors and press. Growth slows as the crowd gets bigger (`Game.fan_gain`).
-- **Special days** ask three questions (`events.json`, `questions.json`). Only the press conference, two days before a professional fight, cannot be refused.
+- **Special days** ask three questions (`events.json`, `questions.json`). Press and sponsors call 2 to 4 days ahead (`Fighter.invite`). Saying yes puts the day in the diary (`Fighter.dates`), and it cannot be broken. A professional fight books its press conference, two days before, as soon as you take it.
+- A **day off** is asked for in the morning and uses that same day.
 - Fight day goes straight to the arena.
 
 ## Several fighters

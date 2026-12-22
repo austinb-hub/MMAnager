@@ -200,10 +200,23 @@ func _screens() -> void:
 		await _snap("s1_" + c)
 		await _frames(50)
 	main._refresh()
-	f.request = Game._make_event(f, "sponsor_gloves")
+	f.invite = Game._make_event(f, "sponsor_gloves", 3)
+	main.open_menu("phone")
+	await _frames(26)
+	await _snap("s2_call")
+	main.menu.close()
+	Game.answer_invite(f, true)
+	f.request = f.dates[0].duplicate()
+	f.request.text = "Glove advert today. It's in the diary."
+	f.request.required = true
 	main._refresh()
 	await _frames(4)
 	await _snap("s2_ask")
+	f.request = {}
+	main._refresh()
+	await _frames(4)
+	await _snap("s2_diary")
+	f.request = f.dates[0]
 	Screens.special_day(main.layer, f, func(_a: Array) -> void: pass)
 	await _frames(12)
 	await _snap("s2b_event")

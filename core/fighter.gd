@@ -43,7 +43,9 @@ var scouted := 0.0
 var camp: Array = []                ## staff ids hired for this fight
 var camp_counts := {}               ## buff id -> sessions done this camp
 var camp_buffs: Array = []
-var request := {}                   ## time off or a special day, waiting for your answer
+var request := {}                   ## time off or today's special day, waiting for your answer
+var invite := {}                    ## a call about a special day some days ahead, {} when none
+var dates: Array = []               ## special days already agreed, soonest first
 var last_event := 0
 
 func full_name() -> String:

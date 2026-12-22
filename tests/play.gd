@@ -53,6 +53,15 @@ func _ready() -> void:
 					answers[i]._press()
 					await _wait(0.2)
 			continue
+		if not f.invite.is_empty():
+			print("  call: ", f.invite.name)
+			main.open_menu("phone")
+			await _wait(0.2)
+			_press_first("ACCEPT")
+			await _wait(0.2)
+			assert(f.dates.size() > 0)
+			main.menu.close()
+			await _wait(0.2)
 		if f.booking.is_empty():
 			main.open_menu("phone")
 			await _wait(0.3)

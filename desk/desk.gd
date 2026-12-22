@@ -16,6 +16,7 @@ var _hud: Hud
 var _fight: Slab
 var _fight_n: Label
 var _fight_t: Label
+var _date: Slab                   ## the next special day he has agreed to
 var _bubble: Control
 var _bubble_text: Label
 var _yes: Slab
@@ -69,6 +70,10 @@ func _ready() -> void:
 	_fight_t = Kit.label("", 30, "title")
 	_fight.add_child(Kit.at(_fight_t, 168, 24))
 	_fight.pressed.connect(func() -> void: opened.emit("phone"))
+	_date = Slab.new(Kit.INK)
+	_date.shadow = 6.0
+	add_child(Kit.at(_date, -30, 136, 330, 46))
+	_date.add_child(Kit.at(Kit.label("", 22, "bold"), 58, 9))
 	_roster = Control.new()
 	_roster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_roster)
@@ -146,8 +151,17 @@ func refresh() -> void:
 		_no.visible = not f.request.get("required", false)
 	_end.visible = not _bubble.visible and not f.day_over
 	var calls := Game.offers.filter(func(o: Dictionary) -> bool: return o.fighter == f.id).size()
+	if not f.booking.is_empty(): calls = 0
+	if not f.invite.is_empty(): calls += 1
 	_badge.text = str(calls)
-	_badge.get_parent().visible = calls > 0 and f.booking.is_empty()
+	_badge.get_parent().visible = calls > 0
+	_date.visible = not f.dates.is_empty()
+	if _date.visible:
+		var ahead := int(f.dates[0].day) - Game.day()
+		var l: Label = _date.get_child(0)
+		l.text = "%s %s" % [f.dates[0].name, "tomorrow" if ahead == 1 else "in %d days" % ahead]
+		_date.size.x = 96 + Kit.font("bold").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		_date.queue_redraw()
 	var d := Game.days_to_fight(f)
 	if f.booking.is_empty():
 		_fight_n.text = "0"
