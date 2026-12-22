@@ -1,0 +1,73 @@
+class_name Office
+extends Node3D
+## The office in front of the gym window, in the same world as GymView: the window is a real hole.
+## Loads every glb in assets/models/office as it is (they are exported in place). See docs/office_3d.md.
+
+const DIR := "res://assets/models/office/"
+const LAYER := 2              ## render and physics layer of the office; only the office sun lights it
+const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
+
+var spots := {}               ## key -> Node3D where its tag pins
+
+func _ready() -> void:
+	for f in ResourceLoader.list_directory(DIR):
+		if f.ends_with(".glb"):
+			var n: Node = load(DIR + f).instantiate()
+			add_child(n)
+			_dress(n)
+	var sun := DirectionalLight3D.new()
+	sun.light_cull_mask = LAYER
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 4.0
+	sun.shadow_blur = 0.6
+	add_child(sun)
+	sun.basis = Basis.looking_at(SUN)
+
+## Poster inks from material names (ink_<hex>, grain_<hex>_<hex>), office layer, a collider on every mesh.
+func _dress(root: Node) -> void:
+	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
+		spots[s.name.trim_prefix("spot_")] = s
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		m.layers = LAYER
+		for i in m.mesh.get_surface_count():
+			m.set_surface_override_material(i, _ink(m.mesh.surface_get_material(i)))
+		var body := StaticBody3D.new()
+		body.collision_layer = LAYER
+		body.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		shape.shape = m.mesh.create_trimesh_shape()
+		body.add_child(shape)
+		body.set_meta("spot", _spot_of(m))
+		m.add_child(body)
+		if m.name.begins_with("hit_"):
+			m.visible = false
+
+func _spot_of(n: Node) -> String:
+	while n:
+		if n.name.begins_with("spot_"):
+			return n.name.trim_prefix("spot_")
+		n = n.get_parent()
+	return ""
+
+func _ink(was: Material) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://desk/office.gdshader")
+	var p := was.resource_name.split("_") if was else PackedStringArray()
+	var c := Color(p[1]) if p.size() > 1 else (was as StandardMaterial3D).albedo_color
+	mat.set_shader_parameter("color", c)
+	if p.size() > 2 and p[0] == "grain":
+		mat.set_shader_parameter("second", Color(p[2]))
+		mat.set_shader_parameter("cover", 0.56)
+	return mat
+
+## Which spot is under this screen point, "" for none. Office meshes without a spot block the ray.
+func pick(cam: Camera3D, at: Vector2) -> String:
+	var from := cam.project_ray_origin(at)
+	var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(at) * 20.0, LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.collider.get_meta("spot") if hit else ""
+
+## Where a spot's tag goes on screen.
+func tag_at(cam: Camera3D, key: String) -> Vector2:
+	return cam.unproject_position(spots[key].global_position)

@@ -171,6 +171,7 @@ func rebuild() -> void:
 func _print() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.shadow_enabled = true
+	sun.light_cull_mask = ~Office.LAYER          # the office has its own sun, and its wall must not shade the gym
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 12.0
 	sun.shadow_blur = 0.6
