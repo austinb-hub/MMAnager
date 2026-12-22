@@ -27,6 +27,7 @@ func _ready() -> void:
 	_test_clips()
 	await _test_broadcast()
 	_test_save()
+	_test_old_save()
 	_test_long_run()
 	_test_bag()
 	print("\n%s" % ("ALL PASSED" if failed == 0 else "%d FAILED" % failed))
@@ -637,6 +638,27 @@ func _test_save() -> void:
 	check(int(f.dates[0].day) == G.day() + 3 and G.event_questions(f.dates[0]).size() == 3, "and so does the diary")
 	check(snap == [G.head, f.camp, f.left(), f.picks, G.day(), G.cash, f.full_name(), f.booking.opponent.full_name(), snappedf(f.stats.boxing, 0.01)], "comes back the same")
 	check(G.make_fight(f).run_to_end().has("winner"), "saved fight still works")
+
+## A save from before risk, height, reach and opponents' buffs has to open and fight.
+func _test_old_save() -> void:
+	G.new_run(13)
+	var f: Fighter = G.sign_prospect(1)
+	G.accept_offer(G.offers[0])
+	G.save_run()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
+	for x in d.roster + d.offers.map(func(o: Dictionary) -> Dictionary: return o.opponent) + [d.roster[0].booking.opponent]:
+		for k in ["height", "reach", "weight"]:
+			x.erase(k)
+		x.look.erase("arm")
+	d.roster[0].booking.erase("risk")
+	d.roster[0].booking["estimate"] = 0.7
+	var file := FileAccess.open(G.SAVE_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(d))
+	file.close()
+	check(G.load_run(), "a save from the version before opens")
+	f = G.current()
+	check(f.height >= 68 and f.reach > 60 and f.booking.risk == "Low", "and gets what it was missing")
+	check(G.make_fight(f).run_to_end().has("winner"), "and can fight")
 
 ## Plays full runs with a simple routine, to catch dead ends and broken balance.
 func _test_long_run() -> void:
