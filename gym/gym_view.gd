@@ -417,11 +417,11 @@ func _partner() -> Actor:
 
 func _film_spar(me: Actor, s: Dictionary, end: float, skip: Callable) -> void:
 	var p := _partner()
-	p.position = s.at + Vector3(1.08, 0, 0)
+	p.position = s.at + Vector3(1.3, 0, 0)
 	p.rotation.y = -PI / 2.0
 	p.play("idle", 0.0)
 	me.play("idle", 0.0)
-	var seq := [[0, "jab", "block"], [0, "cross", "hit_head"], [1, "jab", "slip"], [1, "low_kick", "check"], [0, "hook", "block"], [1, "cross", "block"], [0, "body_cross", "hit_body"]]
+	var seq := [[0, "jab", "block"], [0, "cross", "hit_cross"], [1, "jab", "slip"], [1, "low_kick", "check"], [0, "hook", "block"], [1, "cross", "block"], [0, "body_cross", "hit_body"]]
 	var i := 0
 	while _t < end and not skip.call():
 		var e: Array = seq[i % seq.size()]
@@ -429,6 +429,8 @@ func _film_spar(me: Actor, s: Dictionary, end: float, skip: Callable) -> void:
 		var a: Actor = [me, p][e[0]]
 		var b: Actor = [me, p][1 - e[0]]
 		var g := float(Data.moves[e[1]].range)
+		me.plant = true
+		p.plant = true
 		create_tween().tween_property(p, "position:x", s.at.x + g, 0.12)
 		a.play(e[1], 0.08)
 		await _tick(a.hit_time(e[1]) - 0.06, skip)
@@ -445,12 +447,12 @@ func _film_wrestle(me: Actor, s: Dictionary, end: float, skip: Callable) -> void
 	while _t < end and not skip.call():
 		me.play("takedown_att", 0.1)
 		p.play("takedown_def", 0.1)
-		await _tick(1.08, skip)
+		await _tick(me.hit_time("takedown_att"), skip)
 		Sfx.play("slam", -10.0)
-		await _tick(0.32, skip)
+		await _tick(0.54, skip)
 		me.play("mount_top_idle", 0.12)
 		p.play("mount_bottom_idle", 0.12)
 		await _tick(1.1, skip)
 		me.play("standup_top", 0.15)
 		p.play("standup_bottom", 0.15)
-		await _tick(1.55, skip)
+		await _tick(1.8, skip)
