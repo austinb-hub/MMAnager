@@ -2,7 +2,7 @@
  "round_start": {"kind": "always", "lines": ["Round {n}!", "Here comes round {n}!", "Round {n} is under way!", "There's the bell for round {n}!", "Round {n} begins!"]},
  "round_end": {"kind": "always", "lines": ["That's the end of round {n}!", "There's the bell!", "Round {n} is over!", "Time! That's round {n}!", "Round {n} is done!"]},
  "heavy": {"kind": "comment", "chance": 0.45, "lines": ["Big {move} from {a}!", "{a} lands a hard {move}!", "{b} felt that {move}!", "Nice {move} from {a}!", "{a}'s {move} gets through!", "Clean {move} from {a}!"]},
- "hurt": {"kind": "comment", "chance": 1.0, "lines": ["{b} is hurt by the {move}!", "{b} is in trouble!", "That {move} hurt {b}!", "{b} is rocked!", "{a} has {b} hurt!"]},
+ "hurt": {"kind": "comment", "chance": 1.0, "lines": ["{move} hurts {b}!", "{b} is in trouble!", "That {move} hurt {b}!", "{b} is rocked!", "{a} has {b} hurt!"]},
  "takedown": {"kind": "comment", "chance": 0.8, "lines": ["{a} gets the takedown!", "{a} puts him down!", "{a} takes {b} down!", "{a} drives through for the takedown!", "Good takedown from {a}!"]},
  "stuffed": {"kind": "comment", "chance": 0.4, "lines": ["{b} stuffs it!", "{b} stops the takedown!", "{a} can't get him down!", "{b} stays on his feet!", "{b} shuts down the shot!"]},
  "ground_heavy": {"kind": "comment", "chance": 0.5, "lines": ["Heavy shots from the top!", "{a} is raining punches!", "{a} is landing from the top!", "{b} has to cover up!", "{b} is taking big shots!"]},

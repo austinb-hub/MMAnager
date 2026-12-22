@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_corner()
 	_test_fights()
 	_test_clips()
+	await _test_broadcast()
 	_test_save()
 	_test_long_run()
 	_test_bag()
@@ -533,6 +534,89 @@ func _test_rivals(rng: RandomNumberGenerator) -> void:
 	check(f.booking.risk == o.risk, "and it does not move during camp")
 	f.booking.opponent.camp_buffs = ["slick", "deep_tank"]
 	check(FightSim.new(f, f.booking.opponent, 3, {}, 1).sides[1].had == ["slick", "deep_tank"], "his buffs are kept track of")
+
+func _mouse(at: Vector2, down := -1) -> void:
+	var e: InputEventMouse = InputEventMouseMotion.new() if down < 0 else InputEventMouseButton.new()
+	if e is InputEventMouseButton:
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down == 1
+	e.position = at
+	e.global_position = at
+	get_viewport().push_input(e, true)
+
+## The interface over a fight, worked with a real mouse.
+func _test_broadcast() -> void:
+	print("Broadcast")
+	G.new_run(6)
+	var f: Fighter = G.sign_prospect(0)
+	G.accept_offer(G.offers[0])
+	f.camp_buffs = ["battle_tested", "homework", "slick"]
+	var men: Array[Fighter] = [f, f.booking.opponent]
+	var sim: FightSim = G.make_fight(f)
+	var hud := FightHud.new()
+	add_child(hud)
+	hud.setup(men, sim, f.booking)
+	for b in ["read_him", "fired_up", "ice_cold", "wall_walker", "second_wind"]:
+		sim._give(0, b)
+		hud.buff(b, true)
+	await get_tree().process_frame
+	check(hud._shown.size() == 7 and hud._shown[-1].more.size() == hud._order.size() - 6, "six badges, and one for the rest")
+	check(D.buffs[hud._shown[0].id].has("secs") and hud._shown[0].position.x > hud._shown[5].position.x, "the ones on a timer sit next to his name")
+	_mouse(hud._shown[0].get_global_rect().get_center())
+	await get_tree().process_frame
+	check(hud._shown[0].has_meta("tip"), "hovering a badge says what it is")
+	_mouse(Vector2(800, 300))
+	await get_tree().process_frame
+	check(not hud._shown[0].has_meta("tip"), "and moving off it hides that")
+	_mouse(hud._shown[-1].get_global_rect().get_center(), 1)
+	await get_tree().process_frame
+	check(hud._shown[-1].has_meta("tip") and hud._shown[-1].lines().size() >= 2, "tapping the last one lists the rest")
+	_mouse(Vector2(800, 300), 1)
+	_mouse(Vector2(800, 300), 0)
+	var thrown := [0]
+	hud.towel.connect(func() -> void: thrown[0] += 1)
+	var at := hud._towel_btn.get_global_rect().get_center()
+	_mouse(at)
+	_mouse(at, 1)
+	for i in 5:
+		hud._towel_btn._process(0.1)
+	_mouse(at, 0)
+	for i in 10:
+		hud._towel_btn._process(0.1)
+	check(thrown[0] == 0, "letting go of the towel early does nothing")
+	_mouse(at, 1)
+	for i in 11:
+		hud._towel_btn._process(0.1)
+	check(thrown[0] == 1, "holding it for a second throws it in")
+	var a := hud.announcer
+	var most := 0
+	var least := 9
+	for r in 60:
+		a.hush()
+		a.new_round(1)
+		var n := 0
+		for i in 300:                # thirty seconds with something happening all the time
+			a.late = i > 165
+			var was := a._said
+			a.call_out(["heavy", "takedown", "stuffed", "standup"][i % 4], "Kesh", "Brandt", "left hook")
+			n += a._said - was
+			a._process(0.1)
+		most = maxi(most, n)
+		least = mini(least, n)
+	check(least >= 1 and most <= 3, "one to three comments a round (%d to %d)" % [least, most])
+	a.hush()
+	a.call_out("knockdown", "Kesh", "Brandt")
+	a.say("Something else.")
+	check(a._rank == 3, "nothing talks over a big moment")
+	var long := []
+	for k in D.announcer:
+		for l: String in D.announcer[k].lines:
+			if l.format({"a": "Kesh", "b": "Brandt", "move": "hook to the body", "n": "one"}).split(" ").size() > 8:
+				long.append(l)
+	check(long.is_empty(), "he keeps it short %s" % [long])
+	var plain: Array = D.announcer.values().filter(func(e: Dictionary) -> bool: return e.lines.size() < 5)
+	check(plain.is_empty(), "five versions of everything")
+	hud.queue_free()
 
 func _test_save() -> void:
 	print("Saving")

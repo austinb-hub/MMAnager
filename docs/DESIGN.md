@@ -5,12 +5,13 @@
 - You are the **manager**. One desk is the whole menu; tapping an object opens a big, bold menu over the blurred desk.
 - PC, mouse or touch. Three facts up front, **hold** for full numbers and graphs. Nothing depends on hovering.
 - Skills never decay; sharpness does, except in the two days before a fight.
-- Estimates are shown outside fights and never during them.
+- A fight offer comes with a **risk**: low, medium or high. It counts the buffs the other man is expected to bring, and it is not updated during camp, so it cannot tell you when to stop training.
+- **No taglines, anywhere.** Text says what something is or does.
 - Rounds last **30 seconds**. The corner acts by itself through three stats:
   - **Fight IQ**: buffs against the opponent's style
   - **Inspiration**: energy and heart
   - **Medical**: healing between rounds
-- Buffs show as an icon and a name. You can only throw in the towel.
+- Buffs show as small badges, each with its own icon. Hover or tap one for its name and effect. You can only throw in the towel.
 - The gym can be upgraded: equipment, building, staff. A better gym has room for more fighters, up to **four**.
 - A run ends when you are broke or have no fighters. A world title wins it.
 
@@ -43,17 +44,29 @@ The **calendar** plans whole days for everyone and plays them until something ne
 | A special day | One entry in `data/events.json`, its questions in `data/questions.json` |
 | A coach or cornerman | One entry in `data/staff.json` (`skill` is the id of what he trains, empty for corner staff), picture `assets/ui/staff_<id>.jpg` |
 | An upgrade | One entry in `data/upgrades.json`, its look in `GymView.rebuild()`, picture `assets/ui/up_<id>.jpg` |
-| A buff | One entry in `data/buffs.json`. `mods` keys are read by `FightSim.Fighting.mod()` |
+| A buff | One entry in `data/buffs.json` and an icon in `tools/art/hud_art.py`, which must be unlike the others. `mods` keys are read by `FightSim.Fighting.mod()`, `styles` says which opponents can bring it from camp |
 | A strike | A motion capture stretch in `tools/characters/clips.py` or poses in `moves.py`, run `export.py`, then one entry in `data/fight_moves.json` (`reach.py` gives the range) |
 | A face or body type | A shape in `tools/characters/people.py`, run `export.py`, then use its name in a look's `face` |
 | A haircut | A length rule in `characters/shaders/hairstyle.gdshaderinc` |
-| A promotion | One entry in `data/orgs.json` |
+| A promotion | One entry in `data/orgs.json`: its bar colours, mat inks, how many buffs its fighters bring and how good their corners are. Its mark and mat are drawn in `tools/art/hud_art.py` |
+| Something the announcer says | A line in `data/announcer.json`. Eight words or fewer, and only what just happened |
 
 ## Fights
 
 `FightSim` decides everything and emits events (`strikes`, `takedown`, `ground_strikes`, `submission`, `standup`, `break`, `buff`...).
 `Fight` turns events into animation, camera and sound. They only meet through those events, so either can be replaced.
+**Both men have buffs.** Opponents get theirs from camp, their condition on the day (`Game._fight_day`) and their corner. `Fighting.had` keeps the list for both. Only your own show during the fight; his are on the results screen.
+**Three judges** score every round (`FightSim.JUDGE_EYE` is how much they can differ). There are no draws yet.
+**Height and reach** show on the bodies and nudge accuracy: long arms at range, short ones up close (`FightSim._length`). Everyone is 155 lb.
+Even fights should stay near 50% in every promotion. `tests.tscn` prints and checks it; the `corner` numbers in `orgs.json` are what to tune.
 Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`Fight.PAIR`).
+
+## The broadcast
+
+`FightHud` holds it together: `ScoreBar` (names, clock, round markers, then the result), `Badge` and `Tip` for buffs, `Announcer` with his `Bubble`, and `Tale` for the tale of the tape.
+The announcer makes one to three ordinary comments a round. Round starts and ends, getting up and escapes are always called. Gold bursts are only for knockdowns, holds that are nearly finished, and finishes.
+Cameras are modes in `Fight._aim_camera`. `side` is the main one, outside and above the fence. `close` is used while somebody is hurt, `ground` and `tight` on the floor. `_cut()` changes between them, only between exchanges or on the frozen picture of a knockdown.
+To film one: `godot --path . --fixed-fps 30 res://tests/fight_shots.tscn -- <folder> broadcast:402 1 hud org=ironworks`
 
 ## The poster look
 
@@ -76,9 +89,9 @@ If the bones change, check `PARTS`: it says which bones hit and where the fist o
 
 ## Not in the demo yet
 
-- Weight cuts, injuries that last, contracts
+- Weight classes and weight cuts, draws, injuries that last, contracts
 - Clinch work against the fence, guard and side control, more submissions (rear naked choke, armbar and arm triangle are in)
 - Portraits for staff are one model in different colours
 - Southpaws, women's models, more body types, hair and faces
-- Music, commentary, walkouts
+- Music, a voice for the announcer and a different one for each promotion, walkouts
 - Settings screen and exported builds
