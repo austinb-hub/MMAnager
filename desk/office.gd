@@ -8,6 +8,7 @@ const LAYER := 2              ## render and physics layer of the office; only th
 const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
 const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
 const PHOTOS := 6            ## photos on the corkboard, photo_0 to photo_5
+const BILLS := {1: 1, 500: 3, 2000: 6, 6000: 12}    ## cash in dollars -> bundles in the tin from there up, cash_bill_0 to cash_bill_11
 const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
 const RING_GAP := 14.0        ## seconds between two rattles of the ringing phone
 const RING_TILT := 2.5        ## degrees the handset lifts when it rattles
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_show_lamp()
 	_print_sheets()
 	_pin_photos()
+	_fill_tin()
 	_phone_light = find_child("phone_light", true, false)
 	_phone_lit = ShaderMaterial.new()      # not in _inks: it stays lit when the lamp is off
 	_phone_lit.shader = preload("res://desk/office.gdshader")
@@ -92,13 +94,14 @@ func _rattle() -> void:
 	for i in 7:
 		tw.tween_property(handset, "rotation:x", deg_to_rad(-RING_TILT) if i % 2 == 0 and i < 6 else 0.0, 0.05)
 
-## Draw what changes with the days, the current fighter and the gym again, and pin up the team as it is now.
+## Draw what changes with the days, the current fighter and the gym again, pin up the team as it is now, and count the cash.
 func refresh() -> void:
 	(_calendar.get_node("calendar") as WallCalendar).refresh()
 	(_sheets.report.get_node("report") as FighterReport).refresh()
 	(_sheets.blueprint.get_node("blueprint") as GymPlan).refresh()
 	_print_sheets()
 	_pin_photos()
+	_fill_tin()
 
 ## Copies the flat sheets once they are drawn, with mipmaps: a viewport's own texture has none, and small print turns to noise.
 func _print_sheets() -> void:
@@ -120,6 +123,15 @@ func _pin_photos() -> void:
 			var key := "photo_%d" % i
 			prints[key] = ImageTexture.create_from_image(pic)
 			_printed[key].set_shader_parameter("print", prints[key])
+
+## The bills in the cash tin follow the player's money; in debt it is empty.
+func _fill_tin() -> void:
+	var bills := 0
+	for from: int in BILLS:
+		if Game.cash >= from:
+			bills = BILLS[from]
+	for i: int in BILLS.values().max():
+		(find_child("cash_bill_%d" % i, true, false) as Node3D).visible = i < bills
 
 ## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>, screen_<hex>_<key>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:

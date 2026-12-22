@@ -6,8 +6,8 @@ clickable spots). Items: shell (desk, walls, window, floor, ceiling), calendar, 
 clipboard, gloves and tape, blueprint, TV and tapes, chair, small props.
 
 Until the last thread, the game still shows the old poster (`assets/ui/desk.png`, `desk/spots.json`,
-`tools/art/desk.py`). The 3D office lives only in `tests/office.tscn`. The thread that finishes the
-props switches `main.gd` over to it and deletes those three files.
+`tools/art/desk.py`). The 3D office lives only in `tests/office.tscn`. A separate later
+thread switches `main.gd` over to it and deletes those three files.
 
 ## Camera and framing
 
@@ -265,6 +265,20 @@ the level's name stands next to "THE GYM". Call `Office.refresh()` when an upgra
 
 It lies 4.5 cm further back than on the poster, or the clipboard's clip covers the title. The pencil is 1.8 cm thick,
 like the clipboard's pen.
+
+## The mug, the recovery kit and the cash tin
+
+The mug (collection `mug`) is decoration. It has no spot, so it blocks clicks like a wall.
+
+The recovery kit (`recovery`: pill bottle, tape roll, ice pack) opens the spot `recovery`. It does not change with the game.
+
+The cash tin (`cash`) opens the spot `money`. Its bills follow `Game.cash`: `Office` shows `cash_bill_0` up to the count in
+`Office.BILLS`, from an empty tin (nothing or in debt) to 12 bundles in two stacks. Call `Office.refresh()` when the cash
+changes. Each bill holds its own piece of the paper band, flush with it, because raised bands drew dots of ink.
+
+The tin stands 15 cm nearer the camera than on the poster and 3.5 cm further left, with a shorter lid. At the poster's place
+the lid covered the TV screen from `OFFICE_CAM`. The lid leans back 40 degrees: a fold between two faces draws a dashed ink
+line at about 30 degrees or less, and a whole one at 40.
 
 ## The window
 
