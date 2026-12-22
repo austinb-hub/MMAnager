@@ -1,5 +1,5 @@
 extends Node3D
-## The 3D office over the live gym, seen from the office camera. Checks the clickable spots and saves a picture.
+## The 3D office over the live gym, seen from the office camera. Checks the clickable spots and the lamp, saves pictures.
 ## godot --path . res://tests/office.tscn -- <folder>
 
 func _ready() -> void:
@@ -39,7 +39,16 @@ func _ready() -> void:
 	if not _has(after, 24, WallCalendar.PEN): bad.append("calendar does not circle the fight")
 	if _has(after, 20, WallCalendar.PEN): bad.append("calendar marks an empty day")
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out + "/office.png")
+	var on := get_viewport().get_texture().get_image()
+	on.save_png(out + "/office.png")
+	# the desk lamp's pool prints the desk top in full; off, it is night like the rest
+	office.lamp_on = false
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var off := get_viewport().get_texture().get_image()
+	off.save_png(out + "/office_lamp_off.png")
+	var under := Vector2i(gym.cam.unproject_position(Vector3(-0.55, 0.76, -0.39)) * Vector2(on.get_size()) / size)
+	if on.get_pixelv(under).get_luminance() < off.get_pixelv(under).get_luminance() * 1.1: bad.append("lamp does not light the desk")
 	print("office ok" if bad.is_empty() else "office FAILED: %s" % ", ".join(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)
 

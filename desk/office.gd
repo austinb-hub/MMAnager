@@ -6,10 +6,18 @@ extends Node3D
 const DIR := "res://assets/models/office/"
 const LAYER := 2              ## render and physics layer of the office; only the office sun lights it
 const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/art/desk.py
+const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
+const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
 
 var spots := {}               ## key -> Node3D where its tag pins
 var prints := {}              ## key -> Texture2D drawn over the materials named print_<hex>_<key>
+var lamp_on := true:          ## the desk lamp and its pool; off, the whole office prints at night
+	set(on):
+		lamp_on = on
+		_show_lamp()
 var _calendar: SubViewport
+var _lamp: SpotLight3D
+var _inks: Array[ShaderMaterial] = []
 
 func _ready() -> void:
 	_calendar = WallCalendar.page_viewport()
@@ -28,12 +36,24 @@ func _ready() -> void:
 	sun.shadow_blur = 0.6
 	add_child(sun)
 	sun.basis = Basis.looking_at(SUN)
+	var at := find_child("lamp_light", true, false) as Node3D
+	if at:
+		_lamp = SpotLight3D.new()
+		_lamp.light_cull_mask = LAYER
+		_lamp.shadow_enabled = true
+		_lamp.spot_range = LAMP_REACH * 1.5      # the light only draws cast shadows; reach is lamp_reach in the shader
+		_lamp.spot_attenuation = 0.0
+		_lamp.spot_angle = LAMP_CONE + 2.0
+		_lamp.spot_angle_attenuation = 0.01
+		add_child(_lamp)
+		_lamp.global_transform = Transform3D(Basis.looking_at(-at.global_basis.y), at.global_position)    # Blender -Z is glTF -Y
+	_show_lamp()
 
 ## Draw what changes with the days again.
 func refresh() -> void:
 	(_calendar.get_node("calendar") as WallCalendar).refresh()
 
-## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>]), office layer, a collider on every mesh.
+## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>, print_<hex>[_<key>], glow_<hex>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
 	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
 		spots[s.name.trim_prefix("spot_")] = s
@@ -41,8 +61,9 @@ func _dress(root: Node) -> void:
 		m.layers = LAYER
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, _ink(m.mesh.surface_get_material(i)))
-		if m.mesh.surface_get_material(0) and m.mesh.surface_get_material(0).resource_name.begins_with("room_"):
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # or the ceiling shades the whole room
+		var first := m.mesh.surface_get_material(0).resource_name if m.mesh.surface_get_material(0) else ""
+		if first.begins_with("room_") or first.begins_with("glow_"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # or the ceiling shades the whole room, the bulb blocks its own lamp
 		var body := StaticBody3D.new()
 		body.collision_layer = LAYER
 		body.collision_mask = 0
@@ -64,6 +85,7 @@ func _spot_of(n: Node) -> String:
 func _ink(was: Material) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://desk/office.gdshader")
+	_inks.append(mat)
 	var p := was.resource_name.split("_") if was else PackedStringArray()
 	var c := Color(p[1]) if p.size() > 1 else (was as StandardMaterial3D).albedo_color
 	mat.set_shader_parameter("color", c)
@@ -72,11 +94,24 @@ func _ink(was: Material) -> ShaderMaterial:
 	if p.size() > 2 and p[0] == "grain":
 		mat.set_shader_parameter("second", Color(p[2]))
 		mat.set_shader_parameter("cover", 0.56)
+	if p.size() > 1 and p[0] == "glow":
+		mat.set_shader_parameter("glow", true)
 	if p.size() > 1 and p[0] == "print":
 		mat.set_shader_parameter("shape", 0.0)      # paper reads the same on every wall
 		if p.size() > 2:
 			mat.set_shader_parameter("print", prints[p[2]])
 	return mat
+
+func _show_lamp() -> void:
+	if not _lamp:
+		return
+	_lamp.visible = lamp_on
+	for mat in _inks:
+		mat.set_shader_parameter("lamp_on", lamp_on)
+		mat.set_shader_parameter("lamp_at", _lamp.global_position)
+		mat.set_shader_parameter("lamp_dir", -_lamp.global_basis.z)
+		mat.set_shader_parameter("lamp_cos", cos(deg_to_rad(LAMP_CONE)))
+		mat.set_shader_parameter("lamp_reach", LAMP_REACH)
 
 ## Which spot is under this screen point, "" for none. Office meshes without a spot block the ray.
 func pick(cam: Camera3D, at: Vector2) -> String:
