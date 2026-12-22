@@ -99,6 +99,7 @@ func _take(n: String, s: Array) -> void:
 		for _k in 20:
 			a._process(0.05)
 	_dress(n)
+	(gym.get_node("Sign") as Node3D).visible = not n.begins_with("staff_")      # no letters behind the heads
 	gym.cam.fov = s[3]
 	gym.cam.look_at_from_position(s[1], s[2])
 	gym.cam.make_current()

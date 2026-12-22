@@ -152,6 +152,8 @@ func _fill_tin() -> void:
 func _dress(root: Node) -> void:
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		m.layers = LAYER
+		if m.name.begins_with("photo_") and not m.name.ends_with("_pin"):
+			m.set_instance_shader_parameter("id", 0.2)      # too flat on the cork for a line, unless it counts as another material
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, _ink(m.mesh.surface_get_material(i)))
 		var first := m.mesh.surface_get_material(0).resource_name if m.mesh.surface_get_material(0) else ""

@@ -216,7 +216,8 @@ holds the paper, the picture and the pin, and `Office` hides the ones nobody nee
 imported files have none and small faces turn to noise. Call `Office.refresh()` when someone is hired or released.
 The spot key is `team`.
 
-The photo paper is a single flat sheet. Paper with thickness gets dashed ink lines along its edge.
+The photos get their outline because `Office` gives them another material id than the cork (`id` in
+`desk/office.gdshader`). The photo paper is a single flat sheet. Paper with thickness gets dashed ink lines along its edge.
 
 ## The phone
 
