@@ -13,6 +13,9 @@ var look := {}
 var stats := {}
 var potential := {}
 var traits: Array = []
+var height := 0                     ## inches
+var reach := 0                      ## inches, fingertip to fingertip
+var weight := 155.0                 ## pounds at the weigh-in, everyone fights at 155
 
 var energy := 85.0
 var health := 100.0
@@ -60,6 +63,23 @@ func full_name() -> String:
 
 func record() -> String:
 	return "%d–%d" % [wins, losses]
+
+## 70 as 5'10"
+static func feet(inches: int) -> String:
+	return "%d'%d\"" % [inches / 12, inches % 12]
+
+## Fills in height, reach and weight, and makes the body in his look match them. A save from before they existed keeps its looks.
+func measure(rng: RandomNumberGenerator) -> void:
+	if height > 0:
+		return
+	if look.has("height"):
+		height = roundi(float(look.height) * 70.0)
+	else:
+		height = rng.randi_range(68, 73)
+		look["height"] = height / 70.0
+	reach = height + [-1, 0, 1, 1, 2, 2, 3, 4][rng.randi() % 8]
+	look["arm"] = clampf(1.0 + (reach - height - 1.5) * 0.022, 0.95, 1.06)
+	weight = 153.0 + rng.randi_range(0, 6) * 0.5
 
 func rating() -> float:
 	var total := 0.0
@@ -113,7 +133,6 @@ static func random_look(rng: RandomNumberGenerator) -> Dictionary:
 		"shorts": l.shorts[rng.randi() % l.shorts.size()],
 		"beard": [0.0, 0.0, 0.35, 0.7, 1.0][rng.randi() % 5],
 		"bald": rng.randf() < 0.16,
-		"height": rng.randf_range(0.97, 1.04),
 		"bulk": rng.randf_range(0.97, 1.05),
 	}
 
@@ -129,6 +148,7 @@ static func generate(rng: RandomNumberGenerator, target: float, want_style := ""
 	f.age = rng.randi_range(20, 31)
 	f.style = want_style if want_style != "" else STYLES[rng.randi() % STYLES.size()]
 	f.look = random_look(rng)
+	f.measure(rng)
 	var lean := {
 		"boxer": {"boxing": 11, "power": 3, "kicking": -5, "wrestling": -8, "ground": -6},
 		"kickboxer": {"kicking": 12, "boxing": 4, "wrestling": -8, "defence": -3, "ground": -7},
@@ -162,4 +182,8 @@ static func from_dict(d: Dictionary) -> Fighter:
 	for k in d:
 		if k in f:
 			f.set(k, d[k])
+	if f.height <= 0:
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(f.full_name())
+		f.measure(r)
 	return f

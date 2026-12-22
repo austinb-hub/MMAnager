@@ -1022,22 +1022,55 @@ func _make_offer(f: Fighter, slot: int) -> Dictionary:
 	var purse := int(snappedf(lerpf(float(org.purse[0]), float(org.purse[1]), clampf(hard, 0.0, 1.0)), 50.0))
 	purse = int(snappedf(purse * (1.0 + 0.6 * f.fame()), 50.0))
 	var title := int(org.tier) >= 1 and slot == 2 and f.wins >= int(org.wins) + 3
-	var est := estimate(f, opp)
+	var few: int = org.buffs[0]
+	opp.camp_buffs = _camp_for(opp, rng.randi_range(few, int(org.buffs[1])))
 	return {"fighter": f.id, "opponent": opp, "org": org.name, "tier": org.tier, "rounds": 5 if title else int(org.rounds),
-		"day": day() + [9, 12, 8][slot % 3] + rng.randi_range(0, 3), "purse": purse * (2 if title else 1), "bonus": int(purse * float(org.win_bonus)), "title": title, "estimate": est}
+		"day": day() + [9, 12, 8][slot % 3] + rng.randi_range(0, 3), "purse": purse * (2 if title else 1), "bonus": int(purse * float(org.win_bonus)), "title": title, "risk": risk(f, opp, org)}
 
-## Your team's guess, from quick simulated fights. Scouting is what makes it sharper.
-func estimate(f: Fighter, opp: Fighter, n := 24) -> float:
+## What a man of his style gets out of a camp.
+func _camp_for(opp: Fighter, n: int, have := []) -> Array:
+	var pool := []
+	for id in Data.buffs:
+		if Data.buffs[id].get("styles", []).has(opp.style) and not have.has(id):
+			pool.append(id)
+	var out := []
+	while out.size() < n and not pool.is_empty():
+		out.append(pool.pop_at(rng.randi() % pool.size()))
+	return out
+
+## Your team's guess when the offer comes in, from quick simulated fights: both men healthy, your fighter with his head coach's
+## camp behind him, the other with the camp he is expected to have. It is not worked out again, so it can't tell you how camp is going.
+func risk(f: Fighter, opp: Fighter, org: Dictionary, n := 40) -> String:
+	var me := Fighter.new()
+	for k in ["last_name", "style", "stats", "height", "reach"]:
+		me.set(k, f.get(k))
+	me.sharp = 60.0
+	if Data.staff[head].has("signature"):
+		me.camp_buffs = [Data.staff[head].signature]
 	var won := 0
 	for i in n:
-		var sim := FightSim.new(f, opp, 3, {}, rng.randi())
-		if sim.run_to_end().winner == 0:
+		if FightSim.new(me, opp, 3, corner_stats(), rng.randi(), org.corner).run_to_end().winner == 0:
 			won += 1
-	return float(won) / n
+	return risk_word(float(won) / n)
 
-func estimate_range(f: Fighter, est: float) -> Array:
-	var spread := lerpf(0.17, 0.05, f.scouted / 100.0)
-	return [int(clampf(est - spread, 0.03, 0.9) * 100), int(clampf(est + spread, 0.1, 0.97) * 100)]
+static func risk_word(chance: float) -> String:
+	return "Low" if chance >= 0.6 else ("High" if chance <= 0.4 else "Medium")
+
+func org_named(n: String) -> Dictionary:
+	for o in Data.orgs:
+		if o.name == n:
+			return o
+	return Data.orgs[0]
+
+## Fight week never goes exactly to plan for the other man either. Nobody tells you until it is over.
+func _fight_day(opp: Fighter) -> void:
+	opp.camp_buffs = opp.camp_buffs.filter(func(_id: String) -> bool: return rng.randf() > 0.25)
+	if rng.randf() < 0.25:
+		opp.camp_buffs.append_array(_camp_for(opp, 1, opp.camp_buffs))
+	opp.sharp = clampf(rng.randfn(56.0, 17.0), 5.0, 100.0)
+	opp.energy = clampf(rng.randfn(82.0, 20.0), 20.0, 100.0)
+	opp.health = clampf(rng.randfn(92.0, 20.0), 35.0, 100.0)
+	opp.trust = clampf(rng.randfn(60.0, 15.0), 5.0, 100.0)
 
 func accept_offer(o: Dictionary) -> void:
 	var f := fighter_by_id(int(o.fighter))
@@ -1070,7 +1103,8 @@ func fighter_by_id(id: int) -> Fighter:
 
 func make_fight(f: Fighter) -> FightSim:
 	var b := f.booking
-	return FightSim.new(f, b.opponent, int(b.rounds), corner_stats(), rng.randi())
+	_fight_day(b.opponent)
+	return FightSim.new(f, b.opponent, int(b.rounds), corner_stats(), rng.randi(), org_named(b.org).corner)
 
 ## Applies the result and returns what the results screen shows.
 func finish_fight(f: Fighter, res: Dictionary) -> Dictionary:
@@ -1177,6 +1211,8 @@ func load_run() -> bool:
 			o.opponent = Fighter.from_dict(o.opponent)
 			for k in ["fighter", "day", "purse", "bonus", "rounds", "tier"]:
 				o[k] = int(o[k])
+			if not o.has("risk"):        # a save from when offers had a win percentage
+				o["risk"] = risk_word(float(o.get("estimate", 0.5)))
 		return o
 	today = int(d.today); cash = int(d.cash); ledger = d.ledger; upgrades = d.upgrades; staff = d.staff; head = d.head; food_bill = int(d.food_bill)
 	next_id = int(d.next_id); fights_total = int(d.fights_total); champion = d.champion

@@ -19,10 +19,9 @@ func build() -> void:
 	var items := []
 	for o in _mine:
 		var opp: Fighter = o.opponent
-		var r: Array = Game.estimate_range(f, o.estimate)
 		items.append({"title": opp.last_name, "look": opp.look, "picture": Kit.pic("up_lights"),
-			"facts": ["Win %d–%d%%" % r, Kit.money(o.purse), "%d days" % (int(o.day) - Game.day()), "Title fight" if o.title else opp.style.capitalize()],
-			"rows": [["Record", opp.record()], ["Style", opp.style.capitalize()], ["Age", str(opp.age)], ["Promotion", o.org], ["Date", Game.date_text(o.day)], ["Rounds", str(o.rounds)], ["Purse", Kit.money(o.purse)], ["Win bonus", Kit.money(o.bonus)], ["Bonus for fans", "+%d%%" % roundi(60.0 * f.fame())], ["Your chance", "%d–%d%%" % r]]})
+			"facts": ["%s risk" % o.risk, Kit.money(o.purse), "%d days" % (int(o.day) - Game.day()), "Title fight" if o.title else opp.style.capitalize()],
+			"rows": [["Record", opp.record()], ["Style", opp.style.capitalize()], ["Age", str(opp.age)], ["Promotion", o.org], ["Date", Game.date_text(o.day)], ["Rounds", str(o.rounds)], ["Purse", Kit.money(o.purse)], ["Win bonus", Kit.money(o.bonus)], ["Bonus for fans", "+%d%%" % roundi(60.0 * f.fame())], ["Risk", o.risk], ["Height", Fighter.feet(opp.height)], ["Reach", "%d\"" % opp.reach]]})
 	if items.is_empty():
 		body.add_child(Kit.at(Kit.label("No calls yet. Give it a day or two.", 44, "title"), 110, 380))
 		return
@@ -58,9 +57,7 @@ func _booked(f: Fighter) -> void:
 	for t in ["%s v %s" % [f.last_name, opp.last_name], o.org, "%s, 7 pm" % Game.date_text(o.day), "%d rounds, %s" % [o.rounds, Kit.money(o.purse)]]:
 		mid.add_child(Kit.at(Kit.label(t, 31, "bold"), 74, y))
 		y += 46.0
-	var r: Array = Game.estimate_range(f, o.estimate)
-	mid.add_child(Kit.at(Kit.label("Chance to win %d–%d%%" % r, 31, "bold", Kit.GOLD), 74, y))
-	mid.add_child(Kit.at(Kit.label("Study him to sharpen this", 22, "text"), 62, y + 44))
+	mid.add_child(Kit.at(Kit.label("%s risk" % o.risk, 31, "bold", {"Low": Color("9FD8A8"), "Medium": Kit.GOLD, "High": Color("FF8A78")}[o.risk]), 74, y))
 	go_button("Camp", "%d of %d coaches hired\nAdd another" % [f.camp.size(), Game.MAX_CAMP], func() -> void: camp.emit(), f.camp.size() >= Game.MAX_CAMP)
 
 func _invited(f: Fighter) -> void:

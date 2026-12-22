@@ -479,9 +479,60 @@ func _test_fights() -> void:
 		without += 1 if FightSim.new(a, b, 3, {"iq": 1, "insp": 1, "med": 0, "good": [], "bad": []}, i).run_to_end().winner == 0 else 0
 	print("        win rate with a great corner %d%%, a poor one %d%%" % [with / 4, without / 4])
 	check(with > without + 15, "a good corner matters")
+	_test_rivals(rng)
 	var t := FightSim.new(Fighter.generate(rng, 50.0), Fighter.generate(rng, 50.0), 3, {}, 3)
 	t.throw_towel()
 	check(t.result.method == "Towel" and t.result.winner == 1, "towel ends it as a loss")
+
+## The man across the cage has a camp, a condition and a corner of his own, and three judges watch.
+func _test_rivals(rng: RandomNumberGenerator) -> void:
+	var corners := [{"iq": 3, "insp": 4, "med": 0}, {"iq": 5, "insp": 6, "med": 4}, {"iq": 9, "insp": 6, "med": 4}, {"iq": 10, "insp": 8, "med": 5}]
+	var even := []
+	var had := []
+	var split := 0
+	var decided := 0
+	var level := 0
+	for t in 4:
+		var org: Dictionary = D.orgs[t]
+		var won := 0
+		var n := 500
+		var buffs := 0
+		for i in n:
+			var a := Fighter.generate(rng, 38.0 + 13.0 * t)
+			var b := Fighter.generate(rng, 38.0 + 13.0 * t)
+			a.camp_buffs = G._camp_for(a, [1, 1, 2, 3][t])
+			b.camp_buffs = G._camp_for(b, rng.randi_range(org.buffs[0], org.buffs[1]))
+			G._fight_day(b)
+			var r := FightSim.new(a, b, int(org.rounds), corners[t], i, org.corner).run_to_end()
+			won += 1 if r.winner == 0 else 0
+			buffs += r.stats[1].buffs.size()
+			if r.method == "Decision":
+				decided += 1
+				split += 1 if r.split else 0
+				for j in 3:
+					level += 1 if r.stats[0].cards[j] == r.stats[1].cards[j] else 0
+		even.append(won * 100 / n)
+		had.append(snappedf(float(buffs) / n, 0.1))
+	print("        even fights won, by promotion %s, his buffs a fight %s, split decisions %d%%" % [even, had, split * 100 / decided])
+	check(even.all(func(w: int) -> bool: return w >= 43 and w <= 58), "an even fight is close to a coin toss at every level")
+	check(had[3] > had[0] + 1.5, "better promotions bring better prepared opponents")
+	check(split > decided * 0.05 and split < decided * 0.35, "judges disagree now and then")
+	check(level == 0, "no judge's card is level")
+	var tall := Fighter.generate(rng, 50.0)
+	var small := Fighter.generate(rng, 50.0)
+	tall.reach = small.reach + 5
+	check(FightSim._length(tall, small, D.moves.cross) > 1.0 and FightSim._length(tall, small, D.moves.hook) < 1.0, "reach helps at range and not in close")
+	check(tall.height >= 68 and tall.height <= 73 and tall.weight <= 156.0 and tall.weight >= 153.0, "everyone is a lightweight")
+	G.new_run(12)
+	var f: Fighter = G.sign_prospect(0)
+	var o: Dictionary = G.offers[0]
+	check(o.risk in ["Low", "Medium", "High"], "an offer comes with a risk")
+	G.accept_offer(o)
+	f.camp_buffs = ["battle_tested", "slick"]
+	G.end_day(f)
+	check(f.booking.risk == o.risk, "and it does not move during camp")
+	f.booking.opponent.camp_buffs = ["slick", "deep_tank"]
+	check(FightSim.new(f, f.booking.opponent, 3, {}, 1).sides[1].had == ["slick", "deep_tank"], "his buffs are kept track of")
 
 func _test_save() -> void:
 	print("Saving")

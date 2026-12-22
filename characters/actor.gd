@@ -3,7 +3,7 @@ extends Node3D
 ## A person in the world. The model faces +Z. Models and animations come from tools/characters.
 ##
 ## look keys: skin, hair, shorts, eyes (hex), beard 0..1, bald, style 0..6 (see hairstyle.gdshaderinc),
-## height, bulk, design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
+## height, bulk, arm (length), design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
 ## from the rest, so the same look always gives the same person.
 
 const FIGHTER := "res://assets/characters/fighter.glb"
@@ -131,6 +131,7 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 	add_child(_model)
 	anim = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
+	_lengthen_arms(float(look.get("arm", 1.0)))
 	layer = BodyLayer.new()
 	skeleton.add_child(layer)
 	layer.setup(self, skeleton)
@@ -159,6 +160,18 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 		if i >= 0:
 			_expr[k] = [i, 0.0]
 	_next_blink = randf_range(0.4, 3.0)
+
+## The clips only turn bones, so a longer arm stays longer in every move.
+func _lengthen_arms(k: float) -> void:
+	if k == 1.0:
+		return
+	for b in ["uarm2", "farm", "farm2", "hand"]:
+		for side in ["_l", "_r"]:
+			var i := skeleton.find_bone(b + side)
+			var r := skeleton.get_bone_rest(i)
+			r.origin *= k
+			skeleton.set_bone_rest(i, r)
+			skeleton.set_bone_pose_position(i, r.origin)
 
 func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, crew_model: bool) -> ShaderMaterial:
 	var s: ShaderMaterial
