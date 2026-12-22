@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_clips()
 	_test_save()
 	_test_long_run()
+	_test_bag()
 	print("\n%s" % ("ALL PASSED" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(failed)
 
@@ -210,3 +211,34 @@ func _test_clips() -> void:
 	lost = ["ref_idle", "ref_low", "ref_walk", "ref_back", "ref_run", "ref_stop", "ref_go", "ref_raise", "ref_raise_l", "stand"].filter(func(c: String) -> bool: return not r.anim.has_animation(c))
 	check(lost.is_empty(), "the referee has all his moves %s" % [lost])
 	r.free()
+
+## One straight right at chest height, then hands off. Returns the furthest swing in metres.
+func _punch(bag: HeavyBag, fps: float) -> float:
+	var far := 0.0
+	for i in int(fps * 0.2):
+		var x := func(t: float) -> float: return lerpf(-0.6, -0.14, clampf(t / 0.1, 0.0, 1.0)) if t < 0.15 else lerpf(-0.14, -0.6, (t - 0.15) / 0.05)
+		bag.advance(1.0 / fps, [{"id": 0, "from": Vector3(x.call(i / fps), 1.4, 0.0), "to": Vector3(x.call((i + 1) / fps), 1.4, 0.0), "r": 0.05, "max": 400.0}])
+		far = maxf(far, bag._p.x)
+	for i in int(fps):
+		bag.advance(1.0 / fps, [])
+		far = maxf(far, bag._p.x)
+	return far
+
+func _test_bag() -> void:
+	print("Heavy bag")
+	for model in ["bag_old", "bag_pro"]:
+		var bag := HeavyBag.make(model)
+		for i in 120:
+			bag.advance(1.0 / 60.0, [])
+		check(bag._p.distance_to(bag._home) < 0.005, "%s hangs still" % model)
+		var far := _punch(bag, 60.0)
+		check(far > 0.03 and far < 0.30, "a punch swings it %.0f cm" % (far * 100.0))
+		check(bag._dents[0].kept > 0.002, "the leather holds the dent")
+		for i in 60 * 12:
+			bag.advance(1.0 / 60.0, [])
+		check(bag._p.distance_to(bag._home) < 0.01 and bag._dents[0].kept < 0.001, "it settles and fills out")
+		var slow := HeavyBag.make(model)
+		var far_slow := _punch(slow, 20.0)
+		check(absf(far_slow - far) < 0.25 * far, "same swing at 20 fps (%.0f cm)" % (far_slow * 100.0))
+		bag.free()
+		slow.free()
