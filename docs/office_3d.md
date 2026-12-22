@@ -104,14 +104,17 @@ Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_h
 - One shared frame for the office and the gym. Nothing is re-centred. Every object stays at its real
   place, and every glb drops in at the origin. Use the room table above. Desk props keep their places
   from `desk()` in `tools/art/desk.py`.
-- Desk top centre `(0, 0.36, 0.735)` in Blender, 2.3 x 1.02 x 0.05.
+- The desk is a steel tanker L. Main run: top x -1.15 to 1.15, y -0.15 to 0.87, surface at z = 0.76
+  (props stand there, as in `desk.py`). Return along the right wall: x 1.15 to 1.75, y -0.85 to 0.87.
+  Drawers face the camera (the manager's side), with the kneehole between the pedestals at x -0.66 to 0.66.
 
 ## Materials
 
 Each mesh gets one material, named by its ink. Godot reads the name, not the colour:
 
 - `ink_<hex>`: one flat ink, for example `ink_8a3a27`.
-- `grain_<hex>_<hex>`: a base ink with a second ink in stretched blots along x, as wood grain.
+- `grain_<hex>_<hex>`: a base ink with a second ink in stretched blots along x, as wood grain (nothing
+  uses it since the desk turned to steel; it stays for wooden props).
 - `room_<hex>`: walls, floor, ceiling. Shape shading stops at the shade tone, never black, and they cast
   no shadow (the ceiling would shade the whole room).
 
