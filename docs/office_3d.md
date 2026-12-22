@@ -230,6 +230,9 @@ The spot key is `phone`. `Office.phone_ringing` (default off) says that somebody
 `Desk.refresh()` sets it when there are calls (fight offers and `Fighter.invite` look the same). With every
 rattle `Office` emits `rang`, and `Desk` then plays the ring, so that they stay in step.
 
+The keys and the display are flat patches just above the body, with no sides. Raised keys got more ink lines than
+there are pixels.
+
 ## The clipboard
 
 The sheet is the report on `Game.current()`: name, record, and bars for boxing, wrestling, cardio and chin. Fighters
@@ -241,9 +244,6 @@ record change. The spot key is `training`.
 A `SubViewport` texture has no mipmaps, so small print on a sheet that lies flat turns to noise. `Office` therefore copies
 the drawn report into an `ImageTexture` with mipmaps (`Office._print_sheets`), one drawn frame after `refresh()`. A new flat sheet goes into `Office._sheets`. The board
 is 1.6 cm thick and the pen 1.8 cm wide, more than on the poster: thinner ones got dashed ink lines.
-
-The keys and the display are flat patches just above the body, with no sides. Raised keys got more ink lines than
-there are pixels.
 
 ## The gloves and tape
 
