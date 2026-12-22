@@ -15,9 +15,12 @@ func _ready() -> void:
 	for i in 4:
 		await get_tree().physics_frame
 	var size := get_viewport().get_visible_rect().size
-	var window := office.tag_at(gym.cam, "gym") - Vector2(0, 80)
+	var window := gym.cam.unproject_position(Vector3(-0.35, 1.55, -1.02))
 	var bad := []
-	if not Rect2(Vector2.ZERO, size).has_point(window): bad.append("gym tag off screen")
+	var plan := office.tag_at(gym.cam, "gym")
+	if not Rect2(0, 90, size.x, size.y - 210).has_point(plan): bad.append("gym tag under the HUD or off screen")
+	if plan.distance_to(gym.cam.unproject_position(Vector3(0.057, 0.80, -0.791))) > 2.0: bad.append("gym tag is not on the blueprint")
+	if office.pick(gym.cam, gym.cam.unproject_position(Vector3(0.075, 0.763, -0.645))) != "gym": bad.append("blueprint does not open the gym")
 	if office.pick(gym.cam, window) != "gym": bad.append("window does not open the gym")
 	if office.pick(gym.cam, Vector2(size.x * 0.5, size.y * 0.92)) != "": bad.append("desk opens something")
 	if office.pick(gym.cam, Vector2(size.x * 0.1, size.y * 0.62)) != "": bad.append("wall opens something")
@@ -84,6 +87,25 @@ func _ready() -> void:
 	f.stats.chin = 71.0
 	await _bar_ends_red(office, 0)
 	(office.prints.report.get_image() as Image).save_png(out + "/report.png")
+	# the blueprint follows the gym: a new gym has only planned equipment and rooms, a full one has all of it
+	for all: bool in [false, true]:
+		Game.upgrades = Data.upgrades.keys() if all else []
+		office.refresh()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+		var drawn := office.prints.blueprint.get_image() as Image
+		drawn.save_png(out + ("/blueprint_full.png" if all else "/blueprint_new.png"))
+		var cage: Rect2 = GymPlan.PLACES.cage
+		if drawn.get_pixelv(Vector2i(cage.get_center())).is_equal_approx(GymPlan.OWNED) != all: bad.append("blueprint shows the wrong cage")
+		var last := GymPlan.WING.end + Vector2(-2, 3 * GymPlan.WING.size.y - 75)      # outer wall of the last room
+		if range(-30, 30).all(func(y: int) -> bool: return drawn.get_pixelv(Vector2i(last) + Vector2i(0, y)).is_equal_approx(GymPlan.LINE)) != all: bad.append("blueprint shows the wrong rooms")
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out + "/office_full_gym.png")
+	Game.upgrades = ["mats", "bag_pro", "weights"] as Array
+	office.refresh()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	# a call: the light blinks and the handset rattles, then lies still again until the next ring
 	var handset := office.find_child("phone_handset", true, false) as Node3D
 	var light := office.find_child("phone_light", true, false) as MeshInstance3D
