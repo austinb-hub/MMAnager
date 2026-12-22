@@ -4,6 +4,8 @@ extends Node3D
 ## fighters do what they are really doing, and clips are filmed here.
 
 const WINDOW_CAM := {"pos": Vector3(0.02, 1.70, 1.16), "look": Vector3(0.02, 1.045, -0.62), "fov": 43.3}
+## The camera of the 3D office (docs/office_3d.md). It replaces WINDOW_CAM when the poster goes.
+const OFFICE_CAM := {"pos": Vector3(0.0, 1.95, 2.2), "look": Vector3(0.0, 1.05, -0.5), "fov": 49.4}
 ## Where each station is, where the fighter stands, and which way he faces.
 const SPOTS := {
 	"bag": {"at": Vector3(0.0, 0, -2.85), "yaw": PI / 2.0, "cam": Vector3(-0.95, 1.40, -0.75), "look": Vector3(0.30, 1.22, -2.85), "fov": 38.0},
