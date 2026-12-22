@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(sun)
 	sun.basis = Basis.looking_at(SUN)
 
-## Poster inks from material names (ink_<hex>, grain_<hex>_<hex>), office layer, a collider on every mesh.
+## Poster inks from material names (ink_<hex>, room_<hex>, grain_<hex>_<hex>), office layer, a collider on every mesh.
 func _dress(root: Node) -> void:
 	for s: Node3D in root.find_children("spot_*", "Node3D", true, false):
 		spots[s.name.trim_prefix("spot_")] = s
@@ -32,6 +32,8 @@ func _dress(root: Node) -> void:
 		m.layers = LAYER
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, _ink(m.mesh.surface_get_material(i)))
+		if m.mesh.surface_get_material(0) and m.mesh.surface_get_material(0).resource_name.begins_with("room_"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # or the ceiling shades the whole room
 		var body := StaticBody3D.new()
 		body.collision_layer = LAYER
 		body.collision_mask = 0
@@ -56,6 +58,8 @@ func _ink(was: Material) -> ShaderMaterial:
 	var p := was.resource_name.split("_") if was else PackedStringArray()
 	var c := Color(p[1]) if p.size() > 1 else (was as StandardMaterial3D).albedo_color
 	mat.set_shader_parameter("color", c)
+	if p.size() > 1 and p[0] == "room":
+		mat.set_shader_parameter("shape", 0.6)
 	if p.size() > 2 and p[0] == "grain":
 		mat.set_shader_parameter("second", Color(p[2]))
 		mat.set_shader_parameter("cover", 0.56)

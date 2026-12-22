@@ -6,6 +6,7 @@ render_mode cull_disabled, ambient_light_disabled, fog_disabled;
 uniform vec3 color : source_color = vec3(0.5);
 uniform vec3 second : source_color = vec3(0.5);
 uniform float cover = 0.0;        // 0 is no grain; else where the second ink starts, as in the old ramp
+uniform float shape = 0.95;       // darkest the shape shading gets; walls and floor stop at the shade tone
 const vec3 NIGHT = vec3(0.46, 0.40, 0.46);
 varying vec3 at;
 
@@ -28,5 +29,5 @@ void fragment() {
 	ALBEDO = c * NIGHT;
 	ROUGHNESS = 0.35;
 	SPECULAR = 0.0;
-	press = vec3(0.95, 0.6, 0.0);
+	press = vec3(shape, 0.6, 0.0);
 }

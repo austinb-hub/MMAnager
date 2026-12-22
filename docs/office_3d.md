@@ -1,12 +1,89 @@
 # The 3D office
 
-The office is being rebuilt as a real 3D scene, one item per thread: shell (desk, wall, window), then the
-calendar, corkboard, lamp, phone, clipboard, gloves and wraps, blueprint, TV and tapes, and small props.
-Read this before starting one of them.
+The office is being rebuilt as a real 3D scene, one item per thread. This file holds the rules every
+item thread follows: the camera and room first, then the pipeline (files, axes, materials, light,
+clickable spots). Items: shell (desk, walls, window, floor, ceiling), calendar, corkboard, lamp, phone,
+clipboard, gloves and wraps, blueprint, TV and tapes, chair, small props.
 
 Until the last thread, the game still shows the old poster (`assets/ui/desk.png`, `desk/spots.json`,
 `tools/art/desk.py`). The 3D office lives only in `tests/office.tscn`. The thread that finishes the
 props switches `main.gd` over to it and deletes those three files.
+
+## Camera and framing
+
+The old poster camera sat close over the desk and felt tight. The 3D office pulls back to show the
+room: the whole desk, a strip of floor, both side walls and a big window onto the gym.
+
+![Framing, with grey stand-ins for the room and the gym](office_3d_framing.png)
+
+The picture is a blockout. The poster props are real, but the floor, side walls, chair, side-wall props
+and the gym are rough stand-ins.
+
+### Camera
+
+| | Blender (Z up) | Godot (Y up) |
+|-|----------------|--------------|
+| Position | `(0, -2.2, 1.95)` | `(0, 1.95, 2.2)` |
+| Looks at | `(0, 0.5, 1.05)` | `(0, 1.05, -0.5)` |
+| Lens | 22 mm, 36 mm sensor | `fov = 49.4` (vertical), `keep_aspect = KEEP_HEIGHT` |
+
+In Godot this is `GymView.OFFICE_CAM`. `GymView.WINDOW_CAM` stays on the old poster camera while the game
+still shows the poster, so the gym keeps lining up with the painted window. The thread that switches the
+game to the 3D office points `GymView.cam` at `OFFICE_CAM` and deletes `WINDOW_CAM`.
+
+Why these values:
+
+- 2.2 m back from the desk edge (it was 1.16 m) shows the room around the desk, so the shot no longer
+  feels cramped.
+- 1.95 m high looks down on the desk top, so the chair sits below the props instead of in front of them.
+- 22 mm is wide enough to show both side walls, without the stretched corners of a wider lens.
+- A fixed vertical FOV keeps the desk the same size on every screen. Wider screens show more side wall.
+
+### The room
+
+| Part | Size and place (Blender) |
+|------|--------------------------|
+| Side walls | x = -1.8 and x = 1.8, from the back wall to past the camera |
+| Back wall | x -1.8 to 1.8, face at y = 0.98 (trim the old 6 m wall) |
+| Window hole | x -1.3 to 1.3, z 1.10 to 2.15, one thin mullion at x = 0 |
+| Floor | z = 0, whole room |
+| Ceiling | z = 3.02, modelled but out of frame |
+
+Nothing behind the camera is modelled. The room is 3.6 m wide so that the side walls show. At 4.4 m
+or more they fall out of frame. The window fills most of the back wall because the wall props moved to
+the side walls.
+
+### What goes where
+
+- Desk and desk props: where `desk()` in `tools/art/desk.py` puts them.
+- Lamp: on the desk, in front of the glass.
+- Calendar: left side wall, about y 0.0 to 0.6, z 1.3 to 2.0.
+- Corkboard: right side wall, about y -0.2 to 0.75, z 1.3 to 1.95.
+- Chair: empty office chair, pushed back from the desk and turned to the lower left, cut by the frame
+  corner. It must never cover the desk top. It is not clickable. It gets its own item thread.
+
+### Screen safe areas
+
+The design frame is 1920x1080. The HUD covers the top 90 px (date and fight chips) and the bottom 120 px
+(roster). Keep every clickable item and its tag between them. In this shot the top band is wall and
+window frame, and the bottom band is floor and chair, so nothing is lost under the HUD.
+
+### Camera movement
+
+- Mouse parallax only. The camera turns up to about 2 degrees and slides up to about 3 cm toward the
+  cursor, eased. Picking still casts from the live camera, and tags follow `Office.tag_at`, so clicks
+  stay correct while it moves.
+- No zoom when an item is clicked. Panels open over the shot as they do now. Each zoom would add a wait
+  to every click and need a close-up camera per item.
+- Turning to face a side wall is decided after the side-wall props are modelled, only if they are hard
+  to read from this shot.
+- The parallax is built by the thread that switches the game to the 3D office.
+
+### The gym through the window
+
+The window now shows about three times more gym than the poster did. When the gym is first seen
+through `OFFICE_CAM`, check the edges and the far wall, and fill anything bare. The clip cameras
+(`GymView.SPOTS`) do not change.
 
 ## Files
 
@@ -25,14 +102,9 @@ Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_h
 - Metres. Blender Z-up exports to glTF Y-up: Blender `(x, y, z)` is Godot `(x, z, -y)`. Blender +Y goes
   into the room, towards the gym.
 - One shared frame for the office and the gym. Nothing is re-centred. Every object stays at its real
-  place, and every glb drops in at the origin. Sizes and places for items still to be modelled are in
-  `desk()` in `tools/art/desk.py`. Use them so the picture keeps its layout.
-- Landmarks (Blender coordinates):
-  - desk top centre `(0, 0.36, 0.735)`, 2.3 x 1.02 x 0.05
-  - back wall face at y = 0.98, wall centre y = 1.02
-  - window hole x -0.56 to 0.60, z 1.10 to 1.98
-- Camera: `GymView.WINDOW_CAM`, at Godot `(0.02, 1.70, 1.16)` looking at `(0.02, 1.045, -0.62)`, fov 43.3.
-  This is the same camera as the old poster (Blender lens 25.5 mm).
+  place, and every glb drops in at the origin. Use the room table above. Desk props keep their places
+  from `desk()` in `tools/art/desk.py`.
+- Desk top centre `(0, 0.36, 0.735)` in Blender, 2.3 x 1.02 x 0.05.
 
 ## Materials
 
@@ -40,6 +112,8 @@ Each mesh gets one material, named by its ink. Godot reads the name, not the col
 
 - `ink_<hex>`: one flat ink, for example `ink_8a3a27`.
 - `grain_<hex>_<hex>`: a base ink with a second ink in stretched blots along x, as wood grain.
+- `room_<hex>`: walls, floor, ceiling. Shape shading stops at the shade tone, never black, and they cast
+  no shadow (the ceiling would shade the whole room).
 
 `Office` replaces every material with `desk/office.gdshader`. That shader includes
 `fight/poster.gdshaderinc`, so the result is flat ink, one darker shade tone, then black. It tints
@@ -50,7 +124,7 @@ truly needs a printed picture (photos, the TV screen). Keep the inks from `tools
 
 - The office is on render layer 2 (`Office.LAYER`). It has its own sun, in the same direction as the old
   poster sun. That sun lights only layer 2.
-- The gym sun leaves out layer 2. So the office wall does not shade the gym, and the gym sun does not
+- The gym sun leaves out layer 2. So the office walls do not shade the gym, and the gym sun does not
   light the office.
 - Ink lines and the paper come from the gym's passes (`Arena.lines`, `Arena.press_sheet`), which cover
   the whole picture.
@@ -63,23 +137,24 @@ These replace `desk/spots.json`.
   ...). Put it where the item's tag pins.
 - Parent the item's meshes to that empty. They become its click target. A mesh named `hit_<anything>`
   is a hidden click target only. The window uses one (`hit_gym`) to fill the hole.
-- `Office` gives every office mesh a collider on layer 2. Meshes with no spot block the ray, so items
-  behind them are not clicked by mistake.
+- `Office` gives every office mesh a collider on layer 2. Meshes with no spot (walls, the mullion) block
+  the ray, so items behind them are not clicked by mistake.
 - `Office.pick(cam, screen_point)` returns the key or `""`. `Office.tag_at(cam, key)` gives the tag's
   screen position. The tags stay 2D `Slab` buttons.
-- The shell has one spot, `gym`, on the window. The old poster opened the gym from the blueprint. The
-  blueprint thread decides whether both open it.
+- The shell has one spot, `gym`, on the left pane of the window. The old poster opened the gym from the
+  blueprint. The blueprint thread decides whether both open it.
 
 ## The window
 
 The office and the gym are one 3D world, seen by one camera (`GymView.cam`). The window is a real hole
-in the wall, and the gym is behind it. Clip cameras (`GymView.SPOTS`) stand between the wall and the
-desk, so hide the office while a clip is filmed.
+in the wall, and the gym is behind it. The gym floor stops at the back wall, so it does not show
+through the office floor. Clip cameras (`GymView.SPOTS`) stand between the wall and the desk, so hide
+the office while a clip is filmed.
 
 ## Making an item
 
 1. Open `tools/art/office.blend`. Add a collection named after the item to the `office` scene. Model it
    in place, with materials named as above and a `spot_<key>` empty if it is clickable.
 2. Export it with `tools/art/office_export.py` (pass `'ONLY': ['<item>']`). Save the .blend.
-3. Run `godot --path . res://tests/office.tscn -- <folder>` and look at `<folder>/office.png`. If you add
-   a spot, add a check for it to `tests/office.gd`.
+3. Run `godot --path . res://tests/office.tscn -- <folder>` and look at `<folder>/office.png`. It uses
+   `GymView.OFFICE_CAM`. If you add a spot, add a check for it to `tests/office.gd`.

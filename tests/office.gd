@@ -1,5 +1,5 @@
 extends Node3D
-## The 3D office over the live gym, seen from the window camera. Checks the clickable spots and saves a picture.
+## The 3D office over the live gym, seen from the office camera. Checks the clickable spots and saves a picture.
 ## godot --path . res://tests/office.tscn -- <folder>
 
 func _ready() -> void:
@@ -8,6 +8,8 @@ func _ready() -> void:
 	add_child(gym)
 	var office := Office.new()
 	add_child(office)
+	gym.cam.fov = GymView.OFFICE_CAM.fov
+	gym.cam.look_at_from_position(GymView.OFFICE_CAM.pos, GymView.OFFICE_CAM.look)
 	for i in 4:
 		await get_tree().physics_frame
 	var size := get_viewport().get_visible_rect().size
