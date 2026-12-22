@@ -1,6 +1,6 @@
 # Routine calendar
 
-Status: design confirmed by Andrew. Steps 1 and 2 (core, tests and the screen) are built. Step 3 is left: the live wall calendar and the head coach's introduction. It builds on the day system from `coach-day` (see "A day" in `docs/DESIGN.md`).
+Status: design confirmed by Andrew. All three steps are built. It builds on the day system from `coach-day` (see "A day" in `docs/DESIGN.md`).
 
 **Goal:** run up to four fighters without making up to 20 choices a day, and without the calendar becoming a chore itself.
 
@@ -26,7 +26,7 @@ Every fighter uses the same system, and any fighter's day can be played by hand.
 
 ## The screen
 
-- Opens from the wall calendar on the desk. Its crosses and fight circle become live.
+- Opens from the wall calendar on the desk. It shows last week, this week and the next three: past days crossed off, today marked, every fight circled (the selected fighter's in a thicker line).
 - Shows all fighters for one week: one row each, seven days across, with paging to later weeks.
 - Each row shows the fighter, his focus, his fight countdown and his usual week. "Repeat every week" appears when the week on screen differs from it.
 - Pick a stamp, then tap or drag across days. This changes only those dates.
@@ -66,7 +66,7 @@ The target is one surprise stop every 4-5 days with a full gym, not counting agr
 
 ## First time
 
-After 3 hand-played days, the head coach points at the wall calendar and offers to run the week. It works with one fighter. Every fighter starts on Balanced.
+After 3 hand-played days, the head coach points at the wall calendar and offers to run the week. He offers once, and not at all if you open the calendar first. It works with one fighter. Every fighter starts on Balanced.
 
 ## Build order
 
@@ -94,4 +94,5 @@ Check with Andrew after each step.
 - `data/stamps.json` holds what each stamp does, `data/weeks.json` the ready-made weeks.
 - The "calendar" section of `core/game.gd` holds the rules. `play_day()` plays one planned day, `stop()` says why play should stop, `finish_day(f)` completes a day started by hand.
 - `forecast(f, days)` runs a copy of the fighter through the same rules without luck. The energy bars and the "hold" card use it.
+- The wall calendar is `desk/wall_calendar.gd`, drawn over the painted page. `Game.hand_days` counts the days until the head coach's offer.
 - The screen is `ui/menus/calendar_menu.gd`. The desk has "Play days", which becomes "Finish day" once a fighter's day has started.

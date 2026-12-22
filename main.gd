@@ -155,6 +155,7 @@ func open_menu(what: String) -> void:
 				(menu as GymMenu).tab = "staff"
 				menu.rebuild())
 		"calendar":
+			Game.end_tour()
 			var m := CalendarMenu.new()
 			menu = m
 			layer.add_child(m)
@@ -181,7 +182,7 @@ func _swap_menu(what: String) -> void:
 	open_menu(what)
 
 func _advice(f: Fighter) -> String:
-	var who := String(Data.staff[Game.head].name).trim_prefix("Dr. ").split(" ")[0]
+	var who := Game.head_name()
 	if f.energy < 30.0: return "%s says: “He's running on fumes. Let him rest.”" % who
 	if f.health < 50.0: return "%s says: “He's banged up. Look after him.”" % who
 	var d := Game.days_to_fight(f)

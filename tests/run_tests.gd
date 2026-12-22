@@ -234,6 +234,25 @@ func _test_calendar() -> void:
 	G.load_run()
 	f = G.current()
 	check(G.stamp_for(f, 8) == "hard" and G.stamp_for(f, 12) == "rest", "stamps survive a save")
+	G.new_run(20)
+	f = G.sign_prospect(0)
+	_quiet(f)
+	G.play_day()
+	var early := false
+	for i in 3:
+		_quiet(f)
+		early = early or G.offers_tour()
+		G.end_day(f)
+	check(not early and G.offers_tour(), "the head coach offers the calendar after 3 days by hand, planned days do not count")
+	G.save_run()
+	G.load_run()
+	check(G.offers_tour(), "his offer survives a save")
+	G.end_tour()
+	f = G.current()
+	_quiet(f)
+	G.end_day(f)
+	G.load_run()
+	check(not G.offers_tour(), "and he makes it once")
 
 func _plan(f: Fighter, stamp: String) -> Array:
 	_quiet(f)
@@ -585,5 +604,12 @@ func _test_bag() -> void:
 		var slow := HeavyBag.make(model)
 		var far_slow := _punch(slow, 20.0)
 		check(absf(far_slow - far) < 0.25 * far, "same swing at 20 fps (%.0f cm)" % (far_slow * 100.0))
+		var a := Actor.fighter({})
+		add_child(a)
+		for combo in GymView.PUNCHES + GymView.KICKS:
+			for move in combo:
+				if bag.reach(a, move).x < 0.6:
+					check(false, "%s lands on the bag" % move)
+		a.free()
 		bag.free()
 		slow.free()

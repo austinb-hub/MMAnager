@@ -126,6 +126,28 @@ func _calendar() -> void:
 	await _frames(5)
 	await _snap("cal_stop")
 
+func _wall() -> void:
+	var f := _begin(6)
+	for i in 3:
+		f.request = {}
+		Game.end_day(f)
+	f.request = {}
+	main._reports.clear()
+	main._refresh()
+	await get_tree().create_timer(5.0).timeout
+	await _snap("wall_tour")
+	for i in 9:
+		f.request = {}
+		Game.end_day(f)
+	Game.end_tour()
+	f.request = {}
+	Game.accept_offer(Game.offers[0])
+	f.dates = [Game._make_event(f, "podcast", Game.day() + 3)]
+	main._reports.clear()
+	main._refresh()
+	await get_tree().create_timer(5.0).timeout
+	await _snap("wall_fight")
+
 func _gym() -> void:
 	_begin()
 	Game.cash = 99999

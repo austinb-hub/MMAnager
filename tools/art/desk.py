@@ -144,18 +144,9 @@ def desk():
     group()
     for x in (X0, X1): box((x, Y - .03, (Z0 + Z1) / 2), (.045, .09, Z1 - Z0 + .05), frame, bev=0)
     for z in (Z0, Z1): box((.02, Y - .03, z), (X1 - X0 + .05, .1, .045), frame, bev=0)
-    # calendar
+    # calendar: only the page, desk/wall_calendar.gd writes the days on it
     group(); c = sheet((-.90, .974, 1.56), .44, .545, paper, (90, 0, 1.5))
-    quad(0, .235, .44, .075, red, c); text('FIGHT CAMP', 0, .233, .066, paper, c)
-    dx, dy = .059, .079
-    for i, d in enumerate('MTWTFSS'): text(d, (i - 3) * dx, .168, .034, ink_, c)
-    for i in range(8): stroke([((i - 3.5) * dx, .140), ((i - 3.5) * dx, .140 - 5 * dy)], .0022, ink('8f836a'), c)
-    for j in range(6): stroke([(-3.5 * dx, .140 - j * dy), (3.5 * dx, .140 - j * dy)], .0022, ink('8f836a'), c)
-    for n in range(17):
-        x, y, k = (n % 7 - 3) * dx, .140 - (n // 7 + .5) * dy, .019
-        a, b = random.uniform(-.004, .004), random.uniform(-.004, .004)
-        stroke([(x - k, y + k * 1.2 + a), (x + k, y - k * 1.2 + b)], .0062, red, c); stroke([(x - k + b, y - k * 1.2), (x + k, y + k * 1.2 + a)], .0062, red, c)
-    ring(2 * dx, .140 - 3.5 * dy, .026, .029, .0055, red, c)
+    quad(0, .21875, .44, .1075, red, c); text('FIGHT CAMP', 0, .188, .050, paper, c)
     # corkboard with three of the team
     group(); box((.98, .972, 1.575), (.60, .02, .50), ink('4c2a16'), bev=0)
     group(); box((.98, .965, 1.575), (.555, .02, .455), ink('d3984f', second='b57c39', size=90, cover=.60), bev=0)
