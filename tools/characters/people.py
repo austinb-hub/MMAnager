@@ -274,11 +274,16 @@ def bun(sh):
     f=np.array([q for y in range(16) for x in range(28) for q in((I(y,x),I(y,x+1),I(y+1,x+1)),(I(y,x),I(y+1,x+1),I(y+1,x)))]);W=np.zeros((len(v),NB));W[:,BI['head']]=1
     if (np.einsum('ij,ij->i',tnormals(v,f),d)>0).mean()<.5:f=f[:,::-1]
     uv=np.stack([.10+.10*A.ravel()/np.pi,.45+.18*B_.ravel()/6.28],1);return simple('bun',lambda q:(v,d),f,W,v,uv)
-def crew(base,female=False):
+CR=dict(muscle=.74,weight=.66,height=.55,prop=.7,race=dict(caucasian=1),detail=dict(CM['detail']))
+def latex(sh):
+    """thin black gloves"""
+    p=M1@sh.v;T=np.where(p[:,0]>0,limbt(sh,p,'farm_l','hand_l'),limbt(sh,p,'farm_r','hand_r'));h=W1[:,[BI[b] for b in BN if b[:4] in('hand','thum','inde','midd','ring','pink')]].sum(1);f=W1[:,[BI[b] for b in BN if b[:4]=='farm']].sum(1)
+    return skin_surf(sh,'latex',((h>.3)|((f>.5)&(T>.90)))[f1].all(1),buv,tuck=np.full(len(p),-.0016))
+def crew(base,female=False,ref=False):
     e=dict(EXPR);bod={'heavy':dict(base,weight=.95),'lean':dict(base,weight=.28)};sh=Shapes(base,bod,faces_for(base),e,k_unsharp=0,relief=.25)
-    p=M1@sh.v;H=sh.R[BI['hips'],1,3]/.955;body=[];spos,F,W,rp=shirt(sh,loose=female);sh_=simple('shirt',spos,F,W,rp,cyl_uv(rp));qpos,F2,W2,rp2=pants(sh);pn=simple('pants',qpos,F2,W2,rp2,cyl_uv(rp2))
+    p=M1@sh.v;H=sh.R[BI['hips'],1,3]/.955;body=[];spos,F,W,rp=shirt(sh,loose=True,**(dict(sleeve=.66,hem=.95) if ref else {}));sh_=simple('shirt',spos,F,W,rp,cyl_uv(rp));qpos,F2,W2,rp2=pants(sh);pn=simple('pants',qpos,F2,W2,rp2,cyl_uv(rp2))
     T=np.where(p[:,0]>0,limbt(sh,p,'uarm_l','farm_l'),limbt(sh,p,'uarm_r','farm_r'));armw=W1[:,[BI[b] for b in BN if b[:4] in('hand','farm','uarm','thum','inde','midd','ring','pink')]].sum(1)
     hid=np.where(armw>.5,T<.44,(p[:,1]<sh.R[BI['neck'],1,3]-.075));vis=~hid[f1].all(1)&~HEADF
-    body=[skin_surf(sh,'skin_body',vis,buv),sh_,pn,shoes(sh)];hd,keys=head_node(sh)
+    body=[skin_surf(sh,'skin_body',vis,buv),sh_,pn,shoes(sh)]+([latex(sh)] if ref else []);hd,keys=head_node(sh)
     if female:hd.append(bun(sh))
     return sh,{'body_mesh':(body,sh.body),'head_mesh':(hd,keys)}

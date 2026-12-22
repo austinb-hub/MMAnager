@@ -95,7 +95,7 @@ func _moments() -> void:
 	var x := Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
-	x.gap = 1.4
+	x.at = [Vector3(-0.7999999999999999, 0, 0), Vector3(0.7999999999999999, 0, 0)]
 	x._cam_mode = "side"
 	await _frames(12)
 	await _snap("m0_stance")
@@ -122,7 +122,7 @@ func _moments() -> void:
 	x._break({"round": 1, "dur": 7.0, "type": "break"})
 	await _frames(14)
 	await _snap("m5_corner")
-	await _frames(80)
+	await _frames(130)
 	x._ground = false
 	x._strikes({"side": 0, "seq": [{"move": "hook", "res": "ko", "heavy": true}]})
 	await _frames(11)
@@ -142,7 +142,7 @@ func _ko() -> void:
 	var x := Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
-	x.gap = 1.2
+	x.at = [Vector3(-0.7, 0, 0), Vector3(0.7, 0, 0)]
 	x._cam_mode = "side"
 	x.hud.visible = false
 	sim.sides[1].cut = 0.7
@@ -168,7 +168,7 @@ func _reel() -> void:
 	var x := Fight.new()
 	add_child(x)
 	x.setup(f, f.booking.opponent, sim, f.booking)
-	x.gap = 1.3
+	x.at = [Vector3(-0.75, 0, 0), Vector3(0.75, 0, 0)]
 	x._cam_mode = "side"
 	x.hud.visible = false
 	await _frames(6)

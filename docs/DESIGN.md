@@ -43,7 +43,7 @@ Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`
 ## Not in the demo yet
 
 - Weight cuts, injuries that last, contracts, sponsors, press
-- Clinch work against the fence, more submissions, guard and side control
+- Clinch work against the fence, guard and side control, more submissions (rear naked choke, armbar and arm triangle are in)
 - Portraits for staff are one model in different colours
 - Southpaws, women's models, more body types, hair and faces
 - Music, commentary, walkouts

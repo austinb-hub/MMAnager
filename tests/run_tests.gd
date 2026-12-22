@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_gym()
 	_test_corner()
 	_test_fights()
+	_test_clips()
 	_test_save()
 	_test_long_run()
 	print("\n%s" % ("ALL PASSED" if failed == 0 else "%d FAILED" % failed))
@@ -185,3 +186,27 @@ func _test_long_run() -> void:
 		check(f.wins + f.losses >= 8 or not G.active, "run %d reaches eight fights or ends (%d steps)" % [n, steps])
 	for s in summary:
 		print("        " + s)
+
+## Every move, reaction and hold the fight can ask for has to be in the models, or it would silently not play.
+func _test_clips() -> void:
+	print("Moves")
+	var need := ["idle", "idle_tired", "idle_hurt", "step_fwd", "step_back", "step_left", "step_right", "dash_fwd", "dash_back", "block", "block_body", "check",
+		"ko_flash", "ko_body", "get_up", "get_up_body", "takedown_att", "takedown_def", "sprawl_att", "sprawl_def", "mount_top_idle", "mount_bottom_idle",
+		"mount_bottom_cover", "mount_bottom_hit", "mount_bottom_hit_l", "mount_bottom_out", "mount_up", "standup_top", "standup_bottom", "win_walk", "celebrate",
+		"stand", "raised", "raised_r", "dejected", "sit", "ice", "run", "bag_combo"]
+	for id in Data.moves:
+		var m: Dictionary = Data.moves[id]
+		need.append(id)
+		if not m.get("ground", false):
+			need.append_array([m.react, m.fall])
+			need.append_array(m.evade.filter(func(e: String) -> bool: return e != "back"))
+	for h in FightSim.SUBMISSIONS:
+		need.append_array([h + "_top", h + "_bottom", h + "_top_esc", h + "_bottom_esc", h + "_up"])
+	var a := Actor.fighter({})
+	var lost := need.filter(func(c: String) -> bool: return not a.anim.has_animation(c) or not Data.clips.has(c))
+	check(lost.is_empty(), "every clip a fight asks for exists %s" % [lost])
+	a.free()
+	var r := Actor.referee({})
+	lost = ["ref_idle", "ref_low", "ref_walk", "ref_back", "ref_run", "ref_stop", "ref_go", "ref_raise", "ref_raise_l", "stand"].filter(func(c: String) -> bool: return not r.anim.has_animation(c))
+	check(lost.is_empty(), "the referee has all his moves %s" % [lost])
+	r.free()
