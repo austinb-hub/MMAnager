@@ -61,8 +61,8 @@ the side walls.
   by the edge of a 16:9 frame.
 - Corkboard: right side wall, y 0.20 to 0.92, z 1.30 to 1.95. Like the calendar, it stays behind y 0.2 so that
   a 16:9 frame does not cut it.
-- Chair: empty office chair, pushed back from the desk and turned to the lower left, cut by the frame
-  corner. It must never cover the desk top. It is not clickable. It gets its own item thread.
+- Chair: empty office chair at (-0.40, -0.80), turned 35 degrees to the lower left, cut by the bottom of the
+  frame. It must never cover the desk top. It is not clickable.
 
 ### Screen safe areas
 
@@ -265,6 +265,16 @@ the level's name stands next to "THE GYM". Call `Office.refresh()` when an upgra
 
 It lies 4.5 cm further back than on the poster, or the clipboard's clip covers the title. The pencil is 1.8 cm thick,
 like the clipboard's pen.
+
+## The chair
+
+A steel swivel chair to match the desk: frame in the desk's greens (`ink_74845f`, `ink_46543f`), seat and back in oxblood
+vinyl (`ink_6a2a22`), black arm pads and casters (`ink_24221f`). The origin of every part is the foot of the column, so
+one rotation about the vertical axis turns the chair. It has no spot and no idle motion.
+
+The top of the back, 0.89 m high, ends just under the front edge of the desk top on screen, and the drawer pulls stay
+in view. `tests/office.tscn` fails if any part of the chair rises above that edge. Moving the chair closer to the desk lifts
+it on screen: at y = -0.70 it already covers the edge.
 
 ## The mug, the recovery kit and the cash tin
 
