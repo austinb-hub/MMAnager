@@ -9,6 +9,9 @@ const SUN := Vector3(0.50, -1.0, -0.42)    ## same sun as the old poster, tools/
 const LAMP_CONE := 59.0       ## half the desk lamp's cone, in degrees (118 in tools/art/desk.py)
 const PHOTOS := 6            ## photos on the corkboard, photo_0 to photo_5
 const LAMP_REACH := 2.2       ## metres; the pool ends on the desk, short of the side wall
+const RING_GAP := 14.0        ## seconds between two rattles of the ringing phone
+const RING_TILT := 2.5        ## degrees the handset lifts when it rattles
+const RING_RED := Color("ff4a2e")    ## the phone's light while it is lit
 
 var spots := {}               ## key -> Node3D where its tag pins
 var prints := {}              ## key -> Texture2D drawn over the materials named print_<hex>_<key>
@@ -16,6 +19,14 @@ var lamp_on := true:          ## the desk lamp and its pool; off, the whole offi
 	set(on):
 		lamp_on = on
 		_show_lamp()
+var phone_ringing := false:   ## somebody is calling: the phone's light blinks and the handset rattles
+	set(on):
+		if on != phone_ringing:
+			_rung = 0.0
+		phone_ringing = on
+var _rung := 0.0             ## seconds since it started ringing
+var _phone_light: MeshInstance3D
+var _phone_lit: ShaderMaterial
 var _calendar: SubViewport
 var _printed := {}           ## key -> ShaderMaterial that prints it
 var _lamp: SpotLight3D
@@ -51,6 +62,27 @@ func _ready() -> void:
 		_lamp.global_transform = Transform3D(Basis.looking_at(-at.global_basis.y), at.global_position)    # Blender -Z is glTF -Y
 	_show_lamp()
 	_pin_photos()
+	_phone_light = find_child("phone_light", true, false)
+	_phone_lit = ShaderMaterial.new()      # not in _inks: it stays lit when the lamp is off
+	_phone_lit.shader = preload("res://desk/office.gdshader")
+	_phone_lit.set_shader_parameter("color", RING_RED)
+	_phone_lit.set_shader_parameter("glow", true)
+	_phone_lit.set_shader_parameter("lamp_on", true)
+
+func _process(delta: float) -> void:
+	# the light is on for the first half of every second; it covers the dark ink, which stays underneath
+	_phone_light.material_override = _phone_lit if phone_ringing and fmod(_rung, 1.0) < 0.5 else null
+	if phone_ringing:
+		if fmod(_rung, RING_GAP) < delta:
+			_rattle()
+		_rung += delta
+
+## The handset hinges on its back edge, where its origin is, and knocks in the cradle for 0.35 s.
+func _rattle() -> void:
+	var handset := find_child("phone_handset", true, false) as Node3D
+	var tw := create_tween()
+	for i in 7:
+		tw.tween_property(handset, "rotation:x", deg_to_rad(-RING_TILT) if i % 2 == 0 and i < 6 else 0.0, 0.05)
 
 ## Draw what changes with the days again, and pin up the team as it is now.
 func refresh() -> void:

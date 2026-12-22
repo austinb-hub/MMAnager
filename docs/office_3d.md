@@ -208,6 +208,19 @@ The spot key is `team`.
 
 The photo paper is a single flat sheet. Paper with thickness gets dashed ink lines along its edge.
 
+## The phone
+
+The spot key is `phone`. `Office.phone_ringing` (default off) says that somebody is calling. While it is on:
+
+- The red light blinks: lit for the first half of every second. `phone_light` is a dark `ink_`. `Office` covers it with
+  a flat lit red that ignores the night and the lamp, so a call shows with the lamp off too.
+- The handset knocks in its cradle for 0.35 s, at once and then every 14 s (`Office.RING_GAP`). The origin of
+  `phone_handset` is on its back edge, which is the hinge.
+
+Nothing in the game sets it yet. The thread that switches the game to the 3D office sets it where `Desk` counts the
+calls for its badge (`calls > 0`: fight offers and `Fighter.invite` look the same), and moves the 14 s timer, the tag
+shake and `Sfx.play("phone")` in `Desk._process` onto the rattle, so that they stay in step.
+
 ## The window
 
 The office and the gym are one 3D world, seen by one camera (`GymView.cam`). The window is a real hole
