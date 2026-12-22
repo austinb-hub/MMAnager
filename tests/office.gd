@@ -24,6 +24,15 @@ func _ready() -> void:
 	if office.pick(gym.cam, window) != "gym": bad.append("window does not open the gym")
 	if office.pick(gym.cam, Vector2(size.x * 0.5, size.y * 0.92)) != "": bad.append("desk opens something")
 	if office.pick(gym.cam, Vector2(size.x * 0.1, size.y * 0.62)) != "": bad.append("wall opens something")
+	var desk_edge := gym.cam.unproject_position(Vector3(0, 0.714, 0.15)).y      # under the front of the desk top
+	var chair := office.find_children("chair_*", "MeshInstance3D", true, false)
+	if chair.is_empty(): bad.append("no chair")
+	for m: MeshInstance3D in chair:
+		for v in m.mesh.get_faces():
+			if gym.cam.unproject_position(m.global_transform * v).y < desk_edge:
+				bad.append(m.name + " covers the desk top")
+				break
+		if office._spot_of(m) != "": bad.append(m.name + " opens something")
 	var cal := office.tag_at(gym.cam, "calendar")
 	if not Rect2(0, 90, size.x, size.y - 210).has_point(cal): bad.append("calendar tag under the HUD or off screen")
 	if office.pick(gym.cam, cal + Vector2(0, 60)) != "calendar": bad.append("calendar does not open")
