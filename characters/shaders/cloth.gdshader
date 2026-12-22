@@ -1,25 +1,55 @@
 shader_type spatial;
+render_mode cull_disabled;
+// UV = around and up the body in metres. UV2 and COLOR.r = where the point sits on the standing body.
 uniform vec3 color : source_color = vec3(0.5, 0.05, 0.04);
 uniform vec3 trim : source_color = vec3(0.86, 0.84, 0.80);
-uniform float shorts = 0.0;
-uniform float rough = 0.7;
-uniform float stripes = 0.0;
+uniform int kind = 0; // 0 plain, 1 fight shorts, 2 striped shirt, 3 shoes
+uniform int design = 0;
+uniform float rough = 0.78;
+uniform float fold = 1.0;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D folds : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 rp;
-varying vec3 rn;
-void vertex() { rp = vec3(UV, UV2.x); rn = NORMAL; }
+void vertex() { rp = vec3(UV2, COLOR.r * 0.9 - 0.3); }
 void fragment() {
 	vec3 c = color;
-	float band = smoothstep(1.004, 1.010, rp.y);
-	float side = smoothstep(0.036, 0.030, abs(rp.z + 0.004)) * smoothstep(0.118, 0.126, abs(rp.x));
-	c = mix(c, trim, max(band, side) * shorts);
-	c = mix(c, vec3(0.80), step(0.5, fract(rp.x * 13.0)) * stripes);
-	vec3 an = abs(rn);
-	vec2 uv = an.z > an.x ? rp.xy : rp.zy;
-	vec3 n = texture(weave, uv * 5.0).xyz - 0.5;
-	vec3 f = texture(weave, uv * vec2(1.1, 0.35)).xyz - 0.5;
-	NORMAL = normalize(NORMAL + vec3(n.xy * 0.05 + f.xy * 0.42, 0.0));
-	ALBEDO = c * (0.90 + 0.25 * f.x);
+	float dark = 1.0;
+	float f = fold;
+	if (kind == 1) {
+		float ax = abs(rp.x);
+		float side = smoothstep(0.034, 0.030, abs(rp.z + 0.004)) * smoothstep(0.10, 0.12, ax);
+		float t = 0.0;
+		if (design == 0) t = side;
+		else if (design == 1) t = smoothstep(0.004, 0.0, rp.y - 0.735 - 0.55 * (ax - 0.12) + 0.10 * rp.z) ;
+		else if (design == 2) { float k = rp.y * 1.0 + ax * 0.9 - 0.3 * rp.z; t = step(0.5, fract(k * 9.0)) * smoothstep(0.86, 0.80, rp.y); }
+		else t = smoothstep(0.012, 0.008, abs(rp.y - 0.716)) + smoothstep(0.005, 0.002, abs(rp.y - 0.742));
+		c = mix(c, trim, clamp(t, 0.0, 1.0));
+		float hem = smoothstep(0.0012, 0.0004, abs(rp.y - 0.707)) + smoothstep(0.0012, 0.0004, abs(ax - 0.0));
+		dark *= 1.0 - 0.35 * clamp(hem, 0.0, 1.0);
+		float band = smoothstep(0.996, 0.999, rp.y);
+		c = mix(c, color * 0.32, band);
+		dark *= 1.0 - 0.5 * smoothstep(0.0022, 0.0006, abs(rp.y - 0.997));
+		float rib = 0.5 + 0.5 * sin(rp.y * 2300.0);
+		dark *= mix(1.0, 0.82 + 0.18 * rib, band);
+		f *= 1.0 - 0.85 * band;
+		if (rp.z > 0.0) {
+			float lace = smoothstep(0.0028, 0.0018, abs(abs(rp.x) - 0.010 - 0.004 * sin(rp.y * 130.0))) * smoothstep(0.915, 0.925, rp.y) * smoothstep(1.004, 1.0, rp.y);
+			c = mix(c, vec3(0.75, 0.73, 0.69), lace);
+		}
+	} else if (kind == 2) {
+		c = mix(c, vec3(0.78), step(0.5, fract(rp.x * 13.0)));
+	}
+	else if (kind == 3) {
+		c = mix(c, vec3(0.62, 0.60, 0.56), COLOR.g);
+	}
+	vec3 n = texture(weave, UV * 7.0).xyz - 0.5;
+	vec4 w = texture(folds, UV * vec2(1.9, 1.25) + vec2(0.0, 0.31));
+	vec3 tn = vec3((w.xy - 0.5) * 2.4 * f + n.xy * 0.24, 1.0);
+	NORMAL_MAP = normalize(tn) * 0.5 + 0.5;
+	ALBEDO = c * dark * mix(1.0, 0.74 + 0.5 * w.b, f) * (0.94 + 0.3 * n.x);
+	AO = mix(1.0, 0.5 + 0.7 * w.b, f);
 	ROUGHNESS = rough;
-	SPECULAR = 0.25;
+	SPECULAR = 0.28;
+	RIM = 0.18; RIM_TINT = 0.7;
+	if (!FRONT_FACING) ALBEDO *= 0.35;
 }

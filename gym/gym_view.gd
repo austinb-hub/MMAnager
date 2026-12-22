@@ -248,7 +248,7 @@ func _pose(a: Actor, spot: String, action: String) -> void:
 	var s: Dictionary = SPOTS[spot]
 	a.position = s.at
 	a.rotation.y = s.yaw
-	var clip: String = {"bag": "bag_combo", "bag2": "bag_combo", "run": "run", "spar": "idle", "wrestle": "mount_top_idle", "rest": "sit", "ice": "sit"}[spot]
+	var clip: String = {"bag": "bag_combo", "bag2": "bag_combo", "run": "run", "spar": "idle", "wrestle": "mount_top_idle", "rest": "sit", "ice": "ice"}[spot]
 	if spot == "bag" and action == "":
 		clip = "bag_combo"
 	if a.current != clip:
@@ -313,7 +313,7 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 				await _tick(0.31, skip)
 				Sfx.play("block", -24.0, 0.6)
 		"rest", "ice":
-			me.play("sit", 0.0)
+			me.play("ice" if clip == "ice" else "sit", 0.0)
 			if clip == "rest":
 				me.position = Vector3(-1.4, 0.0, -6.45)
 				me.rotation.y = 0.0
@@ -325,11 +325,11 @@ func film(f: Fighter, clip: String, skip: Callable) -> void:
 			me.play("bag_combo", 0.0)
 			while _t < end and not skip.call():
 				var last := 0.0
-				for t in [0.17, 0.50, 0.88]:
+				for t in Data.clips.bag_combo.hits:
 					await _tick(t - last, skip)
 					last = t
 					Sfx.play("body", -10.0, randf_range(0.9, 1.15))
-				await _tick(1.75 - last, skip)
+				await _tick(me.length("bag_combo") - last, skip)
 	drift.kill()
 	for x in _extra:
 		x.queue_free()
