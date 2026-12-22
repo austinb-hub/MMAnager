@@ -230,6 +230,9 @@ The spot key is `phone`. `Office.phone_ringing` (default off) says that somebody
 `Desk.refresh()` sets it when there are calls (fight offers and `Fighter.invite` look the same). With every
 rattle `Office` emits `rang`, and `Desk` then plays the ring, so that they stay in step.
 
+The keys and the display are flat patches just above the body, with no sides. Raised keys got more ink lines than
+there are pixels.
+
 ## The clipboard
 
 The sheet is the report on `Game.current()`: name, record, and bars for boxing, wrestling, cardio and chin. Fighters
@@ -249,6 +252,7 @@ hand wraps. They open Train through `spot_training-gloves`. The
 gloves lie with the fists and thumbs in view. Seen from behind, with the cuffs to the camera, they did not read as gloves.
 Keep detail that is only a few pixels high flush with its surface: grooves and small bevels give the ink lines more edges
 than there are pixels, and turn to noise.
+The strap of each glove curves down into the mitt. A squared-off strap end has two folds, and prints as a double line.
 
 ## The TV and tapes
 
