@@ -1,7 +1,13 @@
 # The 3D office
 
 The office is being rebuilt as a real 3D scene, one item per thread. This file holds the rules every
-item thread follows. The shell thread adds its pipeline sections here when it merges.
+item thread follows: the camera and room first, then the pipeline (files, axes, materials, light,
+clickable spots). Items: shell (desk, walls, window, floor, ceiling), calendar, corkboard, lamp, phone,
+clipboard, gloves and wraps, blueprint, TV and tapes, chair, small props.
+
+Until the last thread, the game still shows the old poster (`assets/ui/desk.png`, `desk/spots.json`,
+`tools/art/desk.py`). The 3D office lives only in `tests/office.tscn`. The thread that finishes the
+props switches `main.gd` over to it and deletes those three files.
 
 ## Camera and framing
 
@@ -78,3 +84,84 @@ window frame, and the bottom band is floor and chair, so nothing is lost under t
 The window now shows about three times more gym than the poster did. When the gym is first seen
 through `OFFICE_CAM`, check the edges and the far wall, and fill anything bare. The clip cameras
 (`GymView.SPOTS`) do not change.
+
+## Files
+
+| What | Where |
+|------|-------|
+| Blender source, all items | `tools/art/office.blend`, scene `office`, one collection per item (`shell`, `lamp`, ...) |
+| Export script | `tools/art/office_export.py` |
+| Exported models | `assets/models/office/<collection>.glb`, one per collection |
+| Godot host | `desk/office.gd` (`Office`), `desk/office.gdshader` |
+| Check and picture | `tests/office.tscn` |
+
+Item and object names are lower snake case: `desk_top`, `window_frame`, `phone_handset`.
+
+## Units, axes, origins
+
+- Metres. Blender Z-up exports to glTF Y-up: Blender `(x, y, z)` is Godot `(x, z, -y)`. Blender +Y goes
+  into the room, towards the gym.
+- One shared frame for the office and the gym. Nothing is re-centred. Every object stays at its real
+  place, and every glb drops in at the origin. Use the room table above. Desk props keep their places
+  from `desk()` in `tools/art/desk.py`.
+- The desk is a straight steel tanker desk, aged green with a brown top, centred under the window and
+  against the back wall. Top: x -1.15 to 1.15, y -0.15 to 0.975, surface at z = 0.76 (props stand there,
+  as in `desk.py`). Drawers face the camera (the manager's side), with the kneehole between the cabinets at
+  x -0.635 to 0.635.
+- A baseboard 0.14 high and 2.5 cm deep runs along the back and side walls.
+- Parts of one object should touch or stand at least 1 cm apart. The ink lines turn thinner gaps and steps
+  into jagged or dashed edges.
+
+## Materials
+
+Each mesh gets one material, named by its ink. Godot reads the name, not the colour:
+
+- `ink_<hex>`: one flat ink, for example `ink_8a3a27`.
+- `grain_<hex>_<hex>`: a base ink with a second ink in stretched blots along x, as wood grain (nothing
+  uses it since the desk turned to steel; it stays for wooden props).
+- `room_<hex>`: walls, floor, ceiling. Shape shading stops at the shade tone, never black, and they cast
+  no shadow (the ceiling would shade the whole room).
+
+`Office` replaces every material with `desk/office.gdshader`. That shader includes
+`fight/poster.gdshaderinc`, so the result is flat ink, one darker shade tone, then black. It tints
+everything to night. The lamp thread adds the lamp's pool of light. Don't use textures unless the item
+truly needs a printed picture (photos, the TV screen). Keep the inks from `tools/art/desk.py`.
+
+## Light
+
+- The office is on render layer 2 (`Office.LAYER`). It has its own sun, in the same direction as the old
+  poster sun. That sun lights only layer 2.
+- The gym sun leaves out layer 2. So the office walls do not shade the gym, and the gym sun does not
+  light the office.
+- Ink lines and the paper come from the gym's passes (`Arena.lines`, `Arena.press_sheet`), which cover
+  the whole picture.
+
+## Clickable spots
+
+These replace `desk/spots.json`.
+
+- In Blender, add an empty named `spot_<key>` (key as in `Desk.LABELS`: `phone`, `training`, `money`,
+  ...). Put it where the item's tag pins.
+- Parent the item's meshes to that empty. They become its click target. A mesh named `hit_<anything>`
+  is a hidden click target only. The window uses one (`hit_gym`) to fill the hole.
+- `Office` gives every office mesh a collider on layer 2. Meshes with no spot (walls, the mullion) block
+  the ray, so items behind them are not clicked by mistake.
+- `Office.pick(cam, screen_point)` returns the key or `""`. `Office.tag_at(cam, key)` gives the tag's
+  screen position. The tags stay 2D `Slab` buttons.
+- The shell has one spot, `gym`, on the left pane of the window. The old poster opened the gym from the
+  blueprint. The blueprint thread decides whether both open it.
+
+## The window
+
+The office and the gym are one 3D world, seen by one camera (`GymView.cam`). The window is a real hole
+in the wall, and the gym is behind it. The gym floor stops at the back wall, so it does not show
+through the office floor. Clip cameras (`GymView.SPOTS`) stand between the wall and the desk, so hide
+the office while a clip is filmed.
+
+## Making an item
+
+1. Open `tools/art/office.blend`. Add a collection named after the item to the `office` scene. Model it
+   in place, with materials named as above and a `spot_<key>` empty if it is clickable.
+2. Export it with `tools/art/office_export.py` (pass `'ONLY': ['<item>']`). Save the .blend.
+3. Run `godot --path . res://tests/office.tscn -- <folder>` and look at `<folder>/office.png`. It uses
+   `GymView.OFFICE_CAM`. If you add a spot, add a check for it to `tests/office.gd`.
