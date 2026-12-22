@@ -57,7 +57,8 @@ the side walls.
 
 - Desk and desk props: where `desk()` in `tools/art/desk.py` puts them.
 - Lamp: on the desk, in front of the glass.
-- Calendar: left side wall, about y 0.0 to 0.6, z 1.3 to 2.0.
+- Calendar: left side wall, y 0.22 to 0.74, z 1.34 to 1.97. Nearer the camera than y 0.2, a side wall is cut
+  by the edge of a 16:9 frame.
 - Corkboard: right side wall, about y -0.2 to 0.75, z 1.3 to 1.95.
 - Chair: empty office chair, pushed back from the desk and turned to the lower left, cut by the frame
   corner. It must never cover the desk top. It is not clickable. It gets its own item thread.
@@ -121,6 +122,10 @@ Each mesh gets one material, named by its ink. Godot reads the name, not the col
   uses it since the desk turned to steel; it stays for wooden props).
 - `room_<hex>`: walls, floor, ceiling. Shape shading stops at the shade tone, never black, and they cast
   no shadow (the ceiling would shade the whole room).
+- `print_<hex>`: flat paper and other printed sheets. No shape shading, only cast shadows. Use it for anything
+  flat on the left wall: that wall faces away from the poster light, so an `ink_` there turns solid black.
+- `print_<hex>_<key>`: the same, with the texture `Office.prints[<key>]` printed over it. The mesh needs a UV map
+  that fills 0 to 1. The calendar page is `print_f0e3c4_calendar`.
 
 `Office` replaces every material with `desk/office.gdshader`. That shader includes
 `fight/poster.gdshaderinc`, so the result is flat ink, one darker shade tone, then black. It tints
@@ -150,6 +155,13 @@ These replace `desk/spots.json`.
   screen position. The tags stay 2D `Slab` buttons.
 - The shell has one spot, `gym`, on the left pane of the window. The old poster opened the gym from the
   blueprint. The blueprint thread decides whether both open it.
+
+## The calendar
+
+`WallCalendar` draws both the poster page and the 3D page. For 3D it draws into a `SubViewport`
+(`WallCalendar.page_viewport()`), and `Office.prints["calendar"]` is that picture. It draws once, not every
+frame, so call `Office.refresh()` when the days change (where `Desk` now redraws its calendar). The size of the
+picture, `WallCalendar.SHEET`, has the same shape as the mesh `calendar_page`. The spot key is `calendar`.
 
 ## The window
 
