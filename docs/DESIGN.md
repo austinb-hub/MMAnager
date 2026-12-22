@@ -59,7 +59,7 @@ Wrestling moves are animated in pairs, made for fighters exactly 1.05 m apart (`
 
 `HeavyBag` is a simulated weight on a chain. It reads the fists and feet of its `hitter` each frame, so any strike that touches it moves it, dents it and makes the sound.
 All the feel is in the constants at the top of `gym/heavy_bag.gd`: `MASS` (heavier swings less), `AIR` and `CREAK` (how fast it settles), `KEEP` and `FILL_SLOW` (how long dents last).
-Combos are `PUNCHES` and `KICKS` in `gym/gym_view.gd`. Stepping distance is measured from the animations (`HeavyBag.reach`), so new moves need nothing.
+Combos are `PUNCHES` and `KICKS` in `gym/gym_view.gd`. Stepping distance is measured from the animations (`HeavyBag.reach`), so new moves need nothing unless the limb arrives well before the hit time of the clip: then add it to `HeavyBag.LANDS`. Kicks play backwards from the moment they land, because the clips swing on through where a man would be.
 If the bones change, check `PARTS`: it says which bones hit and where the fist or foot is on them.
 
 ## Not in the demo yet

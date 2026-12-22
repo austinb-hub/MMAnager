@@ -30,21 +30,29 @@ const SINK := 0.082                   ## how deep a strike goes at its deepest
 const PARTS := [
 	["hand_l", Vector3(0, 0.090, -0.008), 0.052, 1300.0],      # closed fist
 	["hand_r", Vector3(0, 0.090, -0.008), 0.052, 1300.0],
-	["foot_r", Vector3(0, -0.035, 0.115), 0.045, 600.0],      # ball of the foot
-	["foot_r", Vector3(0, -0.015, 0.030), 0.045, 600.0],      # instep
-	["shin2_r", Vector3(0, 0.090, -0.010), 0.050, 600.0],     # lower shin
+	["foot_r", Vector3(0, -0.035, 0.115), 0.045, 2600.0],      # ball of the foot
+	["foot_r", Vector3(0, -0.015, 0.030), 0.045, 2600.0],      # instep
+	["shin2_r", Vector3(0, 0.090, -0.010), 0.050, 2600.0],     # lower shin
 	["foot_l", Vector3(0, -0.035, 0.115), 0.045, 600.0],      # the front kick is thrown with the left
 	["foot_l", Vector3(0, -0.015, 0.030), 0.045, 600.0],
 ]
+## When a strike gets to the bag, where that is not the hit time of the clip: this foot is out
+## early and waits there for a man to walk onto it.
+const LANDS := {"front_kick": 0.37}
 static var _reach := {}               ## what reach() has measured so far
 
 var radius: float
 var half: float                       ## half the height of the leather part
 var hitter: Actor:
 	set(v):
-		if v != hitter:
-			_last.clear()
+		if v == hitter:
+			return
+		_last.clear()
+		if is_instance_valid(hitter):
+			hitter.layer.modification_processed.disconnect(_feel)
 		hitter = v
+		if v:
+			v.layer.modification_processed.connect(_feel)
 
 var _body := Node3D.new()
 var _chain := Node3D.new()
@@ -71,7 +79,6 @@ static func make(model: String) -> HeavyBag:
 	return b
 
 func _build(m: Node3D) -> void:
-	process_priority = 10             # after the fighters have moved
 	add_child(_body)
 	add_child(_chain)
 	var parts := {}
@@ -164,13 +171,19 @@ func _links(metal: Material) -> void:
 	n.multimesh = mm
 	_chain.add_child(n)
 
+static func lands(a: Actor, move: String) -> float:
+	return LANDS.get(move, a.hit_time(move))
+
+func touched() -> bool:
+	return not _touch.is_empty()
+
 ## Where this strike lands for this fighter: x is how far from the middle of the
 ## bag to stand, y how high it lands. Read from the animation, so new models and moves just work.
 func reach(a: Actor, move: String) -> Vector2:
 	var key := [move, radius]
 	if not _reach.has(key):
 		var best := Vector2.ZERO
-		var hit := a.hit_time(move)
+		var hit := lands(a, move)
 		a.play(move, 0.0)
 		# only around the moment it lands: a kick reaches further on its way down, but that is not the hit
 		for i in 9:
@@ -191,16 +204,22 @@ func centre_at(height: float) -> Vector3:
 	return to_global(_p + up * ((height - _p.y) / up.y))
 
 func _process(delta: float) -> void:
-	var touching := []
-	if hitter and hitter.is_visible_in_tree():
-		for i in PARTS.size():
-			var sk := hitter.skeleton
-			var at := to_local(sk.global_transform * (sk.get_bone_global_pose(sk.find_bone(PARTS[i][0])) * Vector3(PARTS[i][1])))
-			touching.append({"id": i, "from": _last.get(i, at), "to": at, "r": PARTS[i][2], "max": PARTS[i][3]})
-			_last[i] = at
-	else:
+	if hitter == null or not hitter.is_visible_in_tree():
 		_last.clear()
-	advance(minf(delta, 0.1), touching)
+		advance(minf(delta, 0.1), [])
+		_show()
+
+## Called when the hitter's pose for this frame is final: blended, stepped and aimed, as it will be seen.
+func _feel() -> void:
+	if not hitter.is_visible_in_tree():
+		return
+	var touching := []
+	var sk := hitter.skeleton
+	for i in PARTS.size():
+		var at := to_local(sk.global_transform * (sk.get_bone_global_pose(sk.find_bone(PARTS[i][0])) * Vector3(PARTS[i][1])))
+		touching.append({"id": i, "from": _last.get(i, at), "to": at, "r": PARTS[i][2], "max": PARTS[i][3]})
+		_last[i] = at
+	advance(minf(get_process_delta_time(), 0.1), touching)
 	_show()
 
 ## Moves the bag on by `delta` while each part travels from `from` to `to`.
@@ -293,8 +312,8 @@ func _mark(part: Dictionary, at: Vector3, inward: Vector3, deep: float, closing:
 		_dents[_next].crease = 0.0
 		_next = (_next + 1) % DENTS
 		# A kick lands with foot and shin together, but it is one thud.
-		if closing > 1.2 and _touch.size() == 1:
-			struck.emit(clampf(closing * part.max / 12000.0, 0.0, 1.0))
+		if closing > 0.8 and _touch.size() == 1:
+			struck.emit(clampf(closing / 10.0, 0.0, 1.0))
 	_touch[part.id].fresh = true
 	var d := _dents[_touch[part.id].dent]
 	d.at = at

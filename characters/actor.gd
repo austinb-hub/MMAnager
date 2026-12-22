@@ -249,7 +249,7 @@ func play(clip: String, blend := 0.12, clip_speed := 1.0, from := 0.0) -> void:
 	layer.feet = plant and not LOOSE.any(func(l: String) -> bool: return clip.begins_with(l))
 	if anim.current_animation == clip:
 		anim.stop(true)
-	anim.play(clip, 0.0, clip_speed)
+	anim.play(clip, 0.0, clip_speed, clip_speed < 0.0)
 	anim.seek(from, true)
 
 ## Seconds into the clip he is in.
