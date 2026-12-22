@@ -11,6 +11,7 @@ var title := false            ## set before adding to the scene
 var crowd := Crowd.new()
 var _excite := 0.15
 var _target := 0.15
+var _hit: MeshInstance3D
 
 func _ready() -> void:
 	_cage()
@@ -30,6 +31,16 @@ func _process(delta: float) -> void:
 
 func set_excitement(v: float) -> void:
 	_target = maxf(_target, v)
+
+## Swaps the picture for the impact frame, burst at that point of the screen (0 to 1), until impact_off().
+func impact(at: Vector2) -> void:
+	var mat := _hit.material_override as ShaderMaterial
+	mat.set_shader_parameter("at", at)
+	mat.set_shader_parameter("turn", randf() * TAU)
+	_hit.visible = true
+
+func impact_off() -> void:
+	_hit.visible = false
 
 func _corner(i: float) -> Vector3:
 	var a := (i + 0.5) * TAU / SIDES
@@ -184,6 +195,15 @@ func _print() -> void:
 	mat.set_shader_parameter("ink", Crowd.tone(1.0))
 	mat.render_priority = 10
 	_flat(lines, mat).extra_cull_margin = 16384.0
+	var frame := ShaderMaterial.new()
+	frame.shader = preload("res://fight/impact.gdshader")
+	frame.set_shader_parameter("ink", Crowd.tone(1.0))
+	frame.set_shader_parameter("paper", Crowd.PAPER)
+	frame.set_shader_parameter("blood", Color("c4120f"))
+	frame.render_priority = 9        # under the lines
+	_hit = _flat(QuadMesh.new(), frame)
+	_hit.extra_cull_margin = 16384.0
+	_hit.visible = false
 	var sheet := ColorRect.new()
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE

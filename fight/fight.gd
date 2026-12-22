@@ -6,6 +6,7 @@ signal finished(result: Dictionary)
 
 const PAIR := 1.05            ## distance the wrestling moves are made for
 const APART := 1.42
+const IMPACT_SECS := 0.15     ## how long a knockdown freezes on its picture
 
 var sim: FightSim
 var fighters: Array[Fighter] = []
@@ -214,6 +215,7 @@ func _strikes(ev: Dictionary) -> void:
 		await wait(me.hit_time(hit.move))
 		_impact(ev.side, hit, m)
 		if hit.res in ["down", "ko"]:
+			await _impact_frame(him.bone_position({"head": "head", "body": "chest", "legs": "shin_l"}[m.target]))
 			await _drop(1 - ev.side, hit)
 			return
 		await wait(0.14)
@@ -244,7 +246,8 @@ func _impact(side: int, hit: Dictionary, m: Dictionary) -> void:
 		arena.set_excitement(0.65)
 		Sfx.play("ooh", -11.0, randf_range(0.95, 1.05))
 		hud.say(_call(side, m, hit))
-		_hit_stop(0.05)
+		if hit.res == "hit":      # a knockdown gets the impact frame instead
+			_hit_stop(0.05)
 	_marks()
 
 func _call(side: int, m: Dictionary, hit: Dictionary) -> String:
@@ -324,6 +327,7 @@ func _ground_strikes(ev: Dictionary) -> void:
 				arena.set_excitement(0.5)
 		_marks()
 		if hit.res == "ko":
+			await _impact_frame(him.bone_position("head"))
 			arena.set_excitement(1.0)
 			Sfx.play("roar", -3.0)
 			_slow(0.4, 0.5)
@@ -504,6 +508,24 @@ func _slow(rate: float, secs: float) -> void:
 func _hit_stop(secs: float) -> void:
 	if Engine.time_scale == 1.0:
 		_slow(0.08, secs)
+
+## A knockdown stops on one printed picture before the fall. Held in real time, at any fight speed.
+func _impact_frame(at: Vector3) -> void:
+	var fov := cam.fov
+	var shake := _shake
+	_shake = 0.0
+	cam.fov = fov * 0.8
+	ref.visible = false
+	hud.visible = false
+	arena.impact(cam.unproject_position(at) / get_viewport().get_visible_rect().size)
+	Engine.time_scale = 0.0
+	await get_tree().create_timer(IMPACT_SECS, true, false, true).timeout
+	Engine.time_scale = 1.0
+	arena.impact_off()
+	hud.visible = true
+	ref.visible = true
+	cam.fov = fov
+	_shake = shake
 
 func _place(now := false) -> void:
 	var d := Vector3(cos(angle), 0, -sin(angle))

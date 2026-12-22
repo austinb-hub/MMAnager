@@ -46,6 +46,7 @@ Fights are printed: flat ink, flat shadow, black outline. The gym and menus are 
 `fight/poster.gdshaderinc` shades everything in the cage. `Fight.setup()` turns on `Actor.poster`, which builds people with the `#ifdef POSTER` parts of their usual shaders.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
 `fight/press.gdshader` adds paper grain and misprint under the HUD. The arena has no tonemapping, so an ink on screen is the colour written in code.
+`fight/impact.gdshader` is the red, black and paper picture a knockdown freezes on. `Fight.IMPACT_SECS` is how long it holds.
 Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blackout.
 
 ## Heavy bags
