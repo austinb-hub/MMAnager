@@ -11,6 +11,7 @@ from scipy.sparse import coo_matrix,diags
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from headtex import CHAR,nz
+import legs
 FILE=CHAR+os.environ.get('MODEL','fighter')+'.glb'      # arms.py opens the coaches and the referee
 RELIEF=.50,.20   # how much further than sculpted the muscles stand out: everywhere, and on the belly and flanks
 ABS=.0062        # metres the belly muscles stand up between the folds across them. The sculpt has hardly any
@@ -56,6 +57,19 @@ def finer(p,where,longer=0.):
     for d in p['targets']:
         for n in d:d[n]=store(mid(dense(d[n])))
     hang(a,full);p['indices']=raw_(np.concatenate(out).astype(np.uint32).reshape(-1,1),5125,'SCALAR')
+def close_thighs(p):
+    """the legs end under the shorts as open tubes. A cap on each, or one sees through them when he sits or lies"""
+    a=p['attributes'];q=dense(a['POSITION']);t=view(p['indices']).reshape(-1,3).astype(int);_,i=np.unique(q.round(5),axis=0,return_inverse=True);i=i.ravel();e=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]);have={(x,y) for x,y in i[e]}
+    e=np.array([x for x,(y,z) in zip(e,i[e]) if (z,y) not in have]);m=q[e].mean(1);e=e[(np.abs(m[:,0])<.3)&(m[:,1]>.66)&(m[:,1]<.82)];b=np.unique(e);n=len(b);at=np.full(len(q),-1);at[b]=np.arange(n);new=len(q);out=[t]
+    rings=((.02,.97),(.045,.86),(.062,.6),(.070,.01));take=np.concatenate([np.arange(len(q))]+[b]*len(rings));x=q[b].copy();side=x[:,0]>0;c=np.where(side[:,None],x[side].mean(0),x[~side].mean(0));up=np.array([0,1,0])
+    for k in range(len(rings)):
+        lo=lambda j:e[:,j] if k==0 else new+(k-1)*n+at[e[:,j]];hi=lambda j:new+k*n+at[e[:,j]];out+=[np.c_[lo(1),lo(0),hi(0)],np.c_[lo(1),hi(0),hi(1)]]
+    pos=np.concatenate([q]+[np.c_[c[:,0],np.maximum(c[:,1]+h,x[:,1]+h*.7),c[:,2]]+(x-c)*[s,0,s] for h,s in rings]);jo,we=view(a['JOINTS_0']).astype(int),view(a['WEIGHTS_0']).astype(float);full=np.zeros((len(q),len(BN)));np.add.at(full,(np.arange(len(q))[:,None],jo),we/we.sum(1,keepdims=True))
+    for k in list(a):
+        if k not in('JOINTS_0','WEIGHTS_0','POSITION'):a[k]=store(dense(a[k])[take]/{5121:255.,5123:65535.}.get(G['accessors'][a[k]]['componentType'],1.))
+    a['POSITION']=store(pos);hang(a,full[take]);p['indices']=raw_(np.concatenate(out).astype(np.uint32).reshape(-1,1),5125,'SCALAR')
+    for d in p['targets']:
+        for k in d:d[k]=store(dense(d[k])[take])
 def keep(k,i):
     """as export.py made it: stored at the end of the file the first time"""
     if k not in KEPT:KEPT[k]=store(dense(i))
@@ -67,6 +81,10 @@ if 'finer' not in KEPT:
     for y0,y1,x0 in((1.035,1.275,.115),(1.045,1.262,.078)):finer(PRIM['skin_body'],lambda c:(c[:,1]>y0)&(c[:,1]<y1)&(np.abs(c[:,0])<x0)&(c[:,2]>.04))
     _e,_h=HEAD['farm_l'],HEAD['hand_l']
     for _ in range(2):finer(PRIM['skin_body'],lambda c:(np.abs(c[:,0])>_e[0]-.073)&(c[:,1]>_h[1])&(c[:,1]<_e[1]+.11),.0075)
+    if 'shorts' in PRIM:      # a fighter: legs, feet and shorts
+        for y0,y1,far in((.075,.76,.012),(.075,.76,.009),(.012,.13,.0055)):finer(PRIM['skin_body'],lambda c:(c[:,1]>y0)&(c[:,1]<y1)&(np.abs(c[:,0])<.4),far)
+        close_thighs(PRIM['skin_body'])
+        for far in(.012,.009):finer(PRIM['shorts'],lambda c:c[:,1]>.69,far)
     # the point of the elbow goes with the forearm, so that it stays a point when the arm bends
     a=PRIM['skin_body']['attributes'];q,j,w=dense(a['POSITION']),view(a['JOINTS_0']).astype(int),view(a['WEIGHTS_0']).astype(float);full=np.zeros((len(q),len(BN)));np.add.at(full,(np.arange(len(q))[:,None],j),w/w.sum(1,keepdims=True))
     for s_ in 'lr':
@@ -160,6 +178,17 @@ def wrap():
         x=posed+d;n=normals(x,f)*SIGN;dd,i=tree.query(x,k=6,workers=-1);ok=(RN[i]*n[:,None]).sum(2);score=dd+.03*(1-ok);b=score.argmin(1);r=np.arange(len(x));i=i[r,b];hit=RV[i];m=RN[i];q=x-m*((x-hit)*m).sum(1,keepdims=True)
         w=SEEN*(ok[r,b]>.45)*(dd[r,b]<.055)*1.;S=splu((diags(w+1e-4)+stiff*K).tocsc());d=S.solve((w[:,None]*(q-posed)))
     x=posed+d;dd,i=tree.query(x);print('left between skin and sculpt: %.1f mm at most places, %.1f mm worst'%(np.percentile(np.abs(((x-RV[i])*RN[i]).sum(1))[SEEN],90)*1000,np.abs(((x-RV[i])*RN[i]).sum(1))[SEEN].max()*1000));return x
+def trousers():
+    """the shorts: new folds, and room for the legs"""
+    p=PRIM['shorts'];a=p['attributes'];P,N=keep('shortsP',a['POSITION']),keep('shortsN',a['NORMAL']);j=cKDTree(P).query_pairs(1.2e-4,output_type='ndarray');_,i=connected_components(coo_matrix((np.ones(len(j)),(j[:,0],j[:,1])),shape=(len(P),)*2));_,k=np.unique(i,return_index=True);v=P[k];t=i[view(p['indices']).reshape(-1,3).astype(int)];t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])];_,A=lap(t,len(v))
+    sg=np.sign((normals(v,t)*N[k]).sum(1).mean())
+    def smooth(x,times,where):
+        for _ in range(times):x=x+(A@x-x)*.5*where[:,None]
+        return x
+    q,inside=legs.shorts(v,N[k],smooth);up=S3(.78,.74,v[:,1])[:,None];n=smooth(normals(q,t)*sg,4,np.ones(len(v)));q=q+nz(legs.out(v)*up+n*(1-up))*legs.folds(v)[:,None];n=nz(normals(q,t)*sg);Q,M_=q[i],n[i];tg=dense(a['TANGENT'])
+    store(Q,a['POSITION']);store(M_,a['NORMAL']);store(np.c_[nz(tg[:,:3]-M_*(tg[:,:3]*M_).sum(1,keepdims=True)),tg[:,3]],a['TANGENT'])
+    # the pattern is drawn by the place on the cloth: that must run as smoothly as the cloth does
+    c=keep('shortsC',a['COLOR_0']);c=c/(255. if c.max()>1.5 else 1.);r=np.c_[keep('shortsU',a['TEXCOORD_1'])[:,:2],c[:,0]*.9-.3][k];r=smooth(r,25,S3(.003,.03,v[:,1]-legs.hem(v))*~inside*S3(.985,.96,v[:,1]))[i];c[:,0]=(r[:,2]+.3)/.9;c[:,1]=inside[i];a['TEXCOORD_1'],a['COLOR_0']=store(r[:,:2]),store(c)
 def still_neck():
     """shapes of the face die out before the neck, which does not follow them"""
     if 'neck' in KEPT:return
@@ -209,16 +238,21 @@ if __name__=='__main__':
     a=np.abs(x[:,0]);front=S3(.905,.95,x[:,1])*S3(1.185,1.15,x[:,1])*S3(.03,.07,x[:,2])*S3(.150,.115,a);hip=front*np.exp(-((a-.095)/.036)**2-((x[:,1]-.995)/.052)**2)
     x=x+(soft(x,A,.6,60)-x)*front[:,None];x=x+(soft(x,A,.6,260)-x)*hip[:,None];n=soft(normals(x,f)*SIGN,A,.6,20);x=x+nz(n)*(soft(belly(x)[:,None],A,.5,5)+.004*hip[:,None]);q=forearm(V+(back(x)-V)*FADE[:,None])
     near=(np.abs(V[:,0])>.24)&(V[:,1]>1.0)&(_hand>.012);q=q+(soft(q,A,.5,3)-q)*(near*S3(.345,.290,_hand))[:,None]
-    FADE=np.where(near,np.maximum(FADE,S3(.012,.03,_hand)),FADE);n=normals(q,f)*SIGN
+    FADE=np.where(near,np.maximum(FADE,S3(.012,.03,_hand)),FADE)
+    # legs and feet, both as left ones
+    low_=(np.abs(V[:,0])<.4)*S3(.79,.74,V[:,1]);side=np.where(V[:,:1]>0,1,-1)*[1,0,0]+[0,1,1];q=soft(legs.leg(q,HEAD),A,.5,6)*(low_>0)[:,None]+q*(low_==0)[:,None]
+    q_,d_,up_,nail_,foot_=legs.foot(q*side,normals(q,f)*SIGN*side);feet=(low_>0)*foot_;q=np.where(feet[:,None]>0,q_*side,q);FADE=np.maximum(FADE,low_);n=normals(q,f)*SIGN
     still=FADE[inv]<1e-6;L=nz(soft(n,A,.5,1));L=nz(np.where((FADE>0)[:,None],L,n));Q=q[inv];Q[still]=P[still];M=nz(L[inv]*FADE[inv][:,None]+N*(1-FADE[inv][:,None]));M[still]=N[still]
-    low=soft(q,A,.65,26);rise=(((q-low)*L).sum(1)*FADE)[inv];_b=S3(1.27,1.24,Q[:,1])*S3(.03,.08,Q[:,2])*(Q[:,1]>1.0);_a=np.abs(Q[:,0]);front=.45+_b*(1.5*S3(.080,.055,_a)-.45*S3(.055,.080,_a))      # belly creases are shallow, so they count for more; hollows in the flanks are not creases
+    low=soft(q,A,.65,26);rise=(((q-low)*L).sum(1)*FADE)[inv];_b=S3(1.27,1.24,Q[:,1])*S3(.03,.08,Q[:,2])*(Q[:,1]>1.0);_a=np.abs(Q[:,0]);front=.45+_b*(1.5*S3(.080,.055,_a)-.45*S3(.055,.080,_a))+.75*S3(.74,.68,Q[:,1])*S3(.10,.16,Q[:,1])*(_a<.4)      # belly creases are shallow, so they count for more; hollows in the flanks are not creases
     for k,a,b in zip(PARTS,at,at[1:]):
         p=PRIM[k];at_=p['attributes'];tg=keep(k+'T',at_['TANGENT']);store(Q[a:b],at_['POSITION']);store(M[a:b],at_['NORMAL']);store(np.c_[nz(tg[:,:3]-M[a:b]*(tg[:,:3]*M[a:b]).sum(1,keepdims=True)),tg[:,3]],at_['TANGENT'])
         if k=='skin_body':
             i=KEPT.get('colour');c=dense(i if i is not None else at_['COLOR_0']);u={5121:255.,5123:65535.}.get(G['accessors'][at_['COLOR_0']]['componentType'],1.);c=c/u if i is None else c;KEPT.setdefault('colour',store(c));c=c.copy();c[:,1],c[:,2]=np.clip(-rise[a:b]*front[a:b]/.0045,0,1),np.clip(rise[a:b]*front[a:b]/.006,0,1);at_['COLOR_0']=store(c,at_['COLOR_0'])
+            at_['TEXCOORD_2'],at_['TEXCOORD_3']=store(np.c_[d_,up_][inv][a:b]),store(np.c_[nail_,feet][inv][a:b])      # as on the hands, see gloves.py
         # head and body alike, or a gap opens at the neck
         for t_,more in(('heavy',-.55),('lean',.35)):
             t=p['targets'][NAMES[k].index(t_)];v=(rise[a:b,None]*more)*M[a:b];t['POSITION']=store(keep(t_+k,t['POSITION'])+v,t['POSITION'])
+    trousers()
     still_neck()
     save()
     print('skin moved by up to %.0f mm'%(np.linalg.norm(q-V,axis=1).max()*1000),len(F),'triangles')

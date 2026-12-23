@@ -4,7 +4,7 @@ Everything in `assets/characters` comes out of these scripts, so any body, face,
 
 1. `mh.py` reads the MakeHuman base body and its shape targets. `sculpt.py` paints muscle on it as strokes.
 2. `ao.py`, `dobake.py` and `foldtex.py` make the skin, hair and cloth textures.
-   `muscle.py` then wraps the fighter's skin onto a sculpted athletic body (`athlete.npz`) and shapes belly and forearms, `gloves.py` gives him whole hands and builds the gloves round his fists, `arms.py` gives the coaches and the referee the same forearms and hands, `brows.py` paints the brows and the softened relief that lights the face, and `cuts.py` sculpts every haircut and beard into `assets/hair`. Both read the head out of `fighter.glb` through `headtex.py`, so run them after `export.py`.
+   `muscle.py` then wraps the fighter's skin onto a sculpted athletic body (`athlete.npz`) and shapes belly and forearms, and legs, feet and shorts with `legs.py`, `gloves.py` gives him whole hands and builds the gloves round his fists, `arms.py` gives the coaches and the referee the same forearms and hands, `brows.py` paints the brows and the softened relief that lights the face, and `cuts.py` sculpts every haircut and beard into `assets/hair`. Both read the head out of `fighter.glb` through `headtex.py`, so run them after `export.py`.
 3. `rigdef.py` is the 63-bone skeleton. `people.py` cuts the head, body, hair, shorts, gloves, clothes and shoes, and holds the face and body shapes (`FACES`, `EXPR`, `BODIES`).
 4. The moves:
    - `motion.py` reads motion capture onto our body. `fc.py` builds the stance, footwork, strikes and defence from it. `refs.py` does the referee, the walks and the celebrations.

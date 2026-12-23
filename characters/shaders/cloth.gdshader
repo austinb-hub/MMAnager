@@ -12,32 +12,51 @@ uniform float fold = 1.0;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D folds : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 rp;
+// One side of an edge, as sharp as the pixels allow. d in metres, inside is negative.
+float line(float d) { float w = max(fwidth(d), 0.0002) * 0.75; return smoothstep(w, -w, d); }
+float thread(float d, float w) { d /= w; return exp(-d * d); }
 void vertex() { rp = vec3(UV2, COLOR.r * 0.9 - 0.3); }
 void fragment() {
 	vec3 c = color;
 	float dark = 1.0;
 	float f = fold;
-	if (kind == 1) {
-		float ax = abs(rp.x);
-		float side = smoothstep(0.034, 0.030, abs(rp.z + 0.004)) * smoothstep(0.10, 0.12, ax);
+	vec2 bump = vec2(0.0);        // xy: how the gathers and seams tilt the cloth
+	if (kind == 1) {      // COLOR.g = the inside of the hem
+		float ax = abs(rp.x), px = length(fwidth(rp)), near = smoothstep(0.0030, 0.0010, px);
 		float t = 0.0;
+		float side = line(abs(rp.z + 0.004) - 0.032) * smoothstep(0.10, 0.12, ax);
 		if (design == 0) t = side;
-		else if (design == 1) t = smoothstep(0.004, 0.0, rp.y - 0.735 - 0.55 * (ax - 0.12) + 0.10 * rp.z) ;
-		else if (design == 2) { float k = rp.y * 1.0 + ax * 0.9 - 0.3 * rp.z; t = step(0.5, fract(k * 9.0)) * smoothstep(0.86, 0.80, rp.y); }
-		else t = smoothstep(0.012, 0.008, abs(rp.y - 0.716)) + smoothstep(0.005, 0.002, abs(rp.y - 0.742));
+		else if (design == 1) t = line(rp.y - 0.735 - 0.55 * (ax - 0.12) + 0.10 * rp.z);
+		else if (design == 2) {
+			float k = (rp.y + ax * 0.9 - 0.3 * rp.z) * 9.0;
+			t = smoothstep(-1.0, 1.0, (0.25 - abs(fract(k) - 0.5)) / max(fwidth(k), 0.002)) * line(rp.y - 0.835);
+		} else t = line(abs(rp.y - 0.722) - 0.0065) + line(abs(rp.y - 0.745) - 0.0025);
 		c = mix(c, trim, clamp(t, 0.0, 1.0));
-		float hem = smoothstep(0.0012, 0.0004, abs(rp.y - 0.707)) + smoothstep(0.0012, 0.0004, abs(ax - 0.0));
-		dark *= 1.0 - 0.35 * clamp(hem, 0.0, 1.0);
-		float band = smoothstep(0.996, 0.999, rp.y);
-		c = mix(c, color * 0.32, band);
-		dark *= 1.0 - 0.5 * smoothstep(0.0022, 0.0006, abs(rp.y - 0.997));
-		float rib = 0.5 + 0.5 * sin(rp.y * 2300.0);
-		dark *= mix(1.0, 0.82 + 0.18 * rib, band);
-		f *= 1.0 - 0.85 * band;
+		// waistband: gathered elastic between two double rows of stitches, and the cloth it gathers
+		float round_ = atan(rp.x, rp.z);
+		float wave = round_ * 34.0 + 2.6 * sin(round_ * 7.0) + 1.9 * sin(round_ * 3.0 + 1.0) + 0.8 * sin(rp.y * 90.0);
+		float band = line(0.9975 - rp.y);
+		float gather = mix(smoothstep(0.925, 0.990, rp.y), 1.0, band) * smoothstep(0.0040, 0.0016, px);
+		bump.x = cos(wave) * gather * mix(0.34, 0.42, band);
+		dark *= 1.0 - 0.22 * gather * smoothstep(0.2, -1.0, sin(wave));
+		c = mix(c, color * 0.45 + 0.004, band);
+		// seams: under the band, up both sides, round the hem. Each lies in a groove
+		float hem = 0.7085 + 0.018 * smoothstep(0.13, 0.20, ax);
+		dark *= 1.0 - 0.45 * near * (thread(rp.y - 0.9975, 0.0011) + 0.6 * thread(rp.y - hem, 0.0011) + 0.6 * thread(rp.z + 0.004, 0.0010) * smoothstep(0.10, 0.12, ax) * (1.0 - band));
+		float run = step(0.35, fract((round_ * 0.17 + rp.x * 0.3) / 0.0042));
+		float rows = thread(rp.y - 1.0005, 0.0005) + thread(rp.y - 0.9945, 0.0005) + thread(rp.y - hem - 0.0030, 0.0005) + thread(rp.y - hem - 0.0060, 0.0005);
+		c = mix(c, mix(trim, c, 0.45), rows * run * near * 0.7);
+		// the cords that tie them
 		if (rp.z > 0.0) {
-			float lace = smoothstep(0.0028, 0.0018, abs(abs(rp.x) - 0.010 - 0.004 * sin(rp.y * 130.0))) * smoothstep(0.915, 0.925, rp.y) * smoothstep(1.004, 1.0, rp.y);
-			c = mix(c, vec3(0.75, 0.73, 0.69), lace);
+			float hang = clamp((0.992 - rp.y) / 0.062, 0.0, 1.0);
+			float mid = 0.0045 + 0.0125 * hang * hang + step(0.0, rp.x) * 0.004 * hang;
+			float cord = (ax - mid) / 0.0026, on = line(abs(cord) * 0.0026 - 0.0026) * line(rp.y - 0.992) * line(0.930 + step(0.0, rp.x) * 0.010 - rp.y);
+			c = mix(c, vec3(0.70, 0.68, 0.64) * (0.72 + 0.28 * sqrt(max(0.0, 1.0 - cord * cord))), on);
+			dark *= 1.0 - 0.45 * (1.0 - on) * smoothstep(0.0036, 0.0, abs(ax - mid - 0.0030)) * step(0.932, rp.y) * step(rp.y, 0.990);
+			bump.x = mix(bump.x, cord * sign(rp.x) * 0.5, on);
 		}
+		f = 0.22 * (1.0 - band);
+		dark *= 1.0 - 0.6 * COLOR.g;
 	} else if (kind == 2) {
 		c = mix(c, vec3(0.78), step(0.5, fract(rp.x * 13.0)));
 	}
@@ -56,11 +75,12 @@ void fragment() {
 	vec3 n = texture(weave, UV * 7.0).xyz - 0.5;
 	vec4 w = texture(folds, UV * vec2(1.9, 1.25) + vec2(0.0, 0.31));
 	vec2 soft = ((w.xy - 0.5) * 2.4 * f) * 0.42;
+	soft += bump;
 	facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + normalize(NORMAL));
-	if (!FRONT_FACING) facing = -facing;
+	if (!FRONT_FACING) facing = VIEW;      // the inside gets no coloured edge light
 	ALBEDO = c * dark * vec3(1.75, 1.65, 1.6) + 0.004;
 	ALBEDO /= 1.0 + 0.75 * smoothstep(0.30, 0.95, max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)));      // bright cloth leaves room for the light
-	if (!FRONT_FACING) ALBEDO *= 0.3;
+	if (!FRONT_FACING) ALBEDO *= 0.16;
 	wet = 0.0;
 	flush = 0.25;
 	ROUGHNESS = 0.55;

@@ -50,8 +50,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 d = mix(texture(map_d, UV), textureLod(map_d, UV, 4.0), finger.w);
-	vec3 nt = mix(texture(map_n, UV).xyz, textureLod(map_n, UV, 4.0).xyz, finger.w);
+	vec4 d = texture(map_d, UV);
+	vec3 nt = texture(map_n, UV).xyz;
 	vec3 hm = texture(map_h, UV).rgb;
 	float light = dot(skin, vec3(0.35, 0.5, 0.15));
 	float pale = smoothstep(0.05, 0.35, light);
@@ -69,7 +69,7 @@ void fragment() {
 		blood += 0.55 * smoothstep(0.030, 0.006, length((a - vec3(0.0, 1.634, 0.165)) * vec3(1.0, 0.8, 0.7)));
 		blood += 0.40 * smoothstep(0.036, 0.008, length((a - vec3(0.046, 1.636, 0.118)) * vec3(1.0, 1.1, 0.6)));
 		blood += 0.25 * smoothstep(0.030, 0.0, abs(rp.y - 1.715)) * step(0.1, rp.z);
-	} else blood += 0.35 * smoothstep(1.30, 1.46, rp.y) * smoothstep(0.02, 0.10, rp.z) + 0.25 * smoothstep(0.45, 0.62, fbm(rp * 11.0 + 3.0));
+	} else blood += 0.35 * smoothstep(1.30, 1.46, rp.y) * smoothstep(0.02, 0.10, rp.z) + 0.25 * smoothstep(0.45, 0.62, fbm(rp * 11.0 + 3.0)) + 0.7 * smoothstep(0.060, 0.012, length(vec3(abs(rp.x) - 0.145, rp.y - 0.530, rp.z - 0.090)));      // chest, and knees
 	blood = clamp(blood * (0.75 + mid), 0.0, 1.3);
 	c = mix(c, c * vec3(1.10, 0.66, 0.60) + vec3(0.010, 0.0, 0.0), clamp(blood * mix(0.35, 0.62, pale), 0.0, 1.0));
 	c = mix(c, mix(vec3(0.62, 0.36, 0.27), skin, 0.45), palm * smoothstep(0.42, 0.10, light) * 0.75);
@@ -145,7 +145,7 @@ void fragment() {
 		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition;
 		facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + facing);
 	}
-	if (finger.w > 0.0) {      // the bones and tendons that are in the relief of the skin
+	if (finger.w > 0.0 && rp.y > 0.5) {      // hands, not feet: the bones and tendons that are in the relief of the skin
 		vec2 bone = textureLod(map_n, UV, 3.5).xy * 2.0 - 1.0;
 		facing = normalize(normalize(TANGENT) * bone.x * 1.2 * finger.w + normalize(BINORMAL) * bone.y * 1.2 * finger.w + facing);
 	}
