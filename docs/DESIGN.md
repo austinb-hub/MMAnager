@@ -47,7 +47,7 @@ The **calendar** plans whole days for everyone and plays them until something ne
 | A buff | One entry in `data/buffs.json` and an icon in `tools/art/hud_art.py`, which must be unlike the others. `mods` keys are read by `FightSim.Fighting.mod()`, `styles` says which opponents can bring it from camp |
 | A strike | A motion capture stretch in `tools/characters/clips.py` or poses in `moves.py`, run `export.py`, then one entry in `data/fight_moves.json` (`reach.py` gives the range) |
 | A face or body type | A shape in `tools/characters/people.py`, run `export.py`, then use its name in a look's `face` |
-| A haircut | A length rule in `characters/shaders/hairstyle.gdshaderinc` |
+| A haircut or beard | A block in `tools/characters/cuts.py`, run it, then add its number to `style` or `BEARD` in `characters/actor.gd` |
 | A promotion | One entry in `data/orgs.json`: its bar colours, mat inks, how many buffs its fighters bring and how good their corners are. Its mark and mat are drawn in `tools/art/hud_art.py` |
 | Something the announcer says | A line in `data/announcer.json`. Eight words or fewer, and only what just happened |
 
@@ -70,8 +70,8 @@ To film one: `godot --path . --fixed-fps 30 res://tests/fight_shots.tscn -- <fol
 
 ## The poster look
 
-The whole game is printed: flat ink, flat shadow, black outline.
-`fight/poster.gdshaderinc` shades everything in the cage. `Actor.poster` (on by default) builds people with the `#ifdef POSTER` parts of their usual shaders.
+The world is printed: flat ink, flat shadow, black outline. The people in it are painted, see below.
+`fight/poster.gdshaderinc` shades everything that is not a person.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
 Nothing shifts the colours afterwards: a misprint puts a coloured double next to every line. The arena has no tonemapping, so an ink on screen is the colour written in code.
 `fight/impact.gdshader` is the red, black and paper picture a knockdown freezes on. `Fight.IMPACT_SECS` is how long it holds.
@@ -79,6 +79,16 @@ Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blacko
 Gym colours are `GymView.INKS`, one set before the new lights and one after. `gym/room.gdshader` draws the walls, floor and lamp pools.
 Menu pictures are taken in the game: run `tests/pictures.tscn`, then save them as 480 x 720 jpg in `assets/ui`. Do it again when the look or the models change.
 The office is a 3D scene in front of the gym (`Office`), and the HUD lies flat over it (`Desk`). See [office_3d.md](office_3d.md).
+
+## The painted people
+
+Realistic bodies with smooth, matte, simplified light. **No brush strokes, no gloss, no thin strands of hair**: all three were tried and turned down.
+`characters/shaders/painted.gdshaderinc` is the light: violet dark, plum shadow, a red turn, warm skin. `Lamps` are the only lights on people, and light nothing else. They hang round the middle of the scene as the camera sees it, so every angle is lit well. Each scene with people in it needs its own `Lamps`.
+**Corner colours:** your man has a red edge light and the other one a blue one, staff and the referee amber (`Actor.corner`).
+Hair and beards are the head drawn a second time, pushed out by the maps in `assets/hair` (`mane.gdshader`). Short sides fade because the same maps darken the skin.
+`Actor.complete` fills in what a look leaves out: haircut, hairline, brows, beard, and a face with one strong feature and one weaker one.
+Round people the outline is a darker tone of what it borders, and nearly gone where the light is on him. Skin, cloth, gloves and hair each have their own roughness, which is how `outline.gdshader` and `impact.gdshader` know them.
+`godot --path . res://tests/people.tscn -- <folder> stand@1:heads:0,1,2` takes pictures of people on their own.
 
 ## Heavy bags
 

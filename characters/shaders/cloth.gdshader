@@ -1,17 +1,13 @@
 shader_type spatial;
-#ifdef POSTER
 render_mode cull_disabled, ambient_light_disabled, fog_disabled;
-#include "res://fight/poster.gdshaderinc"
-#else
-render_mode cull_disabled;
-#endif
+#include "res://characters/shaders/painted.gdshaderinc"
+
 // UV = around and up the body in metres. UV2 and COLOR.r = where the point sits on the standing body.
 uniform vec3 color : source_color = vec3(0.5, 0.05, 0.04);
 uniform vec3 trim : source_color = vec3(0.86, 0.84, 0.80);
 uniform int kind = 0; // 0 plain, 1 fight shorts, 2 striped shirt, 3 shoes, 4 referee shirt
 uniform int design = 0;
 uniform sampler2D badge : filter_linear_mipmap_anisotropic, hint_default_transparent;
-uniform float rough = 0.78;
 uniform float fold = 1.0;
 uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D folds : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -59,21 +55,14 @@ void fragment() {
 	}
 	vec3 n = texture(weave, UV * 7.0).xyz - 0.5;
 	vec4 w = texture(folds, UV * vec2(1.9, 1.25) + vec2(0.0, 0.31));
-	vec3 tn = vec3((w.xy - 0.5) * 2.4 * f + n.xy * 0.24, 1.0);
-	NORMAL_MAP = normalize(tn) * 0.5 + 0.5;
-	ALBEDO = c * dark * mix(1.0, 0.74 + 0.5 * w.b, f) * (0.94 + 0.3 * n.x);
-	AO = mix(1.0, 0.5 + 0.7 * w.b, f);
-	ROUGHNESS = rough;
-	SPECULAR = 0.28;
-	RIM = 0.18; RIM_TINT = 0.7;
-	if (!FRONT_FACING) ALBEDO *= 0.35;
-#ifdef POSTER
-	ALBEDO = mix(INK, min(c * vec3(1.9, 1.7, 1.6), vec3(0.9)), (FRONT_FACING ? 1.0 : 0.3));
-	NORMAL_MAP = normalize(vec3((w.xy - 0.5) * 2.2 * f, 1.0)) * 0.5 + 0.5;
-	AO = 1.0;
-	RIM = 0.0;
+	vec2 soft = ((w.xy - 0.5) * 2.4 * f) * 0.42;
+	facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + normalize(NORMAL));
+	if (!FRONT_FACING) facing = -facing;
+	ALBEDO = c * dark * vec3(1.75, 1.65, 1.6) + 0.004;
+	ALBEDO /= 1.0 + 0.75 * smoothstep(0.30, 0.95, max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)));      // bright cloth leaves room for the light
+	if (!FRONT_FACING) ALBEDO *= 0.3;
+	wet = 0.0;
+	flush = 0.25;
+	ROUGHNESS = 0.55;
 	SPECULAR = 0.0;
-	ROUGHNESS = 0.5;
-	press = vec3(0.97, 0.35, 0.0);
-#endif
 }

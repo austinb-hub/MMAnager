@@ -6,13 +6,15 @@ var actor: Actor
 var _vp: SubViewport
 var _cam: Camera3D
 
-static func make(look: Dictionary, w: float, h: float, close := false, clip := "stand") -> Studio:
+static func make(look: Dictionary, w: float, h: float, close := false, clip := "stand", rival := false) -> Studio:
 	var s := Studio.new()
 	s.stretch = true
 	s.custom_minimum_size = Vector2(w, h)
 	s.size = Vector2(w, h)
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	s._setup(look, close, clip)
+	if rival:
+		s.actor.corner(Lamps.BLUE)
 	return s
 
 func _setup(look: Dictionary, close: bool, clip: String) -> void:
@@ -37,6 +39,10 @@ func _setup(look: Dictionary, close: bool, clip: String) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = Arena.flat_environment(Color(0, 0, 0, 0))
 	_vp.add_child(we)
-	_vp.add_child(DirectionalLight3D.new())      # the shaders only draw where some light falls
+	var lamps := Lamps.new()
+	lamps.detail = 4096
+	lamps.cone = 13.0
+	lamps.middle.y = 1.05
+	_vp.add_child(lamps)
 	_vp.add_child(Arena.lines())
 	ready.connect(func() -> void: actor.play(clip, 0.0, 1.0, randf() * 0.5))

@@ -2,7 +2,9 @@ class_name Actor
 extends Node3D
 ## A person in the world. The model faces +Z. Models and animations come from tools/characters.
 ##
-## look keys: skin, hair, shorts, eyes (hex), beard 0..1, bald, style 0..6 (see hairstyle.gdshaderinc),
+## look keys: skin, hair, shorts, eyes (hex), bald, style 0..10 (0 shaved, 1 buzz, 2 crop, 3 curls, 4 mohawk, 5 swept back,
+## 6 tied back, 7 cornrows, 8 afro, 9 side quiff, 10 high knot), recede -1..1 (how high the hairline is), brow (how heavy),
+## beard 0..1 (under 0.5 is stubble), beard_cut 0..4 (full, goatee, no moustache, moustache, long),
 ## height, bulk, arm (length), design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
 ## from the rest, so the same look always gives the same person.
 
@@ -11,7 +13,9 @@ const CREW_M := "res://assets/characters/crew_m.glb"
 const CREW_F := "res://assets/characters/crew_f.glb"
 const REFEREE := "res://assets/characters/ref.glb"
 const TEX := "res://assets/characters/"
-const HAIR_LAYERS := 14
+const HAIR := "res://assets/hair/"
+const STUBBLE := ["s0", "s1", "s0", "s1", "s0"]
+const BEARD := ["b2", "b4", "b6", "b5", "b3"]
 ## where the middle of a body part is, measured from its bone
 const ANCHOR := {"head": Vector3(0, 0.085, 0.03), "chest": Vector3(0, 0.12, 0.05), "shin_l": Vector3(0, 0.12, 0)}
 ## what the face does during a clip: [start, end, {shape: weight}]
@@ -53,14 +57,11 @@ const FACE := {
 const LOOSE := ["mount", "takedown", "sprawl", "standup", "rnc", "armbar", "triangle", "ko_", "get_up", "sit", "ice", "rest", "run", "kneel"]
 
 
-## People are printed flat (see fight/poster.gdshaderinc). Off, the same shaders are realistic: tests/people.gd uses that.
-static var poster := true
-static var _printed := {}
-
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var skins: Array[ShaderMaterial] = []
 var layer: BodyLayer
+var gaze: Gaze
 var plant := false            ## keep his feet planted while he stands and moves
 var current := ""
 var _model: Node3D
@@ -94,21 +95,33 @@ static func complete(look: Dictionary) -> Dictionary:
 	r.seed = hash("%s %s %s %s" % [l.get("skin", ""), l.get("hair", ""), l.get("beard", 0), l.get("height", 1)])
 	var skin := Color(String(l.get("skin", "c08a64")))
 	var dark := clampf((0.62 - skin.get_luminance()) / 0.30, 0.0, 1.0)
+	var hue := Color(String(l.get("hair", "1a1210")))
+	if dark > 0.35 and hue.s > 0.35 and hue.get_luminance() > 0.12:
+		l["hair"] = "1a1210"        # no ginger or fair hair on dark skin
 	if not l.has("style"):
-		l["style"] = 0 if l.get("bald", false) else ([1, 1, 2, 3, 3][r.randi() % 5] if dark > 0.6 else [1, 2, 2, 5, 4][r.randi() % 5])
+		l["style"] = 0 if l.get("bald", false) else ([1, 1, 3, 3, 7, 8, 2][r.randi() % 7] if dark > 0.6 else [1, 2, 2, 5, 9, 9, 4, 6][r.randi() % 8])
 	if not l.has("eyes"):
 		l["eyes"] = "2a160b" if dark > 0.4 else ["3a2110", "5b6b70", "4c5a34", "2a160b"][r.randi() % 4]
 	if not l.has("design"):
 		l["design"] = r.randi() % 4
+	if not l.has("recede"):
+		l["recede"] = r.randf_range(-0.7, 0.9)
+	if not l.has("brow"):
+		l["brow"] = r.randf_range(1.0, 1.4)
+	if not l.has("beard_cut"):
+		l["beard_cut"] = [0, 0, 0, 1, 1, 2, 3, 4][r.randi() % 8]
 	if not l.has("face"):
 		var f := {}
 		if dark > 0.55:
 			f["african"] = r.randf_range(0.55, 1.0)
 		elif r.randf() < 0.3:
 			f["asian"] = r.randf_range(0.6, 1.0)
-		for k in ["square", "long", "round", "broken", "brow", "nose", "lips"]:
-			f[k] = maxf(0.0, r.randf_range(-0.7, 0.95))
-		f["old"] = maxf(0.0, r.randf_range(-0.4, 0.35))
+		# a jaw, one strong feature and a weaker one, so no two faces are alike
+		f[["square", "long", "round"][r.randi() % 3]] = r.randf_range(0.65, 1.15)
+		var marks := ["broken", "brow", "nose", "lips"]
+		f[marks.pop_at(r.randi() % marks.size())] = r.randf_range(0.75, 1.2)
+		f[marks[r.randi() % marks.size()]] = r.randf_range(0.15, 0.6)
+		f["old"] = maxf(0.0, r.randf_range(-0.5, 0.55))
 		l["face"] = f
 	return l
 
@@ -118,11 +131,6 @@ func _tex(n: String) -> Texture2D:
 func _shader(n: String) -> ShaderMaterial:
 	var s := ShaderMaterial.new()
 	s.shader = load("res://characters/shaders/%s.gdshader" % n)
-	if poster:
-		if not _printed.has(n):
-			_printed[n] = Shader.new()
-			_printed[n].code = "#define POSTER\n" + s.shader.code
-		s.shader = _printed[n]
 	return s
 
 func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
@@ -135,6 +143,8 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 	layer = BodyLayer.new()
 	skeleton.add_child(layer)
 	layer.setup(self, skeleton)
+	gaze = Gaze.new()
+	skeleton.add_child(gaze)
 	for id in anim.get_animation_list():
 		if Data.clips.has(id):
 			anim.get_animation(id).loop_mode = Animation.LOOP_LINEAR if Data.clips[id].loop else Animation.LOOP_NONE
@@ -144,6 +154,7 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 		mesh.extra_cull_margin = 2.0
 		if mesh.name.begins_with("head"):
 			_head = mesh
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED      # hair and jaw throw one whole shadow
 		for i in mesh.mesh.get_surface_count():
 			mesh.set_surface_override_material(i, _material(mesh.mesh.surface_get_material(i).resource_name, look, hair, clothes, crew_model))
 	var h := float(look.get("height", 1.0))
@@ -160,6 +171,12 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 		if i >= 0:
 			_expr[k] = [i, 0.0]
 	_next_blink = randf_range(0.4, 3.0)
+	corner(Lamps.STAFF if crew_model else Lamps.RED)
+
+## Which edge light he stands in, see Lamps.
+func corner(which: int) -> void:
+	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		mesh.layers = which
 
 ## The clips only turn bones, so a longer arm stays longer in every move.
 func _lengthen_arms(k: float) -> void:
@@ -182,39 +199,16 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			s.set_shader_parameter("head", part == "head")
 			s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
 			s.set_shader_parameter("hair", hair)
-			s.set_shader_parameter("beard", float(look.get("beard", 0.0)))
-			s.set_shader_parameter("style", int(look.style))
-			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else 1.0)
+			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else float(look.brow))
 			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0)
-			for m in ["n", "d", "h"]:
+			s.set_shader_parameter("seed", float(hash(str(look.face)) % 97))        # his own moles
+			for m in ["n", "d", "h", "soft"]:
 				s.set_shader_parameter("map_" + m, _tex(part + "_" + m))
-			s.set_shader_parameter("pores", preload("res://assets/textures/skin_n.png"))
-			s.set_shader_parameter("drops", preload("res://assets/textures/sweat.png"))
+			if part == "head":
+				s.next_pass = _barber(s, look, hair)
 			skins.append(s)
 		"hair", "bun":
-			var beard := float(look.get("beard", 0.0))
-			var first: ShaderMaterial = null
-			if n == "bun":
-				first = _shader("teeth")
-				first.set_shader_parameter("color", hair * 0.45)
-				first.set_shader_parameter("rough", 0.6)
-				s = first
-			var layers := HAIR_LAYERS if n == "hair" else 6
-			for i in layers:
-				var m := _shader("hair")
-				m.set_shader_parameter("layer", (i + 1.0) / layers)
-				m.set_shader_parameter("hair", hair)
-				m.set_shader_parameter("style", int(look.style))
-				m.set_shader_parameter("beard", beard)
-				m.set_shader_parameter("brow", 0.45 if look.get("woman", false) else 1.0)
-				m.set_shader_parameter("beard_len", 0.0015 + 0.011 * beard * beard)
-				m.set_shader_parameter("map_h", _tex("head_h"))
-				if first == null:
-					first = m
-				else:
-					s.next_pass = m
-				s = m
-			return first
+			s = _shader("hidden")
 		"eyes":
 			s = _shader("eyes")
 			s.set_shader_parameter("iris", Color(String(look.eyes)))
@@ -227,10 +221,8 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 		"latex":
 			s = _shader("teeth")
 			s.set_shader_parameter("color", Color("0b0c10"))
-			s.set_shader_parameter("rough", 0.42)
 		"gloves":
 			s = _shader("gloves")
-			s.set_shader_parameter("grain", preload("res://assets/textures/skin_n.png"))
 			s.set_shader_parameter("trim", Color(String(look.get("corner", look.get("shorts", "8f1410")))))
 		_:
 			s = _shader("cloth")
@@ -255,6 +247,34 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 				s.set_shader_parameter("fold", 0.15)
 			s.set_shader_parameter("color", c)
 	return s
+
+## Gives a head its haircut and beard: the dark under them on the skin, and the hair itself, which is returned.
+func _barber(under: ShaderMaterial, look: Dictionary, hair: Color) -> ShaderMaterial:
+	var mane := _shader("mane")
+	var style := int(look.style)
+	var much := float(look.get("beard", 0.0))
+	var kind := int(look.beard_cut)
+	var high := maxf(0.0, float(look.recede)) * 0.012
+	var warm := hair.lerp(Color(hair.r * 1.25, hair.g * 1.02, hair.b * 0.85), 0.35)      # beards run a little warmer
+	for m: ShaderMaterial in [under, mane]:
+		m.set_shader_parameter("recede", high)
+		m.set_shader_parameter("beard_hair", warm)
+	under.set_shader_parameter("scalp_d", load(HAIR + "h%d_d.exr" % maxi(style, 1)))
+	under.set_shader_parameter("scalp_n", load(HAIR + "h%d_n.png" % maxi(style, 1)))
+	under.set_shader_parameter("shaved", 0.45 if style == 0 else 1.0)
+	mane.set_shader_parameter("hair", hair)
+	mane.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
+	if style > 0:
+		mane.set_shader_parameter("scalp_d", load(HAIR + "h%d_d.exr" % style))
+		mane.set_shader_parameter("scalp_n", load(HAIR + "h%d_n.png" % style))
+	if much >= 0.5:
+		var cut: String = "b1" if kind == 0 and much < 0.8 else BEARD[kind]
+		mane.set_shader_parameter("beard_d", load(HAIR + cut + "_d.exr"))
+		mane.set_shader_parameter("beard_n", load(HAIR + cut + "_n.png"))
+		under.set_shader_parameter("beard_n", load(HAIR + cut + "_n.png"))
+	elif much >= 0.1:
+		under.set_shader_parameter("beard_n", load(HAIR + STUBBLE[kind] + "_n.png"))
+	return mane
 
 ## Sets a body or face shape on every mesh that has it.
 func shape(key: String, w: float) -> void:

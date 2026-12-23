@@ -1,0 +1,39 @@
+// How people are lit: smooth, matte, like a painting without brush marks. Lamps (characters/lamps.gd) are the only lights on them.
+// The white lamp is the key: violet dark, plum shadow, a red turn, warm skin, a little hot light at the top.
+// A coloured lamp is a rim: a soft edge in its own colour, wider and brighter the further away he is.
+varying vec3 facing;     // the shape the light sees, in view space
+varying float wet;       // blood and a little sweat; everything else is matte
+varying float flush;     // how red light turns into shadow: 1 on skin, little on cloth and hair
+void light() {
+	float hi = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b));
+	float lo = min(LIGHT_COLOR.r, min(LIGHT_COLOR.g, LIGHT_COLOR.b));
+	vec3 n = normalize(facing);
+	float cast = smoothstep(0.04, 0.42, ATTENUATION);
+	float nl = dot(n, LIGHT);
+	if (lo > hi * 0.55) {
+		float lit = min(nl * 0.5 + 0.5, mix(0.42, 1.0, cast));
+		vec3 c = mix(vec3(0.085, 0.060, 0.125), vec3(0.215, 0.140, 0.225), smoothstep(0.18, 0.42, lit));
+		c = mix(c, mix(vec3(0.42, 0.32, 0.36), vec3(0.66, 0.27, 0.21), flush), smoothstep(0.440, 0.530, lit));
+		c = mix(c, vec3(0.90, 0.78, 0.69), smoothstep(0.520, 0.620, lit));
+		c = mix(c, vec3(1.10, 1.02, 0.90), smoothstep(0.620, 0.800, lit));
+		c = mix(c, vec3(1.19, 1.11, 0.97), smoothstep(0.780, 1.000, lit));
+		DIFFUSE_LIGHT += c;
+		SPECULAR_LIGHT += (ALBEDO * 1.1 + 0.02) * smoothstep(0.930, 0.992, dot(n, normalize(LIGHT + VIEW))) * wet * step(0.52, lit);
+	} else {
+		vec3 hue = LIGHT_COLOR / max(hi, 0.0001);
+		float away = smoothstep(2.2, 5.5, 1.0 / FRAGCOORD.w);          // metres from the camera
+		float edge = smoothstep(mix(0.10, -0.10, away), mix(0.34, 0.16, away), nl) * cast * smoothstep(mix(0.30, 0.16, away), mix(0.62, 0.42, away), 1.0 - max(dot(n, VIEW), 0.0));
+		SPECULAR_LIGHT += hue * edge * (0.30 + 0.55 * ALBEDO) * (1.0 + 0.55 * away);
+		DIFFUSE_LIGHT += hue * smoothstep(-0.1, 0.5, nl) * cast * 0.16;
+	}
+}
+
+// The ink of bare skin. The hair uses it too, to melt into the head at its edges.
+vec3 skin_ink(vec3 c) {
+	c = pow(max(c, vec3(0.0)), vec3(0.94)) * vec3(1.34, 1.22, 1.14);
+	c /= 1.0 + 0.62 * smoothstep(0.22, 0.75, dot(c, vec3(0.35, 0.5, 0.15)));       // pale skin leaves room for the hot light
+	return c * (1.0 + 0.55 * smoothstep(0.16, 0.03, dot(c, vec3(0.35, 0.5, 0.15))));      // very dark skin gets a little more light
+}
+
+// How far a high hairline has moved back at a point of the resting head, in metres.
+float receded(vec3 p, float by) { return by * smoothstep(0.05, 0.10, p.z) * (0.55 + 0.75 * smoothstep(0.015, 0.045, abs(p.x))) * smoothstep(1.69, 1.72, p.y); }

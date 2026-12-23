@@ -17,35 +17,11 @@ const HAIRS := ["2b1a12", "0d0b0b", "6b4022", "1a1210", "a5682f", "0d0b0b", "1a1
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := args[0]
-	Actor.poster = false
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.045, 0.05, 0.06)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.6, 0.72)
-	env.ambient_light_energy = 0.35
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 5.0
 	var we := WorldEnvironment.new()
-	we.environment = env
+	we.environment = Arena.flat_environment(Color("6b4a34"))
 	add_child(we)
-	for l in [[Vector3(-1.9, 3.0, 2.6), Color("ffe2c0"), 3.4], [Vector3(2.6, 2.4, -1.8), Color("9cc0ff"), 6.0], [Vector3(-2.6, 2.0, -1.6), Color("ffb48c"), 3.2], [Vector3(2.4, 1.6, 2.8), Color("aebfe0"), 0.8]]:
-		var s := SpotLight3D.new()
-		s.light_color = l[1]
-		s.light_energy = l[2]
-		s.spot_range = 9.0
-		s.spot_angle = 42.0
-		s.shadow_enabled = true
-		add_child(s)
-		s.look_at_from_position(l[0], Vector3(0, 1.0, 0))
-	var fl := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(12, 12)
-	fl.mesh = pm
-	var mt := StandardMaterial3D.new()
-	mt.albedo_color = Color(0.11, 0.115, 0.125)
-	fl.material_override = mt
-	add_child(fl)
+	add_child(Lamps.new())
+	add_child(Arena.lines())
 	add_child(cam)
 	var n := 0
 	for shot in args.slice(1):
@@ -69,7 +45,7 @@ func _ready() -> void:
 		var v: Array = VIEWS[p[1]]
 		cam.fov = v[2]
 		cam.look_at_from_position(v[0], v[1])
-		for _i in 3:
+		for _i in 5:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/p%02d.png" % [out, n])
 		n += 1
@@ -82,4 +58,4 @@ func _make(id: String) -> Actor:
 		return Actor.crew(Data.staff[id.substr(1)].look if Data.staff.has(id.substr(1)) else {"skin": "c08a64", "hair": "2b1a12"}, Color("a3231a"), Color("22242a"))
 	var i := int(id)
 	return Actor.fighter({"skin": SKINS[i % 7], "hair": HAIRS[i % 7], "shorts": ["8f1410", "0f2f6e", "1b1c20", "1f5a3a", "b07a14", "4b1f5e"][i % 6],
-		"beard": [0.35, 0.0, 0.9, 0.5, 0.0, 0.7, 0.2][i % 7], "style": [2, 3, 5, 1, 4, 0, 6][i % 7], "bulk": [1.0, 1.05, 0.95, 1.02, 0.97, 1.08, 1.0][i % 7], "height": 1.0, "design": i % 4})
+		"beard": [0.35, 0.0, 0.9, 0.5, 0.0, 0.7, 0.2][i % 7], "style": i % 10, "beard_cut": i % 5, "bulk": [1.0, 1.05, 0.95, 1.02, 0.97, 1.08, 1.0][i % 7], "height": 1.0, "design": i % 4})

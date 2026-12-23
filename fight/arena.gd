@@ -15,6 +15,7 @@ var _target := 0.15
 var _hit: MeshInstance3D
 
 func _ready() -> void:
+	add_child(Lamps.new())
 	_cage()
 	_floor()
 	_fence()
@@ -86,7 +87,7 @@ func _floor() -> void:
 	mat.shader = preload("res://fight/canvas.gdshader")
 	var look: Dictionary = org.get("mat", Data.orgs[1].mat)
 	mat.set_shader_parameter("art", load("res://assets/textures/mats/%s.png" % org.get("id", "ironworks")))
-	mat.set_shader_parameter("paper", Color(String(look.paper)).darkened(0.05 if title else 0.0))
+	mat.set_shader_parameter("paper", Color(String(look.paper)).darkened(0.12 if title else 0.10))
 	mat.set_shader_parameter("first", Color(String(look.ink)))
 	mat.set_shader_parameter("second", Color(String(look.second)))
 	var m := MeshInstance3D.new()
@@ -127,7 +128,7 @@ func _backdrop() -> void:
 	wall.cap_bottom = false
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://fight/backdrop.gdshader")
-	mat.set_shader_parameter("ground", Crowd.tone(1.0 if title else 0.0))
+	mat.set_shader_parameter("ground", Crowd.tone(1.0 if title else 0.72))
 	mat.set_shader_parameter("ink", Crowd.tone(1.0))
 	mat.set_shader_parameter("strength", 0.0 if title else 1.0)
 	_flat(wall, mat).position.y = 12.0
@@ -167,10 +168,11 @@ func _flat(mesh: Mesh, mat: Material) -> MeshInstance3D:
 	add_child(m)
 	return m
 
-## One light, only for cast shadows. The shaders do the rest, see poster.gdshaderinc.
+## One light, only for cast shadows. The shaders do the rest, see poster.gdshaderinc. People have their own Lamps.
 func _lights() -> void:
 	var l := DirectionalLight3D.new()
 	l.shadow_enabled = true
+	l.light_cull_mask = ~Lamps.PEOPLE
 	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	l.directional_shadow_max_distance = 14.0
 	l.shadow_blur = 0.6

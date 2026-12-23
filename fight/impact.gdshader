@@ -30,7 +30,7 @@ void fragment() {
 	vec3 c = mix(blood, ink, cut(ray.x - 1.0 + (r - 0.42 - ray.y * 0.45) * 0.9));
 	c = mix(c, paper, cut(0.20 + star.x * (0.10 + 0.42 * star.y * star.y) - r));
 
-	// Roughness says what a material is: canvas 0, skin 0.2, props 0.35, cloth 0.5, gloves 0.7, hair 0.9, crowd 1.
+	// Roughness says what a material is: canvas 0, skin 0.25, props 0.35, cloth 0.55, gloves 0.75, hair 0.9, crowd 1.
 	vec4 n = texture(normal_tex, SCREEN_UV);
 	float lit = dot(normalize(n.xyz * 2.0 - 1.0), normalize(vec3(-0.62, 0.62, 0.48))) * 0.5 + 0.5;
 	vec3 was = texture(screen, SCREEN_UV).rgb;

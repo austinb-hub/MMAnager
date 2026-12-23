@@ -194,12 +194,16 @@ func rebuild() -> void:
 func _print() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.light_cull_mask = ~Office.LAYER          # the office has its own sun, and its wall must not shade the gym
+	sun.light_cull_mask = ~(Office.LAYER | Lamps.PEOPLE)          # the office has its own sun, and its wall must not shade the gym
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 12.0
 	sun.shadow_blur = 0.6
 	add_child(sun)
 	sun.look_at_from_position(Vector3(-1.6, 6.0, 1.4), Vector3.ZERO)
+	var lamps := Lamps.new()
+	lamps.middle = Vector3(0.4, 0.9, -4.2)
+	lamps.cone = 44.0
+	add_child(lamps)
 	var w := WorldEnvironment.new()
 	w.environment = Arena.flat_environment(Crowd.tone(1.0))
 	add_child(w)
@@ -407,6 +411,7 @@ func _tick(t: float, skip: Callable) -> void:
 func _partner() -> Actor:
 	var p := Actor.fighter({"skin": "a8714c", "hair": "1a1210", "beard": 0.4, "shorts": "1b1c20"})
 	add_child(p)
+	p.corner(Lamps.BLUE)
 	_extra.append(p)
 	return p
 

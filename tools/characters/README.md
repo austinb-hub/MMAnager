@@ -4,6 +4,7 @@ Everything in `assets/characters` comes out of these scripts, so any body, face,
 
 1. `mh.py` reads the MakeHuman base body and its shape targets. `sculpt.py` paints muscle on it as strokes.
 2. `ao.py`, `dobake.py` and `foldtex.py` make the skin, hair and cloth textures.
+   `brows.py` then paints the brows and the softened relief the light uses, and `cuts.py` sculpts every haircut and beard into `assets/hair`. Both read the head out of `fighter.glb` through `headtex.py`, so run them after `export.py`.
 3. `rigdef.py` is the 63-bone skeleton. `people.py` cuts the head, body, hair, shorts, gloves, clothes and shoes, and holds the face and body shapes (`FACES`, `EXPR`, `BODIES`).
 4. The moves:
    - `motion.py` reads motion capture onto our body. `fc.py` builds the stance, footwork, strikes and defence from it. `refs.py` does the referee, the walks and the celebrations.
@@ -18,13 +19,14 @@ To add a submission: write its key poses and grips in `mat.py` (`subs`) as `<nam
 
 ## Rebuild
 
-Python 3.13 with numpy, scipy, scikit-image, opencv-python, pillow, mujoco and bpy (Blender, only for `ao.py`), plus gcc.
+Python 3.13 with numpy, scipy, scikit-image, opencv-python, pillow, OpenEXR, mujoco and bpy (Blender, only for `ao.py`), plus gcc.
 
     git clone https://github.com/makehumancommunity/makehuman
     git clone https://github.com/makehumancommunity/mpfb2
     export MAKEHUMAN=... MPFB=... CMU_MOCAP=... ACCAD=...   # folders holding those, the CMU BVH set and the ACCAD BVH sets
     python3 ao.py && python3 dobake.py && python3 foldtex.py && cp tex/{body,head}_[ndh].png tex/folds_n.png ../../assets/characters/
     python3 export.py
+    python3 brows.py && python3 cuts.py
 
 `python3 sheet2.py jab hit_cross takedown_att+takedown_def` draws any clips as a strip in `sheet.jpg`.
 

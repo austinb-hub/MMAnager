@@ -89,6 +89,8 @@ func _take(n: String, s: Array) -> void:
 			_: a = Actor.crew(Data.staff[p[0]].look, Color(String(SHIRTS[p[0]])), Color("22242a"))
 		add_child(a)
 		_made.append(a)
+		if p[0] == "rival":
+			a.corner(Lamps.BLUE)
 		a.position = p[1]
 		a.rotation.y = p[2]
 		a.set_marks(0.45 if p[0] in ["hero", "rival"] else 0.05, 0, 0, 0, 0)
@@ -169,6 +171,7 @@ func _tape() -> Texture2D:
 		v.add_child(a)
 		a.position.x = p[2]
 		a.rotation.y = -signf(p[2]) * PI / 2.0
+		a.corner(Lamps.RED if p[2] < 0.0 else Lamps.BLUE)
 		a.play(p[3], 0.0)
 		a.anim.seek(p[4], true)
 		a.anim.pause()
