@@ -10,7 +10,7 @@ func build() -> void:
 		body.add_child(Kit.at(Kit.label("No fight booked. Pick up the phone.", 48, "title"), 110, 380))
 		return
 	var opp: Fighter = f.booking.opponent
-	body.add_child(Kit.at(Studio.make(opp.look, 520, 620), 40, 176))
+	body.add_child(Kit.at(Studio.make(opp.look, 520, 620, false, "stand", true), 40, 176))
 	var card := Slab.new(Color(Kit.INK, 0.94))
 	body.add_child(Kit.at(card, 500, 178, 1060, 584))
 	card.add_child(Kit.at(Kit.label(opp.last_name, 76, "title", Kit.GOLD), 120, 20))

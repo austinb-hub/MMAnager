@@ -48,7 +48,7 @@ func _booked(f: Fighter) -> void:
 	var o: Dictionary = f.booking
 	var opp: Fighter = o.opponent
 	body.add_child(Kit.at(Studio.make(f.look, 520, 600), 60, 190))
-	body.add_child(Kit.at(Studio.make(opp.look, 520, 600), 1000, 190))
+	body.add_child(Kit.at(Studio.make(opp.look, 520, 600, false, "stand", true), 1000, 190))
 	var mid := Slab.new(Kit.INK)
 	body.add_child(Kit.at(mid, 520, 230, 560, 470))
 	var d := Game.days_to_fight(f)

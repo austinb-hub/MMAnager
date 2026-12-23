@@ -23,7 +23,7 @@ func _build(f: Array[Fighter], info: Dictionary, org: Dictionary) -> void:
 	for i in 2:
 		var look: Dictionary = f[i].look.duplicate()
 		look["shorts"] = "8f1410" if i == 0 else "0f3a86"
-		var s := Studio.make(look, 560, 700)
+		var s := Studio.make(look, 560, 700, false, "stand", i == 1)
 		if i == 1:
 			s.actor.rotation.y = -0.35
 		add_child(Kit.at(s, 6 if i == 0 else 1034, 60))

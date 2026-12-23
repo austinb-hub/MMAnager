@@ -10,7 +10,7 @@ const ROWS := 13
 const RAMP := [[0.0, "d9992b"], [0.35, "b8671f"], [0.65, "74351a"], [1.0, "17120f"]]
 const PAPER := Color("f0e3c4")
 ## Front, middle and back rows for a normal night and for a title fight.
-const TONES := {false: [0.97, 0.72, 0.44], true: [0.985, 0.86, 0.74]}
+const TONES := {false: [0.975, 0.80, 0.60], true: [0.985, 0.86, 0.74]}
 
 var title := false
 var mat := ShaderMaterial.new()

@@ -47,7 +47,7 @@ The **calendar** plans whole days for everyone and plays them until something ne
 | A buff | One entry in `data/buffs.json` and an icon in `tools/art/hud_art.py`, which must be unlike the others. `mods` keys are read by `FightSim.Fighting.mod()`, `styles` says which opponents can bring it from camp |
 | A strike | A motion capture stretch in `tools/characters/clips.py` or poses in `moves.py`, run `export.py`, then one entry in `data/fight_moves.json` (`reach.py` gives the range) |
 | A face or body type | A shape in `tools/characters/people.py`, run `export.py`, then use its name in a look's `face` |
-| A haircut | A length rule in `characters/shaders/hairstyle.gdshaderinc` |
+| A haircut or beard | A block in `tools/characters/cuts.py`, run it, then add its number to `style` or `BEARD` in `characters/actor.gd` |
 | A promotion | One entry in `data/orgs.json`: its bar colours, mat inks, how many buffs its fighters bring and how good their corners are. Its mark and mat are drawn in `tools/art/hud_art.py` |
 | Something the announcer says | A line in `data/announcer.json`. Eight words or fewer, and only what just happened |
 
@@ -70,8 +70,8 @@ To film one: `godot --path . --fixed-fps 30 res://tests/fight_shots.tscn -- <fol
 
 ## The poster look
 
-The whole game is printed: flat ink, flat shadow, black outline.
-`fight/poster.gdshaderinc` shades everything in the cage. `Actor.poster` (on by default) builds people with the `#ifdef POSTER` parts of their usual shaders.
+The world is printed: flat ink, flat shadow, black outline. The people in it are painted and have no outline, see below.
+`fight/poster.gdshaderinc` shades everything that is not a person.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
 Nothing shifts the colours afterwards: a misprint puts a coloured double next to every line. The arena has no tonemapping, so an ink on screen is the colour written in code.
 `fight/impact.gdshader` is the red, black and paper picture a knockdown freezes on. `Fight.IMPACT_SECS` is how long it holds.
@@ -79,6 +79,24 @@ Arena colours are the ramp in `Crowd.RAMP`; `Arena.title` switches to the blacko
 Gym colours are `GymView.INKS`, one set before the new lights and one after. `gym/room.gdshader` draws the walls, floor and lamp pools.
 Menu pictures are taken in the game: run `tests/pictures.tscn`, then save them as 480 x 720 jpg in `assets/ui`. Do it again when the look or the models change.
 The office is a 3D scene in front of the gym (`Office`), and the HUD lies flat over it (`Desk`). See [office_3d.md](office_3d.md).
+
+## The painted people
+
+Realistic bodies with smooth, matte, simplified light. **No brush strokes, no gloss, no thin strands in haircuts and beards**: all three were tried and turned down.
+`characters/shaders/painted.gdshaderinc` is the light: violet dark, plum shadow, a red turn, warm skin. `Lamps` are the only lights on people, and light nothing else. They hang round the middle of the scene as the camera sees it, so every angle is lit well. Each scene with people in it needs its own `Lamps`.
+**Corner colours:** your man has a red edge light and the other one a blue one, staff and the referee amber (`Actor.corner`).
+**The body** is an athletic sculpt that `tools/characters/muscle.py` wraps our own skin onto, so shoulders, arms, chest and back are one piece of anatomy. It fits best with the arms down, the way people mostly stand. The folds of the belly, the forearms and the elbows are shaped in the same tool, and the toes and shorts with `legs.py`. The legs lie on the finest level of the same sculpt; muscles placed by hand looked stuck on. Seen from the side the shin stands under the knee and the calf swells only a little behind it. From the side the chest is full up to the collarbone, not a fold that hangs, and the arm is nearly as thick at the elbow as above it (`torso` and `forearm` in `muscle.py`). The lines painted into the old skin texture count only on heads and hands. `stand.py` straightens the clips, which came out in a crouch: about 12 degrees of knee when he just stands, 20 to 30 in the stance. It also lets arms hang when nobody uses them. The step from light to shadow on skin is wide and brown, not a narrow red band, or every muscle gets a red blotch. `tools/characters/gloves.py` makes the hands and builds the MMA glove round the closed fist: pads, finger loops, strap in the colour of his shorts. It also lays the thumb across the fist in every clip. The gloves are the one thing on a fighter that shines: `gloves.gdshader` is nearly black leather with grain, folds and stitching that fade out with distance, after the gloves in GTA VI. Bare fingers have red knuckles and pale nails, but no hairlines. `tools/characters/arms.py` gives coaches and the referee the same forearms and hands (slimmer on the women) and hangs their fingers loosely. The referee's thin black gloves have their own shader, `latex.gdshader`. Athletic, not shredded. Do not add muscles as separate bumps: that was tried and looked stuck on. Creases are darker and redder, the tops lighter. Lean men are cut deeper and heavy ones are smoother (`bulk` in a look).
+**Shirts** fit the way T-shirts do in GTA VI: close on the shoulders, chest and upper arms, narrow at the waist, loose folds only there, the hem just under the belt. `tools/characters/drape.py` cuts a real pattern (front, back, two set-in sleeves), sews it round the body and lets it hang; `shirts.py` puts it into the models. Judge a change next to a picture of Jason from the front. At its narrowest the shirt is half as wide as it is long. A straight tube from the chest down was tried first, and made everybody look fat. Shape `other` is the same shirt with its folds the other way round, so not everyone creases alike. A ribbed collar and seams come from `cloth.gdshader` (`tee`).
+**Every coach has his own build:** `bulk` and `height` in `data/staff.json`, with the same shapes as the fighters.
+Hair and beards are the head drawn a second time, pushed out by the maps in `assets/hair` (`mane.gdshader`). Short sides fade because the same maps darken the skin.
+`Actor.complete` fills in what a look leaves out: haircut, hairline, brows, beard, and a face with one strong feature and one weaker one.
+**The head:** every man starts from the same strong base, half of the `square` face shape and a little `brow` (`MEN` in `muscle.py`), and his own face comes on top. The neck is nearly as wide as the jaw. Brows are low and straight, darker than fair hair, and at rest there is a hint of a frown (`REST` in `actor.gd`).
+**The eyes** follow several characters of GTA VI: they lie in shade, the white is a dim warm grey, the iris is muted with a dark ring, and there is one small light that stays put when the eye turns. Lashes are single hairs (`lashes.gdshader`) rooted in a dark line on the lid. `Gaze` turns them; what is beside him he does not look at.
+**Skin up close** has pores, single brow hairs and wrinkles (`tools/characters/details.py`), and stays matte. From fight distance they melt away.
+**Wrinkles follow age.** `Fighter.look` carries his real age, and `Actor.wear` turns it into depth: nothing at 20, a little at 30, clear lines at 34, a lot from 40. The forehead and the corners of the eyes crease first, the rest of the face years later. There are four sets of wrinkles, and every man wears his in different places. Frowning and gritting the teeth deepen the lines, on young faces too. Staff have no age; `old` in their look sets it.
+The marks on a face are placed by where they are on the fighter. A model of another height needs an entry in `Actor.FACES`, or they land in the wrong place. The hairline is low, runs round the ear and ends in a sideburn, and is never a ruler-straight line.
+People have no outline; the light on them does that work. `outline.gdshader` draws it round printed things only and stops where a person begins. The one exception is the picture a knockdown freezes on (`people` in the shader), where three flat inks would run together. Skin, cloth, gloves and hair each have their own roughness, which is how `outline.gdshader` and `impact.gdshader` know them.
+`godot --path . res://tests/people.tscn -- <folder> stand@1:heads:0,1,2` takes pictures of people on their own.
 
 ## Heavy bags
 

@@ -56,6 +56,7 @@ func setup(f: Fighter, opponent: Fighter, s: FightSim, info: Dictionary) -> void
 		look["shorts"] = "8f1410" if i == 0 else "0f3a86"
 		var a := Actor.fighter(look)
 		add_child(a)
+		a.corner(Lamps.RED if i == 0 else Lamps.BLUE)
 		a.plant = true
 		actors.append(a)
 	for b in ["head", "chest", "shin_l"]:
@@ -644,6 +645,7 @@ func _corner_man(id: String) -> Actor:
 	if not _crew.has(id):
 		_crew[id] = Actor.crew(Data.staff[id].look if id != "" else {}, Color("a3231a"), Color("22242a"))
 		add_child(_crew[id])
+		_crew[id].corner(Lamps.RED)
 	return _crew[id]
 
 func _stand_them_up() -> void:
@@ -749,6 +751,8 @@ func _process(delta: float) -> void:
 	_aim_strike()
 	_move_ref(delta)
 	_aim_camera(delta)
+	for i in 2:
+		actors[i].gaze.target = actors[1 - i].bone_position("head")
 
 ## Keeps a strike on the man it is thrown at, wherever he is now.
 func _aim_strike() -> void:
@@ -883,8 +887,8 @@ func _aim_camera(delta: float) -> void:
 			rate = 2.6
 		"front":
 			pos = f + out * 3.1 + Vector3.UP * 1.25
-			look = f + Vector3.UP * 1.12
-			fov = 36.0
+			look = f + Vector3.UP * 1.19
+			fov = 38.0
 		"intro":
 			var a := _t * 0.35 + 0.7
 			pos = Vector3(cos(a), 0, sin(a)) * 4.0 + Vector3.UP * 2.1

@@ -13,8 +13,10 @@ var crowd := Crowd.new()
 var _excite := 0.15
 var _target := 0.15
 var _hit: MeshInstance3D
+var _lines: MeshInstance3D
 
 func _ready() -> void:
+	add_child(Lamps.new())
 	_cage()
 	_floor()
 	_fence()
@@ -39,9 +41,11 @@ func impact(at: Vector2) -> void:
 	mat.set_shader_parameter("at", at)
 	mat.set_shader_parameter("turn", randf() * TAU)
 	_hit.visible = true
+	(_lines.material_override as ShaderMaterial).set_shader_parameter("people", true)      # in three inks they would run together
 
 func impact_off() -> void:
 	_hit.visible = false
+	(_lines.material_override as ShaderMaterial).set_shader_parameter("people", false)
 
 func _corner(i: float) -> Vector3:
 	var a := (i + 0.5) * TAU / SIDES
@@ -86,7 +90,7 @@ func _floor() -> void:
 	mat.shader = preload("res://fight/canvas.gdshader")
 	var look: Dictionary = org.get("mat", Data.orgs[1].mat)
 	mat.set_shader_parameter("art", load("res://assets/textures/mats/%s.png" % org.get("id", "ironworks")))
-	mat.set_shader_parameter("paper", Color(String(look.paper)).darkened(0.05 if title else 0.0))
+	mat.set_shader_parameter("paper", Color(String(look.paper)).darkened(0.12 if title else 0.10))
 	mat.set_shader_parameter("first", Color(String(look.ink)))
 	mat.set_shader_parameter("second", Color(String(look.second)))
 	var m := MeshInstance3D.new()
@@ -127,7 +131,7 @@ func _backdrop() -> void:
 	wall.cap_bottom = false
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://fight/backdrop.gdshader")
-	mat.set_shader_parameter("ground", Crowd.tone(1.0 if title else 0.0))
+	mat.set_shader_parameter("ground", Crowd.tone(1.0 if title else 0.72))
 	mat.set_shader_parameter("ink", Crowd.tone(1.0))
 	mat.set_shader_parameter("strength", 0.0 if title else 1.0)
 	_flat(wall, mat).position.y = 12.0
@@ -167,10 +171,11 @@ func _flat(mesh: Mesh, mat: Material) -> MeshInstance3D:
 	add_child(m)
 	return m
 
-## One light, only for cast shadows. The shaders do the rest, see poster.gdshaderinc.
+## One light, only for cast shadows. The shaders do the rest, see poster.gdshaderinc. People have their own Lamps.
 func _lights() -> void:
 	var l := DirectionalLight3D.new()
 	l.shadow_enabled = true
+	l.light_cull_mask = ~Lamps.PEOPLE
 	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	l.directional_shadow_max_distance = 14.0
 	l.shadow_blur = 0.6
@@ -211,12 +216,13 @@ static func overlay(shader: Shader, order: int) -> MeshInstance3D:
 	m.extra_cull_margin = 16384.0
 	return m
 
-## The black lines round everything.
+## The black lines round everything but the people.
 static func lines() -> MeshInstance3D:
 	return overlay(preload("res://fight/outline.gdshader"), 10)
 
 func _print() -> void:
-	add_child(lines())
+	_lines = lines()
+	add_child(_lines)
 	_hit = overlay(preload("res://fight/impact.gdshader"), 9)        # under the lines
 	(_hit.material_override as ShaderMaterial).set_shader_parameter("paper", Crowd.PAPER)
 	(_hit.material_override as ShaderMaterial).set_shader_parameter("blood", Color("c4120f"))
