@@ -200,11 +200,12 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
 			s.set_shader_parameter("hair", hair)
 			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else float(look.brow))
-			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0)
+			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0 if part == "head" else clampf(1.0 + (1.0 - float(look.get("bulk", 1.0))) * 7.0, 0.65, 1.2))       # lean men are cut, heavy ones smooth
 			s.set_shader_parameter("seed", float(hash(str(look.face)) % 97))        # his own moles
-			for m in ["n", "d", "h", "soft"]:
+			for m in ["n", "d", "h"]:
 				s.set_shader_parameter("map_" + m, _tex(part + "_" + m))
 			if part == "head":
+				s.set_shader_parameter("map_soft", _tex("head_soft"))
 				s.next_pass = _barber(s, look, hair)
 			skins.append(s)
 		"hair", "bun":

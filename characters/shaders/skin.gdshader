@@ -3,6 +3,7 @@ render_mode ambient_light_disabled, fog_disabled;
 #include "res://characters/shaders/painted.gdshaderinc"
 // Skin, with the marks of the fight, body hair, brows, and the dark under stubble and short hair.
 // UV2 and COLOR.r hold where the point sits on the standing body, so marks stay put as he moves.
+// COLOR.g is the depth of a crease between muscles, COLOR.b the top of a muscle (tools/characters/muscle.py).
 uniform bool head = false;
 uniform vec3 skin : source_color = vec3(0.56, 0.34, 0.23);
 uniform vec3 hair : source_color = vec3(0.05, 0.03, 0.02);
@@ -14,7 +15,7 @@ uniform float cut : hint_range(0, 1) = 0.0;
 uniform float bruise : hint_range(0, 1) = 0.0;
 uniform float body_red : hint_range(0, 1) = 0.0;
 uniform float leg_red : hint_range(0, 1) = 0.0;
-uniform sampler2D map_soft : filter_linear_mipmap_anisotropic; // map_n without the fine relief: what the light sees
+uniform sampler2D map_soft : filter_linear_mipmap_anisotropic; // the relief of a face without its finest lines
 uniform sampler2D scalp_d : hint_default_transparent, filter_linear, repeat_disable;
 uniform sampler2D scalp_n : hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D beard_n : hint_default_transparent, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -27,11 +28,6 @@ uniform sampler2D map_d : filter_linear_mipmap_anisotropic; // tone, blood, roug
 uniform sampler2D map_h : hint_default_black, filter_linear_mipmap_anisotropic; // head: b brow. Body: r hair
 varying vec3 rp;
 
-float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise2(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
-}
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -52,7 +48,6 @@ void fragment() {
 	vec4 d = texture(map_d, UV);
 	vec3 nt = texture(map_n, UV).xyz;
 	vec3 hm = texture(map_h, UV).rgb;
-	vec2 px = UV * (head ? vec2(0.364, 0.68) : vec2(1.0));
 	float light = dot(skin, vec3(0.35, 0.5, 0.15));
 	float pale = smoothstep(0.05, 0.35, light);
 	float lip = head ? d.a * smoothstep(1.14, 0.90, length(vec2(rp.x / 0.0265, (rp.y - 1.5945) / 0.0088))) : 0.0;
@@ -81,20 +76,8 @@ void fragment() {
 	float mole = spots(rp + 0.3, 0.045, 0.0017, 0.34);
 	c = mix(c, c * vec3(0.38, 0.26, 0.22), mole * 0.9);
 
-	// hair on the body, thin and dark, following the limb
-	float strand = 0.0;
-	if (!head) {
-		vec2 q = px * vec2(760.0, 170.0) + vec2(noise2(px * 60.0) * 9.0 + noise2(px * 210.0) * 2.0, 0.0);
-		float where = hm.r * body_hair * 1.5;
-		for (int k = 0; k < 2; k++) {
-			vec2 id = floor(q); vec2 f = fract(q); float r = hash21(id);
-			float fade = smoothstep(1.2, 0.35, fwidth(q.x));
-			float s = smoothstep(0.17, 0.05, abs(f.x - 0.3 - 0.35 * r - 0.3 * (f.y - 0.5) * (r - 0.5))) * step(1.0 - where, hash21(id + 7.7)) * smoothstep(0.0, 0.25, f.y) * smoothstep(1.0, 0.5, f.y);
-			strand = max(strand, mix(where * 0.10, s, fade));
-			q = q * vec2(0.83, 1.21) + 31.7;
-		}
-		c = mix(c, hair * 0.6 + c * 0.12, strand * 0.35);
-	}
+	// hair on the body is only a tint: single hairs look like scratches
+	if (!head) c = mix(c, hair * 0.6 + c * 0.12, hm.r * body_hair * 0.05);
 	// damage
 	vec3 h = rp - vec3(0.0, 1.668, 0.045);
 	float blood_run = 0.0;
@@ -136,9 +119,15 @@ void fragment() {
 		cover = max(roots, smoothstep(0.08, 0.62, hm.b * brow) * min(0.86 * brow, 0.96));
 		c = mix(c, hair * (roots > brow * hm.b ? 1.15 : 0.60) + c * 0.10, clamp(cover, 0.0, 0.96));
 	}
+	if (!head) {      // creases run darker and redder, the tops of the muscles lighter
+		c *= mix(vec3(1.0), vec3(0.74, 0.56, 0.54), smoothstep(0.0, 0.85, COLOR.g * definition)) * (1.0 + vec3(0.10, 0.11, 0.10) * smoothstep(0.0, 0.8, COLOR.b * definition));
+	}
 	ALBEDO = skin_ink(c) * mix(vec3(0.42, 0.24, 0.26), vec3(1.0), smoothstep(0.16, 0.50, nt.z));
-	vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * (head ? 1.15 : 1.35) * definition;
-	facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + normalize(NORMAL));
+	facing = normalize(NORMAL);
+	if (head) {
+		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition;
+		facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + facing);
+	}
 	float film = smoothstep(0.62 - 0.40 * sweat, 0.72 - 0.30 * sweat, fbm(rp * vec3(17.0, 9.0, 17.0) + 2.0)) * smoothstep(0.02, 0.35, sweat);
 	wet = clamp((film * 0.14 + blood_run * 0.7) * (1.0 - cover), 0.0, 1.0);
 	flush = 1.0 - 0.6 * cover;

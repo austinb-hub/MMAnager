@@ -1,5 +1,5 @@
 """Paints the eyebrows hair by hair into the blue channel of head_h.png, low and nearly straight, and writes the softened
-relief maps (<part>_soft.png) that light the skin. Run after the maps in assets/characters are rebuilt."""
+relief that lights the face (head_soft.png). muscle.py makes the one for the body. Run after the maps in assets/characters are rebuilt."""
 import numpy as np
 from PIL import Image,ImageFilter
 from scipy.spatial import cKDTree
@@ -17,4 +17,4 @@ for side in(1,-1):
     u=np.clip(x[m],.0125,.0575);cy,t=np.interp(u,bx,by),np.interp(u,bx,bt);base=np.clip(1-(np.hypot((y[m]-cy)/(t*1.35),np.maximum(np.maximum(.0125-x[m],x[m]-.0575),0)/.003))**2,0,1);brow[m]=np.maximum(h,.42*base)
 im=np.zeros((S,S,3));im[ok,2]=brow
 i=distance_transform_edt(~ok,return_distances=False,return_indices=True);im=im[i[0],i[1]];Image.fromarray((np.clip(im,0,1)*255).astype(np.uint8)).save(CHAR+'head_h.png',optimize=True)
-for p,r in(('head',9),('body',11)):Image.open(CHAR+p+'_n.png').convert('RGB').filter(ImageFilter.GaussianBlur(r)).resize((512,512),Image.LANCZOS).save(CHAR+p+'_soft.png',optimize=True)
+Image.open(CHAR+'head_n.png').convert('RGB').filter(ImageFilter.GaussianBlur(9)).resize((512,512),Image.LANCZOS).save(CHAR+'head_soft.png',optimize=True)

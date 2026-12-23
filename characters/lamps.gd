@@ -10,7 +10,7 @@ const STAFF := 1 << 6
 const PEOPLE := RED | BLUE | STAFF
 ## who a lamp lights, its colour, and where it hangs: right, up, toward the camera
 const HANG := [
-	[PEOPLE, "fff0dc", Vector3(-3.2, 5.1, 3.6)],
+	[PEOPLE, "fff0dc", Vector3(-4.4, 4.5, 2.5)],
 	[RED, "ff3414", Vector3(-3.6, 2.3, -5.0)],
 	[BLUE, "2f74ff", Vector3(3.6, 2.3, -5.0)],
 	[STAFF, "ffa028", Vector3(2.4, 2.7, -5.0)],

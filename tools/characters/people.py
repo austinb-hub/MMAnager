@@ -8,7 +8,7 @@ HU0,HV0,HU,HV=.636,.142,.364,.68
 A1=lap(f1,M1.shape[0]);W1=M1@W0;UV1=T1@B.vt
 S3=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 def cen(ft):return UV1[ft].mean(1)
-_c=cen(t1);HEADF=(_c[:,0]>.64)&(_c[:,1]>.145)&(_c[:,1]<.82);MOUTHF=(_c[:,0]>.755)&(_c[:,1]<.14);EYEF=(_c[:,0]<.156)&(_c[:,1]>.54)&(_c[:,1]<.64)
+_c=cen(t1);HEADF=(_c[:,0]>.64)&(_c[:,1]>.145)&(_c[:,1]<.82)&((M1@V0)[f1].mean(1)[:,1]>1.4);MOUTHF=(_c[:,0]>.755)&(_c[:,1]<.14);EYEF=(_c[:,0]<.156)&(_c[:,1]>.54)&(_c[:,1]<.64)
 SLIM=dict(FIT)
 def dd(d,base):x=dict(base);x['detail']=dict(base['detail'],**d);return x
 def faces_for(F):
