@@ -11,7 +11,7 @@ from scipy.sparse import coo_matrix,diags
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from headtex import CHAR,nz
-FILE=CHAR+'fighter.glb'
+FILE=CHAR+os.environ.get('MODEL','fighter')+'.glb'      # arms.py opens the coaches and the referee
 RELIEF=.50,.20   # how much further than sculpted the muscles stand out: everywhere, and on the belly and flanks
 ABS=.0062        # metres the belly muscles stand up between the folds across them. The sculpt has hardly any
 S3=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
@@ -65,7 +65,8 @@ SK=G['skins'][0];BN=[G['nodes'][i]['name'] for i in SK['joints']];IB=view(SK['in
 # folds on the belly need points closer together than the model has
 if 'finer' not in KEPT:
     for y0,y1,x0 in((1.035,1.275,.115),(1.045,1.262,.078)):finer(PRIM['skin_body'],lambda c:(c[:,1]>y0)&(c[:,1]<y1)&(np.abs(c[:,0])<x0)&(c[:,2]>.04))
-    for _ in range(2):finer(PRIM['skin_body'],lambda c:(np.abs(c[:,0])>.30)&(c[:,1]>1.10)&(c[:,1]<1.34),.0075)
+    _e,_h=HEAD['farm_l'],HEAD['hand_l']
+    for _ in range(2):finer(PRIM['skin_body'],lambda c:(np.abs(c[:,0])>_e[0]-.073)&(c[:,1]>_h[1])&(c[:,1]<_e[1]+.11),.0075)
     # the point of the elbow goes with the forearm, so that it stays a point when the arm bends
     a=PRIM['skin_body']['attributes'];q,j,w=dense(a['POSITION']),view(a['JOINTS_0']).astype(int),view(a['WEIGHTS_0']).astype(float);full=np.zeros((len(q),len(BN)));np.add.at(full,(np.arange(len(q))[:,None],j),w/w.sum(1,keepdims=True))
     for s_ in 'lr':
@@ -124,17 +125,18 @@ def bend():
     return B
 B=bend();MIX=np.tensordot(VW,B,1);posed=np.einsum('nij,nj->ni',MIX[:,:3,:3],V)+MIX[:,:3,3]
 def back(x):return np.einsum('nij,nj->ni',np.linalg.inv(MIX[:,:3,:3]),x-MIX[:,:3,3])
-_x=np.abs(V[:,0]);_hand=(np.c_[_x,V[:,1:]]-HEAD['hand_l'])@nz(HEAD['farm_l']-HEAD['hand_l']);ARM=(_x>.24)&(V[:,1]>1.0)
+_x=np.abs(V[:,0]);_hand=(np.c_[_x,V[:,1:]]-HEAD['hand_l'])@nz(HEAD['farm_l']-HEAD['hand_l']);ARM=(_x>HEAD['farm_l'][0]-.133)&(V[:,1]>HEAD['hand_l'][1]-.1)
 # _hand: metres from the wrist toward the elbow
 # where the sculpt counts: not on the head, hands and feet, nor where the skin is tucked under the shorts
 SEEN=np.where(ARM,_hand>.055,(V[:,1]<1.515)&(V[:,1]>.12)&((V[:,1]>1.045)|(V[:,1]<.675)))
 FADE=np.where(ARM,S3(.050,.100,_hand),np.maximum(S3(1.032,1.080,V[:,1]),S3(.690,.640,V[:,1])*S3(.10,.17,V[:,1]))*S3(1.560,1.500,V[:,1]))
-def forearm(p):
+def forearm(p,girth=1.,cut=1.):
     """gives the forearms their shape, in the resting pose: widest just under the elbow, a quick taper, a flat wrist that lies the way the hand does, three groups of muscle that wind round the bone, and a bony elbow.
-    t runs from the elbow, 0, to the wrist, 1. Angles go round the arm: 0 the crease of the elbow, 90 outside, 180 the point of the elbow, 270 inside"""
+    t runs from the elbow, 0, to the wrist, 1. Angles go round the arm: 0 the crease of the elbow, 90 outside, 180 the point of the elbow, 270 inside.
+    girth: how thick next to the fighter's, cut: how far the muscles stand out"""
     p=p.copy();bow=lambda a,b:(a-b+180)%360-180;e,h,u=[HEAD[k+'_l'] for k in('farm','hand','uarm')];ax=nz(h-e);L=np.linalg.norm(h-e);v=ax-nz(e-u);front=nz(v-ax*(v@ax));lat=np.cross(ax,front);lat=lat*np.sign(lat[0])
     for g in(1,-1):
-        m=np.array([g,1,1]);q=p*m;d=q-e;t=d@ax/L;x,y=d@front,d@lat;k=np.nonzero((q[:,0]>.24)&(t>-.45)&(t<1.05)&(np.hypot(x,y)<.085))[0];T,x,y=t[k],x[k],y[k]
+        m=np.array([g,1,1]);q=p*m;d=q-e;t=d@ax/L;x,y=d@front,d@lat;k=np.nonzero((q[:,0]>e[0]-.133)&(t>-.45)&(t<1.05)&(np.hypot(x,y)<.085))[0];T,x,y=t[k],x[k],y[k]
         s_=np.linspace(-.3,1,27);mid=[]
         for c in s_:
             n=np.abs(T-c)<.05;a=np.degrees(np.arctan2(y[n],x[n]))//30;mid.append(np.mean([[x[n][a==b].mean(),y[n][a==b].mean()] for b in np.unique(a)],0) if n.any() else mid[-1])
@@ -143,12 +145,12 @@ def forearm(p):
         cx,cy=[np.interp(T,s_,mid[:,i]) for i in(0,1)];X,Y=x-cx,y-cy;R=np.hypot(X,Y);A=np.degrees(np.arctan2(Y,X));I=lambda *z:np.interp(T,*zip(*z))
         wide=I((-.15,46),(-.03,41),(.06,42),(.17,46.5),(.27,45),(.38,38.5),(.50,34),(.64,31.5),(.80,31),(.88,30),(1,30));thin=I((-.15,46),(-.03,39),(.06,39),(.17,42),(.27,40.5),(.38,34),(.50,29.5),(.64,26),(.80,24.5),(.88,23.5),(1,23.5));w=np.radians(A-I((.1,80),(.8,0)))
         r_=1/np.sqrt((np.cos(w)/wide)**2+(np.sin(w)/thin)**2)
-        def lobe(at,half,high):return I(*high)*np.clip(1-(bow(A,I(*at))/half)**2,0,1)**1.3
+        def lobe(at,half,high):return cut*I(*high)*np.clip(1-(bow(A,I(*at))/half)**2,0,1)**1.3
         r_+=lobe([(-.3,62),(.1,52),(.5,18),(.9,0)],34,[(-.12,0),(-.02,3.5),(.13,7.5),(.33,4.6),(.6,0)])+lobe([(0,128),(.3,112),(.8,88)],36,[(-.02,0),(.19,7.0),(.36,5.2),(.66,0)])+lobe([(0,285),(.4,275),(.9,268)],48,[(.0,0),(.17,6.4),(.35,4.8),(.7,0)])
         r_-=lobe([(0,90),(.3,68),(.7,45)],13,[(0,0),(.12,2.6),(.45,2.2),(.7,0)])+lobe([(0,196),(.8,190)],15,[(.02,0),(.15,3.4),(.5,2.6),(.8,0)])+lobe([(0,8),(.2,0)],24,[(-.05,0),(.05,2.4),(.16,1.4),(.26,0)])
         r_+=lobe([(0,262)],13,[(.66,0),(.78,1.3),(1,1.6)])+lobe([(0,150)],16,[(.80,0),(.90,2.4),(.98,2.0)])      # tendons on the inside of the wrist, the knob of the ulna outside
-        R1=R+(r_/1000-R)*.9*S3(-.13,.07,T)*S3(1.04,.97,T)
-        bone=lambda at,a0,mm,size:mm*.001*np.exp(-(((T-at)*L)**2+(np.radians(bow(A,a0))*.042)**2)/(size*.001)**2);R1=R1+bone(-.015,186,7.5,13)+bone(-.045,96,3.5,11)+bone(-.045,276,4.5,11)-bone(-.03,142,2.5,10)-bone(-.03,230,2.5,10)
+        r_*=girth;R1=R+(r_/1000-R)*.9*S3(-.13,.07,T)*S3(1.04,.97,T)
+        bone=lambda at,a0,mm,size:girth*mm*.001*np.exp(-(((T-at)*L)**2+(np.radians(bow(A,a0))*.042)**2)/(size*.001)**2);R1=R1+bone(-.015,186,7.5,13)+bone(-.045,96,3.5,11)+bone(-.045,276,4.5,11)-bone(-.03,142,2.5,10)-bone(-.03,230,2.5,10)
         f_=np.where(R>1e-5,R1/np.maximum(R,1e-5),1);q[k]=e+np.outer(T*L,ax)+np.outer(cx+X*f_,front)+np.outer(cy+Y*f_,lat);p=q*m
     return p
 def wrap():
@@ -158,6 +160,14 @@ def wrap():
         x=posed+d;n=normals(x,f)*SIGN;dd,i=tree.query(x,k=6,workers=-1);ok=(RN[i]*n[:,None]).sum(2);score=dd+.03*(1-ok);b=score.argmin(1);r=np.arange(len(x));i=i[r,b];hit=RV[i];m=RN[i];q=x-m*((x-hit)*m).sum(1,keepdims=True)
         w=SEEN*(ok[r,b]>.45)*(dd[r,b]<.055)*1.;S=splu((diags(w+1e-4)+stiff*K).tocsc());d=S.solve((w[:,None]*(q-posed)))
     x=posed+d;dd,i=tree.query(x);print('left between skin and sculpt: %.1f mm at most places, %.1f mm worst'%(np.percentile(np.abs(((x-RV[i])*RN[i]).sum(1))[SEEN],90)*1000,np.abs(((x-RV[i])*RN[i]).sum(1))[SEEN].max()*1000));return x
+def still_neck():
+    """shapes of the face die out before the neck, which does not follow them"""
+    if 'neck' in KEPT:return
+    p=PRIM['skin_head'];h=P[at[1]:at[2]];b=h[cKDTree(P[:at[1]]).query(h)[0]<1.2e-4];b=b[~((np.abs(b[:,0])<.045)&(b[:,1]>HEAD['neck'][1]+.041)&(b[:,2]>.10))];d=S3(.001,.018,cKDTree(b).query(h)[0])[:,None]
+    for t,k in zip(p['targets'],NAMES['skin_head']):
+        if k not in('heavy','lean'):
+            for i in t:t[i]=store(dense(t[i])*d)
+    KEPT['neck']=1
 def save():
     """writes the model with only the data that something still uses"""
     use=[];ref=lambda i:use.index(i) if i in use else (use.append(i),len(use)-1)[1]
@@ -171,6 +181,14 @@ def save():
     SK['inverseBindMatrices']=ref(SK['inverseBindMatrices'])
     for a in G.get('animations',[]):
         for c in a['samplers']:c['input'],c['output']=ref(c['input']),ref(c['output'])
+    # shapes that leave most of the skin alone store only the points they move
+    for i in {i for m in G['meshes'] for p in m['primitives'] for t in p.get('targets',[]) for i in t.values()}:
+        a=G['accessors'][use[i]]
+        if 'sparse' in a:continue
+        x=view(use[i]).copy();r=np.nonzero((x!=0).any(1))[0]
+        if len(r)>.7*len(x):continue
+        r=r if len(r) else np.zeros(1,int);j,v=[G['accessors'][raw_(b,c,t)]['bufferView'] for b,c,t in((r.astype(np.uint32).reshape(-1,1),5125,'SCALAR'),(x[r].astype(np.float32),5126,'VEC3'))]
+        G['accessors'][use[i]]=dict(componentType=5126,count=len(x),type='VEC3',min=[float(q) for q in x.min(0)],max=[float(q) for q in x.max(0)],sparse=dict(count=len(r),indices=dict(bufferView=j,componentType=5125),values=dict(bufferView=v)))
     out=bytearray();views=[];moved={};acc=[]
     def bring(i):
         if i not in moved:
@@ -201,11 +219,6 @@ if __name__=='__main__':
         # head and body alike, or a gap opens at the neck
         for t_,more in(('heavy',-.55),('lean',.35)):
             t=p['targets'][NAMES[k].index(t_)];v=(rise[a:b,None]*more)*M[a:b];t['POSITION']=store(keep(t_+k,t['POSITION'])+v,t['POSITION'])
-    if 'neck' not in KEPT:      # shapes of the face die out before the neck, which does not follow them
-        p=PRIM['skin_head'];h=P[at[1]:at[2]];b=h[cKDTree(P[:at[1]]).query(h)[0]<1.2e-4];b=b[~((np.abs(b[:,0])<.045)&(b[:,1]>1.572)&(b[:,2]>.10))];d=S3(.001,.018,cKDTree(b).query(h)[0])[:,None]
-        for t,k in zip(p['targets'],NAMES['skin_head']):
-            if k not in('heavy','lean'):
-                for i in t:t[i]=store(dense(t[i])*d)
-        KEPT['neck']=1
+    still_neck()
     save()
     print('skin moved by up to %.0f mm'%(np.linalg.norm(q-V,axis=1).max()*1000),len(F),'triangles')

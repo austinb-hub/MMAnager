@@ -3,7 +3,7 @@ The hands come from crew_m.glb, which has whole ones on the same bones, and are 
 fist: a shell that follows the hand, a pad on its back, a pad on every finger that rolls over the knuckle, loops for the fingers
 and the thumb, and a wrapped cuff with a strap. Then hand and glove are opened back into the resting pose.
 In the glove UV is the place on the fist in metres (across, along), UV2 the height off the back of the hand and how deep a point lies between the pads.
-On the hands UV2 is how far a point lies from the nearest finger joint in metres and which side of the finger it is on (1 back, -1 palm), COLOR_0 g creases, b nails."""
+On bare hands, here and in arms.py, the third UV is how far a point lies from the nearest finger joint in metres and which side of the finger it is on (1 back, -1 palm), the fourth the nails and where the hand begins (1), and COLOR_0 g the creases."""
 import json,struct,sys,numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro
@@ -21,8 +21,10 @@ def crew():
         a=g['accessors'][i];v=g['bufferViews'][a['bufferView']];t={5126:np.float32,5125:np.uint32,5123:np.uint16,5121:np.uint8}[a['componentType']];c={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}[a['type']];return np.frombuffer(b,t,a['count']*c,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,c)
     p=next(p for m in g['meshes'] for p in m['primitives'] if g['materials'][p['material']]['name']=='skin_body');a=p['attributes'];s=g['skins'][0];assert [g['nodes'][i]['name'] for i in s['joints']]==BN
     q=get(a['POSITION']).astype(float);w=get(a['WEIGHTS_0']).astype(float);W=np.zeros((len(q),len(BN)));np.add.at(W,(np.arange(len(q))[:,None],get(a['JOINTS_0']).astype(int)),w/w.sum(1,keepdims=True))
+    q=get(g['extras']['skin']['skin_bodyP']).astype(float) if 'extras' in g else q      # before arms.py
     return q,W,get(a['TEXCOORD_0']).astype(float),get(p['indices']).reshape(-1,3).astype(int),get(s['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1).astype(float)
 REST=np.linalg.inv(M.IB);PAR={c:i for i,x in enumerate(G['nodes']) for c in x.get('children',[])};NODE={x['name']:i for i,x in enumerate(G['nodes'])}
+SWAP=np.array([BN.index({'_l':b[:-1]+'r','_r':b[:-1]+'l'}.get(b[-2:],b)) for b in BN]);FLIP=np.array([-1.,1,1])       # the other side
 def fist():
     """every bone with the left hand closed, the way the clips close it, in the frame of the hand"""
     an=next(a for a in G['animations'] if a['name']=='idle');R=REST.copy()
@@ -56,18 +58,20 @@ def hand():
     """the left hand: resting points, weights, uv, triangles"""
     q,W,uv,f,ib=crew();keys=('hand','thum','inde','midd','ring','pink');on=[i for i,b in enumerate(BN) if b.endswith('_l') and (b[:4] in keys or b.startswith('farm'))];m=W[:,on].sum(1)>.99;q=bend(q,W,REST@ib);h=REST[BN.index('hand_l')];y=((q-h[:3,3])@h[:3,:3])[:,1];m&=y>-.050
     f=f[m[f].all(1)];u,f=np.unique(f,return_inverse=True);q,W,uv,f=q[u],W[u],uv[u],f.reshape(-1,3)
-    # a fighter's hand: thicker round every bone, most at the knuckles
+    return q+thicker(q,W),W,uv,f
+def thicker(q,W):
+    """a fighter's hand: thicker round every bone, most at the knuckles"""
     d=np.zeros_like(q)
     for b,k in [(f_+n+'_l',s) for f_ in FINGERS for n,s in(('1',.17),('2',.15),('3',.12))]+[('thumb1_l',.10),('thumb2_l',.16),('thumb3_l',.12),('hand_l',.05)]:
         i=BN.index(b);R=REST[i];l=(q-R[:3,3])@R[:3,:3];l[:,1]=0;d+=(W[:,i]*k)[:,None]*(l@R[:3,:3].T)
-    return q+d,W,uv,f
+    return d
 def fingers(q,W):
     """for the skin: distance to the nearest joint, side of the finger, nail"""
     d=np.full(len(q),.05);side=np.zeros(len(q));nail=np.zeros(len(q));near=np.full(len(q),9.)
     for b in FINGERS+('thumb',):
         w=W[:,[BN.index(b+i+'_l') for i in '123']].sum(1);on=w>.5
         for i in '23':
-            R=REST[BN.index(b+i+'_l')];l=(q-R[:3,3])@R[:3,:3];r=np.abs(l[:,1]);m=on&(r<near);near[m]=r[m];d[m]=l[m,1];side[m]=(l[:,2]/(np.hypot(l[:,0],l[:,2])+1e-6))[m]
+            R=REST[BN.index(b+i+'_l')];l=(q-R[:3,3])@R[:3,:3];r=np.abs(l[:,1]);m=on&(r<near);near[m]=r[m];d[m]=(.05+(r-.05)*S3(.5,.85,w))[m];side[m]=(l[:,2]/(np.hypot(l[:,0],l[:,2])+1e-6))[m]
         k=1.25 if b=='thumb' else .85 if b=='pinky' else 1.;y=l[:,1];tip=l[on&(y>0)][:,1].max();e=np.hypot(l[:,0]/(.0062*k),(y-(tip-.0085*k))/(.0075*k));nail=np.maximum(nail,on*S3(1.12,.88,e)*S3(.25,.55,l[:,2]/(np.hypot(l[:,0],l[:,2])+1e-6))*(y>0))
     return np.c_[d,side],nail
 def smin(a,b,k):h=np.clip(.5+.5*(b-a)/k,0,1);return b*(1-h)+a*h-k*h*(1-h)
@@ -119,10 +123,10 @@ def flat(n,uv,v,t):
     e1,e2=v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]];d1,d2=uv[t[:,1]]-uv[t[:,0]],uv[t[:,2]]-uv[t[:,0]];r=d1[:,0]*d2[:,1]-d2[:,0]*d1[:,1];r=np.where(np.abs(r)<1e-12,1e-12,r)[:,None];T=nz((e1*d2[:,1:]-e2*d1[:,1:])/r);o=np.zeros_like(v)
     for i in range(3):np.add.at(o,t[:,i],T)
     o=o-n*(o*n).sum(1,keepdims=True);bad=np.linalg.norm(o,axis=1)<1e-6;o[bad]=np.cross(n[bad],[.3,.9,.2]);return np.c_[nz(o),np.ones(len(v))]
-def primitive(name,v,n,uv,uv2,col,W,t):
+def primitive(name,v,n,uv,uv2,col,W,t,**more):
     if name not in M.PRIM:
         G['materials'].append(dict(name=name,doubleSided=True,pbrMetallicRoughness=dict(baseColorFactor=[.6,.6,.6,1],metallicFactor=0,roughnessFactor=.6)));p=dict(attributes={},targets=[{} for _ in M.NAMES['skin_body']],material=len(G['materials'])-1);next(m for m in G['meshes'] if M.PRIM['skin_body'] in m['primitives'])['primitives'].append(p);M.PRIM[name]=p
-    p=M.PRIM[name];a=p['attributes']={};p['targets']=[{} for _ in M.NAMES['skin_body']];a['POSITION'],a['NORMAL'],a['TANGENT']=M.store(v),M.store(n),M.store(flat(n,uv,v,t));a['TEXCOORD_0'],a['TEXCOORD_1'],a['COLOR_0']=M.store(uv),M.store(uv2),M.store(col);M.hang(a,W);p['indices']=M.raw_(t.astype(np.uint32).reshape(-1,1),5125,'SCALAR')
+    p=M.PRIM[name];a=p['attributes']={};p['targets']=[{} for _ in M.NAMES['skin_body']];a['POSITION'],a['NORMAL'],a['TANGENT']=M.store(v),M.store(n),M.store(flat(n,uv,v,t));a['TEXCOORD_0'],a['TEXCOORD_1'],a['COLOR_0']=M.store(uv),M.store(uv2),M.store(col);a.update({k:M.store(x) for k,x in more.items()});M.hang(a,W);p['indices']=M.raw_(t.astype(np.uint32).reshape(-1,1),5125,'SCALAR')
     z=M.raw_(np.zeros((1,1),np.uint32),5125,'SCALAR');z3=M.raw_(np.zeros((1,3),np.float32),5126,'VEC3')
     for x in p['targets']:
         for k in('POSITION','NORMAL'):G['accessors'].append(dict(componentType=5126,count=len(v),type='VEC3',min=[0.]*3,max=[0.]*3,sparse=dict(count=1,indices=dict(bufferView=G['accessors'][z]['bufferView'],componentType=5125),values=dict(bufferView=G['accessors'][z3]['bufferView']))));x[k]=len(G['accessors'])-1
@@ -130,18 +134,15 @@ if __name__=='__main__':
     lock_thumbs();P=fist();q,W,uv,f=hand();A=P@M.IB;closed=bend(q,W,A);g,v,n,t,GW,dent=build(closed,W,f,P);print('glove',len(v),'points')
     # no skin where the glove hides it, but fingers that open must be whole
     deep=g(closed);moves=W[:,[BN.index(b+i+'_l') for b in FINGERS for i in '23']+[BN.index('thumb3_l')]].sum(1)>.05;keep=~((deep<-.0022)&~moves)[f].all(1);u,f2=np.unique(f[keep],return_inverse=True);f2=f2.reshape(-1,3);hn=M.normals(q,f);hn*=np.sign((hn*(q-q.mean(0))).sum(1).mean());open_=unbend(v,GW,A);
-    turn=np.einsum('nb,bij->nij',GW,A)[:,:3,:3];gn=nz(np.einsum('nji,nj->ni',turn,n));swap=np.arange(len(BN))
-    for i,b in enumerate(BN):
-        if b.endswith('_l'):j=BN.index(b[:-1]+'r');swap[i],swap[j]=j,i
-    flip=np.array([-1.,1,1])
+    turn=np.einsum('nb,bij->nij',GW,A)[:,:3,:3];gn=nz(np.einsum('nji,nj->ni',turn,n))
     ends,nail=fingers(q,W);_,Ah=M.lap(f,len(q));low=closed.copy()
     for _ in range(12):low=.4*low+.6*(Ah@low)
     cn=M.normals(closed,f);cn*=np.sign((cn*hn).sum(1).mean()) or 1;crease=np.clip(-((closed-low)*cn).sum(1)/.0012,0,1)
     # which way round the triangles go: as in the skin of the body
     b=M.PRIM['skin_body'];bv,bn,bt=M.dense(b['attributes']['POSITION']),M.dense(b['attributes']['NORMAL']),M.view(b['indices']).reshape(-1,3).astype(int);way=np.sign((np.cross(bv[bt[:,1]]-bv[bt[:,0]],bv[bt[:,2]]-bv[bt[:,0]])*bn[bt[:,0]]).sum(1).mean())
     def both(v,n,uv,w,t,extra):
-        s=np.sign((np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]])*n[t[:,0]]).sum(1).mean());t=t if s==way else t[:,::-1];return np.r_[v,v*flip],np.r_[n,n*flip],np.r_[uv[0],uv[1]],np.r_[w,w[:,swap]],np.r_[t,t[:,::-1]+len(v)],np.r_[extra,extra]
-    V,N,U,WW,T,X=both(q[u],hn[u],(uv[u],uv[u]),W[u],f2,np.c_[ends,crease,nail][u]);C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),X[:,2:],np.ones(len(V))];primitive('skin_hands',V,N,U,X[:,:2],C,WW,T)
+        s=np.sign((np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]])*n[t[:,0]]).sum(1).mean());t=t if s==way else t[:,::-1];return np.r_[v,v*FLIP],np.r_[n,n*FLIP],np.r_[uv[0],uv[1]],np.r_[w,w[:,SWAP]],np.r_[t,t[:,::-1]+len(v)],np.r_[extra,extra]
+    V,N,U,WW,T,X=both(q[u],hn[u],(uv[u],uv[u]),W[u],f2,np.c_[ends,crease,nail][u]);o=np.ones(len(V));C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),X[:,2],0*o,o];primitive('skin_hands',V,N,U,V[:,:2],C,WW,T,TEXCOORD_2=X[:,:2],TEXCOORD_3=np.c_[X[:,3],o])
     V,N,U,WW,T,X=both(open_,gn,(v[:,:2],v[:,:2]),GW,t,np.c_[v[:,2],dent]);C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),np.zeros((len(V),2)),np.ones(len(V))];primitive('gloves',V,N,U,X,C,WW,T)
     # the arm ends inside the cuff
     a=b['attributes'];w=np.zeros((len(bv),len(BN)));np.add.at(w,(np.arange(len(bv))[:,None],M.view(a['JOINTS_0']).astype(int)),M.view(a['WEIGHTS_0'])/255.);out=np.zeros(len(bv),bool)

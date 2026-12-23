@@ -197,7 +197,7 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			var part := "head" if n == "skin_head" else "body"
 			s = _shader("skin")
 			s.set_shader_parameter("head", part == "head")
-			s.set_shader_parameter("hand", n == "skin_hands")
+			s.set_shader_parameter("hand", n == "skin_hands" or (crew_model and part == "body"))
 			s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
 			s.set_shader_parameter("hair", hair)
 			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else float(look.brow))
@@ -221,8 +221,7 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			if n == "guard" and not crew_model:
 				s.set_shader_parameter("color", Color(String(look.get("guard", ["e8e6e0", "101114", "8f1410", "0f3a86"][int(look.design)]))))
 		"latex":
-			s = _shader("teeth")
-			s.set_shader_parameter("color", Color("0b0c10"))
+			s = _shader("latex")
 		"gloves":
 			s = _shader("gloves")
 			s.set_shader_parameter("trim", Color(String(look.get("corner", look.get("shorts", "8f1410")))))
