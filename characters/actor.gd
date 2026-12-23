@@ -197,6 +197,7 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			var part := "head" if n == "skin_head" else "body"
 			s = _shader("skin")
 			s.set_shader_parameter("head", part == "head")
+			s.set_shader_parameter("hand", n == "skin_hands")
 			s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
 			s.set_shader_parameter("hair", hair)
 			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else float(look.brow))

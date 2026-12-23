@@ -4,6 +4,9 @@
 varying vec3 facing;     // the shape the light sees, in view space
 varying float wet;       // blood and a little sweat; everything else is matte
 varying float flush;     // how red light turns into shadow: 1 on skin, little on cloth and hair
+#ifdef LEATHER
+varying vec2 shine;      // leather is nearly black, so its shape shows in the grey of its shine: broad, tight
+#endif
 void light() {
 	float hi = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b));
 	float lo = min(LIGHT_COLOR.r, min(LIGHT_COLOR.g, LIGHT_COLOR.b));
@@ -19,11 +22,20 @@ void light() {
 		c = mix(c, vec3(1.19, 1.11, 0.97), smoothstep(0.780, 1.000, lit));
 		DIFFUSE_LIGHT += c;
 		SPECULAR_LIGHT += (ALBEDO * 1.1 + 0.02) * smoothstep(0.930, 0.992, dot(n, normalize(LIGHT + VIEW))) * wet * step(0.52, lit);
+#ifdef LEATHER
+		float h = max(dot(n, normalize(LIGHT + VIEW)), 0.0);
+		SPECULAR_LIGHT += vec3(0.42, 0.40, 0.38) * (0.30 * pow(h, 7.0) * shine.x + 0.75 * pow(h, 38.0) * shine.y) * smoothstep(-0.05, 0.25, nl) * mix(0.15, 1.0, cast);
+#endif
 	} else {
 		vec3 hue = LIGHT_COLOR / max(hi, 0.0001);
 		float away = smoothstep(2.2, 5.5, 1.0 / FRAGCOORD.w);          // metres from the camera
 		float edge = smoothstep(mix(0.10, -0.10, away), mix(0.34, 0.16, away), nl) * cast * smoothstep(mix(0.30, 0.16, away), mix(0.62, 0.42, away), 1.0 - max(dot(n, VIEW), 0.0));
+#ifdef LEATHER
+		float h = max(dot(n, normalize(LIGHT + VIEW)), 0.0);
+		SPECULAR_LIGHT += hue * cast * (0.16 * edge + 0.22 * pow(h, 12.0) * shine.x * smoothstep(0.0, 0.2, nl));
+#else
 		SPECULAR_LIGHT += hue * edge * (0.30 + 0.55 * ALBEDO) * (1.0 + 0.55 * away);
+#endif
 		DIFFUSE_LIGHT += hue * smoothstep(-0.1, 0.5, nl) * cast * 0.16;
 	}
 }

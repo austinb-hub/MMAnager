@@ -2,7 +2,8 @@
 The hands come from crew_m.glb, which has whole ones on the same bones, and are made thicker. The glove is built round the closed
 fist: a shell that follows the hand, a pad on its back, a pad on every finger that rolls over the knuckle, loops for the fingers
 and the thumb, and a wrapped cuff with a strap. Then hand and glove are opened back into the resting pose.
-In the glove UV is the place on the fist in metres (across, along), COLOR_0 g the height off the back of the hand, b how deep a point lies between the pads."""
+In the glove UV is the place on the fist in metres (across, along), UV2 the height off the back of the hand and how deep a point lies between the pads.
+On the hands UV2 is how far a point lies from the nearest finger joint in metres and which side of the finger it is on (1 back, -1 palm), COLOR_0 g creases, b nails."""
 import json,struct,sys,numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro
@@ -11,7 +12,7 @@ from scipy.sparse.csgraph import connected_components
 from skimage.measure import marching_cubes
 import muscle as M
 from headtex import CHAR,nz
-GRID=.0022
+GRID=.0018
 S3=M.S3;G=M.G;BN=M.BN;FINGERS=('index','middle','ring','pinky')
 def crew():
     """the skin of a coach, with the weights of every point"""
@@ -60,6 +61,15 @@ def hand():
     for b,k in [(f_+n+'_l',s) for f_ in FINGERS for n,s in(('1',.17),('2',.15),('3',.12))]+[('thumb1_l',.10),('thumb2_l',.16),('thumb3_l',.12),('hand_l',.05)]:
         i=BN.index(b);R=REST[i];l=(q-R[:3,3])@R[:3,:3];l[:,1]=0;d+=(W[:,i]*k)[:,None]*(l@R[:3,:3].T)
     return q+d,W,uv,f
+def fingers(q,W):
+    """for the skin: distance to the nearest joint, side of the finger, nail"""
+    d=np.full(len(q),.05);side=np.zeros(len(q));nail=np.zeros(len(q));near=np.full(len(q),9.)
+    for b in FINGERS+('thumb',):
+        w=W[:,[BN.index(b+i+'_l') for i in '123']].sum(1);on=w>.5
+        for i in '23':
+            R=REST[BN.index(b+i+'_l')];l=(q-R[:3,3])@R[:3,:3];r=np.abs(l[:,1]);m=on&(r<near);near[m]=r[m];d[m]=l[m,1];side[m]=(l[:,2]/(np.hypot(l[:,0],l[:,2])+1e-6))[m]
+        k=1.25 if b=='thumb' else .85 if b=='pinky' else 1.;y=l[:,1];tip=l[on&(y>0)][:,1].max();e=np.hypot(l[:,0]/(.0062*k),(y-(tip-.0085*k))/(.0075*k));nail=np.maximum(nail,on*S3(1.12,.88,e)*S3(.25,.55,l[:,2]/(np.hypot(l[:,0],l[:,2])+1e-6))*(y>0))
+    return np.c_[d,side],nail
 def smin(a,b,k):h=np.clip(.5+.5*(b-a)/k,0,1);return b*(1-h)+a*h-k*h*(1-h)
 def smax(a,b,k):return -smin(-a,-b,k)
 def rbox(p,half,r):q=np.abs(p)-(np.asarray(half)-r);return np.linalg.norm(np.maximum(q,0),axis=1)+np.minimum(q.max(1),0)-r
@@ -85,8 +95,8 @@ class Glove:
         # the pad on the back: as thick everywhere, with a round edge, wider at the knuckles
         x,y=q[:,0]-.001,q[:,1];wide=np.interp(y,[.0,.03,.08,.12],[.029,.034,.043,.045]);edge=smax(np.abs(x)-wide,np.abs(y-.062)-.050,.014);pad=smax(smax(sd-.0125,edge,.005),-q[:,2]-.004,.006);o=smin(o,pad,.002);pads=np.full(len(q),.05)
         for m,b in enumerate(FINGERS):
-            A,e,L=s.end[m];l=(q-A[:3,3])@A[:3,:3];w=.0104 if m<3 else .0092;pads=np.minimum(pads,rbox(l-[0,L*.33,.0098 if m<3 else .0088],(w,L*.47+.007,.0085),.0072))
-        o=smin(smin(o,pads,.0055),sleeve,.010);return np.minimum(o,band)
+            A,e,L=s.end[m];l=(q-A[:3,3])@A[:3,:3];w=.0112 if m<3 else .0098;pads=np.minimum(pads,rbox(l-[0,L*.33,.0098 if m<3 else .0088],(w,L*.47+.007,.0085),.0072))
+        o=smin(smin(o,pads,.0100),sleeve,.010);return np.minimum(o,band)
 def build(p,W,f,P):
     g=Glove(p,W,f,P);lo,hi=np.array([-.075,-.090,-.085]),np.array([.080,.150,.060]);ax=[np.arange(a,b,GRID) for a,b in zip(lo,hi)];q=np.stack(np.meshgrid(*ax,indexing='ij'),-1);sh=q.shape[:3];q=q.reshape(-1,3);d=np.full(len(q),.05);near=g.tree.query(q,distance_upper_bound=.03,workers=-1)[0]<.03;near|=(q[:,1]<.02)&(np.hypot(q[:,0],q[:,2])<.055);d[near]=g(q[near])
     v,t,_,_=marching_cubes(d.reshape(sh).astype(np.float32),0,spacing=(GRID,)*3);v=v+lo;e=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]);_,c=connected_components(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(len(v),)*2));big=np.bincount(c).argmax();t=t[c[t[:,0]]==big];u,t=np.unique(t,return_inverse=True);v,t=v[u],t.reshape(-1,3);_,A=M.lap(t,len(v))
@@ -124,12 +134,15 @@ if __name__=='__main__':
     for i,b in enumerate(BN):
         if b.endswith('_l'):j=BN.index(b[:-1]+'r');swap[i],swap[j]=j,i
     flip=np.array([-1.,1,1])
+    ends,nail=fingers(q,W);_,Ah=M.lap(f,len(q));low=closed.copy()
+    for _ in range(12):low=.4*low+.6*(Ah@low)
+    cn=M.normals(closed,f);cn*=np.sign((cn*hn).sum(1).mean()) or 1;crease=np.clip(-((closed-low)*cn).sum(1)/.0012,0,1)
     # which way round the triangles go: as in the skin of the body
     b=M.PRIM['skin_body'];bv,bn,bt=M.dense(b['attributes']['POSITION']),M.dense(b['attributes']['NORMAL']),M.view(b['indices']).reshape(-1,3).astype(int);way=np.sign((np.cross(bv[bt[:,1]]-bv[bt[:,0]],bv[bt[:,2]]-bv[bt[:,0]])*bn[bt[:,0]]).sum(1).mean())
     def both(v,n,uv,w,t,extra):
         s=np.sign((np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]])*n[t[:,0]]).sum(1).mean());t=t if s==way else t[:,::-1];return np.r_[v,v*flip],np.r_[n,n*flip],np.r_[uv[0],uv[1]],np.r_[w,w[:,swap]],np.r_[t,t[:,::-1]+len(v)],np.r_[extra,extra]
-    V,N,U,WW,T,X=both(q[u],hn[u],(uv[u],uv[u]),W[u],f2,np.zeros((len(u),2)));C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),X,np.ones(len(V))];primitive('skin_hands',V,N,U,V[:,:2],C,WW,T)
-    V,N,U,WW,T,X=both(open_,gn,(v[:,:2],v[:,:2]),GW,t,np.c_[np.clip((v[:,2]+.1)/.2,0,1),dent]);C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),X,np.ones(len(V))];primitive('gloves',V,N,U,V[:,:2],C,WW,T)
+    V,N,U,WW,T,X=both(q[u],hn[u],(uv[u],uv[u]),W[u],f2,np.c_[ends,crease,nail][u]);C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),X[:,2:],np.ones(len(V))];primitive('skin_hands',V,N,U,X[:,:2],C,WW,T)
+    V,N,U,WW,T,X=both(open_,gn,(v[:,:2],v[:,:2]),GW,t,np.c_[v[:,2],dent]);C=np.c_[np.clip((V[:,2]+.3)/.9,0,1),np.zeros((len(V),2)),np.ones(len(V))];primitive('gloves',V,N,U,X,C,WW,T)
     # the arm ends inside the cuff
     a=b['attributes'];w=np.zeros((len(bv),len(BN)));np.add.at(w,(np.arange(len(bv))[:,None],M.view(a['JOINTS_0']).astype(int)),M.view(a['WEIGHTS_0'])/255.);out=np.zeros(len(bv),bool)
     for s in 'lr':h=REST[BN.index('hand_'+s)];l=(bv-h[:3,3])@h[:3,:3];out|=(l[:,1]>-.026)&(np.linalg.norm(l,axis=1)<.25)&(w[:,[i for i,x in enumerate(BN) if x.endswith('_'+s) and x[:4] in('hand','thum','inde','midd','ring','pink','farm')]].sum(1)>.5)

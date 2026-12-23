@@ -5,6 +5,7 @@ render_mode ambient_light_disabled, fog_disabled;
 // UV2 and COLOR.r hold where the point sits on the standing body, so marks stay put as he moves.
 // COLOR.g is the depth of a crease between muscles, COLOR.b the top of a muscle (tools/characters/muscle.py).
 uniform bool head = false;
+uniform bool hand = false;        // UV2 = distance to the nearest finger joint and side of the finger, COLOR.b = nail (tools/characters/gloves.py)
 uniform vec3 skin : source_color = vec3(0.56, 0.34, 0.23);
 uniform vec3 hair : source_color = vec3(0.05, 0.03, 0.02);
 uniform float brow : hint_range(0, 1.4) = 1.0;
@@ -45,8 +46,8 @@ float spots(vec3 p, float cell, float size, float chance) {
 void vertex() { rp = vec3(UV2, COLOR.r * 0.9 - 0.3); }
 
 void fragment() {
-	vec4 d = texture(map_d, UV);
-	vec3 nt = texture(map_n, UV).xyz;
+	vec4 d = hand ? textureLod(map_d, UV, 4.0) : texture(map_d, UV);
+	vec3 nt = hand ? textureLod(map_n, UV, 4.0).xyz : texture(map_n, UV).xyz;
 	vec3 hm = texture(map_h, UV).rgb;
 	float light = dot(skin, vec3(0.35, 0.5, 0.15));
 	float pale = smoothstep(0.05, 0.35, light);
@@ -119,7 +120,18 @@ void fragment() {
 		cover = max(roots, smoothstep(0.08, 0.62, hm.b * brow) * min(0.86 * brow, 0.96));
 		c = mix(c, hair * (roots > brow * hm.b ? 1.15 : 0.60) + c * 0.10, clamp(cover, 0.0, 0.96));
 	}
-	if (!head) {      // creases run darker and redder, the tops of the muscles lighter
+	float nail = 0.0, fold = 0.0;
+	if (hand) {      // red, wrinkled knuckles, creases on the inside of the joints, pale nails
+		float back = smoothstep(-0.15, 0.35, UV2.y), near = exp(-UV2.x * UV2.x / 0.000032);
+		float close = smoothstep(0.0011, 0.00035, length(fwidth(VERTEX)));
+		c = mix(c, c * vec3(1.10, 0.62, 0.56), clamp(near * back * 0.75 + 0.30 * smoothstep(0.012, 0.024, UV2.x) * (1.0 - back), 0.0, 1.0) * mix(0.55, 1.0, pale));
+		fold = 0.45 * near * back * smoothstep(-0.2, 1.0, cos(UV2.x * 2100.0)) + (1.0 - back) * exp(-UV2.x * UV2.x / 0.0000030);      // soft, no hairlines
+		fold *= close;
+		nail = smoothstep(0.25, 0.75, COLOR.b);
+		float rim = nail * (1.0 - nail) * 4.0;
+		c *= mix(vec3(1.0), vec3(0.62, 0.42, 0.40), clamp(fold * 0.60 + 0.55 * COLOR.g + rim * 0.6 * close, 0.0, 1.0));
+		c = mix(c, mix(c, vec3(0.62, 0.42, 0.36), 0.45) * 1.12, nail);
+	} else if (!head) {      // creases run darker and redder, the tops of the muscles lighter
 		c *= mix(vec3(1.0), vec3(0.66, 0.45, 0.43), smoothstep(0.05, 0.95, COLOR.g * definition)) * (1.0 + vec3(0.10, 0.11, 0.10) * smoothstep(0.0, 0.8, COLOR.b * definition));
 	}
 	ALBEDO = skin_ink(c) * mix(vec3(0.42, 0.24, 0.26), vec3(1.0), smoothstep(0.16, 0.50, nt.z));
@@ -128,8 +140,12 @@ void fragment() {
 		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition;
 		facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + facing);
 	}
+	if (hand) {      // the bones and tendons that are in the relief of the skin
+		vec2 bone = textureLod(map_n, UV, 3.5).xy * 2.0 - 1.0;
+		facing = normalize(normalize(TANGENT) * bone.x * 1.2 + normalize(BINORMAL) * bone.y * 1.2 + facing);
+	}
 	float film = smoothstep(0.62 - 0.40 * sweat, 0.72 - 0.30 * sweat, fbm(rp * vec3(17.0, 9.0, 17.0) + 2.0)) * smoothstep(0.02, 0.35, sweat);
-	wet = clamp((film * 0.14 + blood_run * 0.7) * (1.0 - cover), 0.0, 1.0);
+	wet = clamp(nail * 0.45 + (film * 0.14 + blood_run * 0.7) * (1.0 - cover), 0.0, 1.0);
 	flush = 1.0 - 0.6 * cover;
 	ROUGHNESS = 0.25;
 	SPECULAR = 0.0;
