@@ -887,8 +887,8 @@ func _aim_camera(delta: float) -> void:
 			rate = 2.6
 		"front":
 			pos = f + out * 3.1 + Vector3.UP * 1.25
-			look = f + Vector3.UP * 1.12
-			fov = 36.0
+			look = f + Vector3.UP * 1.19
+			fov = 38.0
 		"intro":
 			var a := _t * 0.35 + 0.7
 			pos = Vector3(cos(a), 0, sin(a)) * 4.0 + Vector3.UP * 2.1

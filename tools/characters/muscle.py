@@ -157,7 +157,7 @@ def under():
     low=soft(v,lap(t,len(v))[1],.65,220);v=v+n*(((v-low)*n).sum(1)*np.interp(y,[.05,.10,.42,.50],[0,.9,.9,.5]))[:,None]      # knee, shin and calf a little clearer than sculpted
     # standing on it, the calf shows its two heads: the inner one ends lower. Broad and shallow, or they look stuck on
     m=np.abs(v[:,0])-np.interp(y,[.07,.46],[.165,.140]);rear=S3(.25,-.35,n[:,2]);head=lambda at,low:np.exp(-((m-at)/.026)**2)*S3(low-.022,low+.040,y)*S3(.435,.350,y)
-    v=v+n*(rear*(.0042*head(-.022,.262)+.0036*head(.024,.284)-.0016*np.exp(-((m-.002)/.008)**2)*S3(.25,.30,y)*S3(.42,.36,y)))[:,None]
+    v=v+n*(rear*(.0078*head(-.022,.262)+.0068*head(.024,.284)-.0022*np.exp(-((m-.002)/.008)**2)*S3(.25,.30,y)*S3(.42,.36,y)))[:,None]
     v=v+n*np.interp(y,[.03,.08,.16,.29,.40,.46,.56,.84],[0,.0005,.0015,.0045,.003,.002,.0045,.0055])[:,None];s=V@legs.FOOT;low=np.abs(V[:,0])<.4;fade=low*S3(.755,.715,V[:,1])*np.maximum(S3(.168,.140,np.c_[np.abs(V[:,0]),V[:,1:]]@legs.FOOT),S3(.05,.08,V[:,1]))
     x=wrap(v,n,(fade>0)&(V[:,1]<.74));on=np.nonzero(fade>0)[0];nx=np.zeros_like(V);tree=cKDTree(v);nx[on]=(normals(x,f)*SIGN)[on]
     for _ in range(3):      # onto the surface between the points of the sculpt, not onto the nearest one
@@ -221,7 +221,7 @@ def save():
             for t in p.get('targets',[]):
                 for k in t:t[k]=ref(t[k])
     for k in KEPT:
-        if k not in('finer','thumb','neck'):KEPT[k]=ref(KEPT[k])
+        if k not in('finer','thumb','neck','tall'):KEPT[k]=ref(KEPT[k])
     SK['inverseBindMatrices']=ref(SK['inverseBindMatrices'])
     for a in G.get('animations',[]):
         for c in a['samplers']:c['input'],c['output']=ref(c['input']),ref(c['output'])
@@ -255,7 +255,10 @@ if __name__=='__main__':
     near=(np.abs(V[:,0])>.24)&(V[:,1]>1.0)&(_hand>.012);q=q+(soft(q,A,.5,3)-q)*(near*S3(.345,.290,_hand))[:,None]
     FADE=np.where(near,np.maximum(FADE,S3(.012,.03,_hand)),FADE)
     # legs and feet, both as left ones
-    low_=(np.abs(V[:,0])<.4)*S3(.79,.74,V[:,1]);side=np.where(V[:,:1]>0,1,-1)*[1,0,0]+[0,1,1];z_,on_,zn=under();zn=nz(np.einsum('nji,nj->ni',MIX[:,:3,:3],zn));q=np.where(low_[:,None]>0,V+(back(z_)-V)*on_[:,None],q)
+    low_=(np.abs(V[:,0])<.4)*S3(.79,.74,V[:,1]);side=np.where(V[:,:1]>0,1,-1)*[1,0,0]+[0,1,1];z_,on_,zn=under();zn=nz(np.einsum('nji,nj->ni',MIX[:,:3,:3],zn));z_=back(z_)
+    # seen from the side the shin stands under the knee, and the calf swells only a little behind it. Ours stepped back below the knee, as if the leg bent the wrong way
+    ys,by=[.10,.15,.20,.25,.30,.35,.40,.45,.50,.55,.60,.66],[0,.005,.011,.013,.013,.014,.014,.009,-.002,-.006,-.003,0];line=lambda y:sum(np.interp(y+o,ys,by) for o in(-.03,-.015,0,.015,.03))/5
+    z_[:,2]+=line(V[:,1]);zn[:,1]-=(line(V[:,1]+.004)-line(V[:,1]-.004))/.008*zn[:,2];zn=nz(zn);q=np.where(low_[:,None]>0,V+(z_-V)*on_[:,None],q)
     q_,d_,up_,nail_,foot_=legs.foot(q*side,normals(q,f)*SIGN*side);feet=(low_>0)*foot_;q=np.where(feet[:,None]>0,q_*side,q);FADE=np.maximum(FADE,low_);n=normals(q,f)*SIGN
     still=FADE[inv]<1e-6;L=nz(soft(n,A,.5,1));L=nz(np.where((FADE>0)[:,None],L,n));_l=(on_*S3(.075,.12,V[:,1]))[:,None];L=nz(L*(1-_l)+zn*_l);Q=q[inv];Q[still]=P[still];M=nz(L[inv]*FADE[inv][:,None]+N*(1-FADE[inv][:,None]));M[still]=N[still]
     low=soft(q,A,.65,26);rise=(((q-low)*L).sum(1)*FADE)[inv];_b=S3(1.27,1.24,Q[:,1])*S3(.03,.08,Q[:,2])*(Q[:,1]>1.0);_a=np.abs(Q[:,0]);front=.45+_b*(1.5*S3(.080,.055,_a)-.45*S3(.055,.080,_a))+1.5*S3(.74,.68,Q[:,1])*S3(.10,.16,Q[:,1])*(_a<.4)      # belly creases are shallow, so they count for more; hollows in the flanks are not creases
