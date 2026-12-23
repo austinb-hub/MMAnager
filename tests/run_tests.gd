@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_old_save()
 	_test_long_run()
 	_test_bag()
+	_test_age()
 	print("\n%s" % ("ALL PASSED" if failed == 0 else "%d FAILED" % failed))
 	get_tree().quit(failed)
 
@@ -744,6 +745,22 @@ func _punch(bag: HeavyBag, fps: float) -> float:
 		bag.advance(1.0 / fps, [])
 		far = maxf(far, bag._p.x)
 	return far
+
+## Wrinkles follow his real age, and nothing else about him changes with it.
+func _test_age() -> void:
+	print("Age")
+	var f := Fighter.generate(RandomNumberGenerator.new(), 50.0)
+	var worn := []
+	var faces := []
+	for years in [20, 27, 34, 45]:
+		f.age = years
+		var l := Actor.complete(f.look)
+		worn.append(float(l.face.old))
+		l.face.erase("old")
+		faces.append(str(l.face))
+	check(worn[0] == 0.0 and worn[1] < 0.22 and worn[1] < worn[2] and worn[2] < 0.5 and worn[2] < worn[3], "older men have deeper wrinkles %s" % [worn])
+	check(faces.count(faces[0]) == 4, "it is the same man at any age")
+	check(Fighter.from_dict(f.to_dict().duplicate(true)).look.age == 45, "a loaded fighter keeps his age in his face")
 
 func _test_bag() -> void:
 	print("Heavy bag")

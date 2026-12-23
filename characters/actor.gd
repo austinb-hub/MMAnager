@@ -5,7 +5,7 @@ extends Node3D
 ## look keys: skin, hair, shorts, eyes (hex), bald, style 0..10 (0 shaved, 1 buzz, 2 crop, 3 curls, 4 mohawk, 5 swept back,
 ## 6 tied back, 7 cornrows, 8 afro, 9 side quiff, 10 high knot), recede -1..1 (how high the hairline is), brow (how heavy),
 ## beard 0..1 (under 0.5 is stubble), beard_cut 0..4 (full, goatee, no moustache, moustache, long),
-## height, bulk, arm (length), design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
+## age (years; the older, the more wrinkles), height, bulk, arm (length), design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
 ## from the rest, so the same look always gives the same person.
 
 const FIGHTER := "res://assets/characters/fighter.glb"
@@ -127,9 +127,13 @@ static func complete(look: Dictionary) -> Dictionary:
 		var marks := ["broken", "brow", "nose", "lips"]
 		f[marks.pop_at(r.randi() % marks.size())] = r.randf_range(0.40, 0.85)
 		f[marks[r.randi() % marks.size()]] = r.randf_range(0.10, 0.45)
-		f["old"] = maxf(0.0, r.randf_range(-0.5, 0.55))
+		f["old"] = minf(wear(float(l.get("age", 24))) * r.randf_range(0.8, 1.2), 1.0)      # some men carry their years better
 		l["face"] = f
 	return l
+
+## How much the years show in a face, 0..1. Nothing at twenty, a little at thirty, a lot at forty: fighters age early.
+static func wear(age: float) -> float:
+	return pow(clampf((age - 20.0) / 30.0, 0.0, 1.0), 1.2)
 
 func _tex(n: String) -> Texture2D:
 	return load(TEX + n + ".png")
@@ -215,7 +219,13 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			s.set_shader_parameter("hair", hair)
 			s.set_shader_parameter("brow", 0.80 if look.get("woman", false) else float(look.brow))
 			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0 if part == "head" else clampf(1.0 + (1.0 - float(look.get("bulk", 1.0))) * 7.0, 0.65, 1.2))       # lean men are cut, heavy ones smooth
-			s.set_shader_parameter("seed", float(hash(str(look.face)) % 97))        # his own moles
+			var who: Dictionary = look.face.duplicate()
+			who.erase("old")      # or the marks would move as he ages
+			var own := hash(str(who))
+			s.set_shader_parameter("seed", float(own % 97))        # his own moles
+			s.set_shader_parameter("worn", 0.05 + (0.6 if look.get("woman", false) else 1.4) * float(look.face.get("old", 0.0)))
+			s.set_shader_parameter("map_face", _tex("face_%d" % (own / 97 % 4)))
+			s.set_shader_parameter("map_pores", _tex("pores"))
 			for m in ["n", "d", "h"]:
 				s.set_shader_parameter("map_" + m, _tex(part + "_" + m))
 			if part == "head":
@@ -223,7 +233,11 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 				s.set_shader_parameter("map_soft", _tex("head_soft"))
 				s.next_pass = _barber(s, look, hair)
 			skins.append(s)
-		"hair", "bun", "lashes":      # lashes are a dark line on the lid, see skin.gdshader
+		"lashes":
+			s = _shader("lashes")
+			s.set_shader_parameter("hair", hair.darkened(0.6))
+			s.set_shader_parameter("woman", look.get("woman", false))
+		"hair", "bun":
 			s = _shader("hidden")
 		"eyes":
 			s = _shader("eyes")
@@ -349,6 +363,8 @@ func _process(delta: float) -> void:
 			gaze.eyes.set_shader_parameter("shut", v)
 			_face.set_shader_parameter("shut", v)
 		_head.set_blend_shape_value(int(e[0]), v)
+	var strain := func(k: String) -> float: return smoothstep(0.3, 1.0, float(_expr[k][1])) if _expr.has(k) else 0.0
+	_face.set_shader_parameter("pull", Vector2(strain.call("angry"), strain.call("grit")))
 
 ## Where a part of the body is in his stance, in his own frame.
 func stance_point(bone: String) -> Vector3:

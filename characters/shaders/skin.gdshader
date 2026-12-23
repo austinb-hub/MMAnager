@@ -29,6 +29,10 @@ uniform float seed = 0.0;
 uniform sampler2D map_n : hint_default_white, filter_linear_mipmap_anisotropic; // z: occlusion
 uniform sampler2D map_d : filter_linear_mipmap_anisotropic; // tone, blood, roughness, palm or lip
 uniform sampler2D map_h : hint_default_black, filter_linear_mipmap_anisotropic; // head: b brow. Body: r hair
+uniform float worn : hint_range(0, 1.5) = 0.1;      // how deep his wrinkles are, a matter of age: Actor.wear
+uniform vec2 pull = vec2(0.0);    // the face at work: how hard he frowns, how hard he screws up his eyes
+uniform sampler2D map_face : filter_linear_mipmap_anisotropic, repeat_disable;      // wrinkles and brow hairs, see tools/characters/details.py
+uniform sampler2D map_pores : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 rp;
 varying vec4 finger;
 
@@ -94,6 +98,25 @@ void fragment() {
 		c = mix(c, hair * 0.5 + c * 0.35, grown * (0.10 + 0.20 * smoothstep(0.38, 0.62, fbm(rp * vec3(75.0, 16.0, 75.0) + seed))) * body_hair * 2.0);
 	}
 	if (!head) c = mix(c, c * vec3(0.80, 0.58, 0.54), 0.85 * smoothstep(0.0150, 0.0085, length(vec2(abs(rp.x) - 0.099, rp.y - 1.308))) * step(0.08, rp.z) + 0.35 * smoothstep(0.0042, 0.0028, length(vec2(abs(rp.x) - 0.099, rp.y - 1.308))) * step(0.08, rp.z));
+	vec4 folds = vec4(0.5, 0.5, 0.0, 0.0);
+	vec3 pore = vec3(0.5, 0.5, 0.0);
+	float coarse = 0.0, age = 0.0;
+	pore = texture(map_pores, UV * (head ? 17.7 : 104.0)).rgb;
+	if (head) {      // open pores on the nose, the cheeks beside it and the forehead, fine ones elsewhere, none on the lips and lids
+		folds = texture(map_face, (UV - vec2(0.31, 0.225)) / 0.55);
+		vec3 a = vec3(abs(rp.x), rp.yz);
+		// the forehead and the corners of the eyes crease first, the rest of the face years later
+		float brow_line = smoothstep(1.692, 1.697, a.y), corner = smoothstep(0.044, 0.050, a.x) * smoothstep(1.645, 1.652, a.y) * (1.0 - brow_line);
+		age = mix(worn * smoothstep(0.20, 1.0, worn), worn, max(brow_line, corner)) * mix(0.35, 1.45, smoothstep(0.25, 0.75, vnoise(rp * 38.0 + seed)));      // no two men crease alike
+		age += 0.60 * pull.x * smoothstep(0.013, 0.009, a.x) * smoothstep(1.668, 1.672, a.y) * (1.0 - brow_line) + 0.45 * pull.y * corner;
+		coarse = 0.55 + 0.60 * smoothstep(0.034, 0.010, length((a - vec3(0.014, 1.638, 0.150)) * vec3(0.8, 0.9, 0.6))) + 0.15 * smoothstep(1.685, 1.700, rp.y);
+		coarse *= (1.0 - lip) * mix(1.0, 0.25, smoothstep(0.018, 0.010, length((a - vec3(0.033, 1.665, 0.14)) * vec3(0.75, 1.1, 0.3))));
+	} else coarse = 0.55;
+	coarse *= (woman ? 0.6 : 1.0) * mix(0.80, 1.10, smoothstep(0.0, 0.8, worn));
+	c *= mix(vec3(1.0), vec3(0.62, 0.44, 0.40), clamp(pore.b * coarse * 0.62, 0.0, 1.0));
+	c *= mix(vec3(1.0), vec3(0.50, 0.33, 0.31), clamp(folds.b * age * 0.70, 0.0, 1.0));
+	float vein = smoothstep(0.62, 0.80, vnoise(rp * 620.0 + seed)) * smoothstep(0.45, 0.65, fbm(rp * 60.0));      // uneven, blotchy colour
+	c *= mix(vec3(1.0), vec3(1.02, 0.84, 0.80), vein * (0.4 + blood));
 	// damage
 	vec3 h = rp - vec3(0.0, 1.668, 0.045);
 	float blood_run = 0.0;
@@ -132,7 +155,7 @@ void fragment() {
 		float roots = shaved * texture(scalp_n, UV).a * (off > 0.0 ? smoothstep(-0.005, 0.007, texture(scalp_d, UV).w - off) : 1.0);
 		float stub = texture(beard_n, UV).a;
 		c = mix(c, beard_hair * 1.15 + c * 0.10, stub);
-		cover = max(roots, smoothstep(0.04, 0.95, hm.b * brow) * min(0.90 * brow, 0.96));
+		cover = max(roots, max(folds.a * (woman ? 0.72 : 0.97), min(0.55 * brow, 0.8) * smoothstep(0.15, 0.9, hm.b)));      // single hairs over a soft shade
 		float fair = dot(hair, vec3(0.3, 0.55, 0.15));      // brows are darker than fair or ginger hair, but go white with it
 		vec3 brows = hair * 0.60 * mix(min(1.0, 0.045 / max(fair, 0.001)), 1.0, smoothstep(0.30, 0.42, fair));
 		c = mix(c, (roots > brow * hm.b ? hair * 1.15 : brows) + c * 0.10, clamp(cover, 0.0, 0.96));
@@ -163,8 +186,8 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.44, 0.31, 0.31), shade * (woman ? 0.60 : 0.85) * (1.0 - 0.6 * thin));
 		float fold_ = smoothstep(0.0012, 0.0, abs(up - 0.0033)) * smoothstep(1.35, 0.9, abs(lid.z - 0.1)) * (1.0 - thin);
 		c *= mix(vec3(1.0), vec3(0.58, 0.42, 0.42), 0.7 * fold_);
-		// the upper lid stretches as it comes down, so on a shut eye the lashes are drawn on the edge of the lower one
-		float lash = smoothstep(mix(woman ? 0.0027 : 0.0020, 0.0005, thin), mix(0.0005, 0.0001, thin), abs(up)) * along * mix(0.65, 1.0, smoothstep(-0.9, 0.2, lid.z)) * (1.0 - closed);
+		// the upper lid stretches as it comes down, so this line goes as the eye shuts, and the edge of the lower one gets it
+		float lash = smoothstep(mix(woman ? 0.0027 : 0.0020, 0.0005, thin), mix(0.0005, 0.0001, thin), abs(up)) * along * mix(0.65, 1.0, smoothstep(-0.9, 0.2, lid.z)) * (1.0 - thin);
 		float under = smoothstep(0.0014, 0.0002, abs(down - 0.0006)) * along * mix(smoothstep(-0.8, 0.6, lid.z) * (woman ? 0.65 : 0.50), 0.95, closed);
 		c = mix(c, min(hair * 0.12, vec3(0.012)) + 0.004, max(lash * 0.985, under));
 	}
@@ -175,6 +198,8 @@ void fragment() {
 		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition * painted;
 		facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + facing);
 	}
+	vec2 slope = (pore.xy * 2.0 - 1.0) * coarse * 1.15 * (1.0 - cover) + (folds.xy * 2.0 - 1.0) * age * 1.3;
+	facing = normalize(normalize(TANGENT) * slope.x + normalize(BINORMAL) * slope.y + facing);
 	facing = normalize(mix(facing, VIEW, 0.75 * brim));      // no coloured light on them either
 	if (finger.w > 0.0 && rp.y > 0.5) {      // hands, not feet: the bones and tendons that are in the relief of the skin
 		vec2 bone = textureLod(map_n, UV, 3.5).xy * 2.0 - 1.0;

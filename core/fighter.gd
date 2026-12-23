@@ -9,7 +9,10 @@ var first_name := ""
 var last_name := ""
 var age := 24
 var style := "boxer"
-var look := {}
+var look := {}:      ## his face shows his age
+	get:
+		look["age"] = age
+		return look
 var stats := {}
 var potential := {}
 var traits: Array = []
