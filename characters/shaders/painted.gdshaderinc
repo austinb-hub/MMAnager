@@ -7,11 +7,17 @@ varying float flush;     // how red light turns into shadow: 1 on skin, little o
 #ifdef LEATHER
 varying vec2 shine;      // leather is nearly black, so its shape shows in the grey of its shine: broad, tight
 #endif
+#ifdef HAIR
+varying float knob;       // 1 on a knot of hair: it is pushed out too far to throw a clean shadow on itself
+#endif
 void light() {
 	float hi = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b));
 	float lo = min(LIGHT_COLOR.r, min(LIGHT_COLOR.g, LIGHT_COLOR.b));
 	vec3 n = normalize(facing);
 	float cast = smoothstep(0.04, 0.42, ATTENUATION);
+#ifdef HAIR
+	cast = max(cast, knob);
+#endif
 	float nl = dot(n, LIGHT);
 	if (lo > hi * 0.55) {
 		float lit = min(nl * 0.5 + 0.5, mix(0.42, 1.0, cast));

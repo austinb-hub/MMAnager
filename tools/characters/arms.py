@@ -44,4 +44,4 @@ if __name__=='__main__':
     if 'latex' in M.PRIM:
         p=M.PRIM['latex'];a=p['attributes'];x=M.keep('latexP',a['POSITION']);j=cKDTree(np.c_[M.P[k],M.dense(M.PRIM['skin_body']['attributes']['TEXCOORD_0'])*.3]).query(np.c_[x,M.dense(a['TEXCOORD_0'])*.3])[1];g=i[j]
         M.store(x+(q-V)[g]+N[j]*(.0011*S3(.935,.905,t[g]))[:,None],a['POSITION']);M.store(N[j],a['NORMAL']);a['TEXCOORD_2']=M.store(d[g]);a['TEXCOORD_3']=M.store(np.c_[dent,t][g])      # a rolled edge at the wrist
-    relax();M.still_neck();M.save();print(NAME,'skin moved by up to %.0f mm'%(np.linalg.norm(q-V,axis=1).max()*1000))
+    relax();M.still_neck();M.face(M.MEN if NAME!='crew_f' else {});M.save();print(NAME,'skin moved by up to %.0f mm'%(np.linalg.norm(q-V,axis=1).max()*1000))

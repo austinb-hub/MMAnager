@@ -51,8 +51,8 @@ void vertex() {
 
 void fragment() {
 	bool leg = !head && rp.y < 0.75;
-	// the lines painted for the old body do not fit the new one: they count only on hands
-	float painted = head ? 1.0 : finger.w;
+	// the lines painted for the old body do not fit the new one: they count only on faces and hands
+	float painted = head ? smoothstep(-0.022, 0.022, rp.y - 1.600 + 0.45 * (rp.z - 0.02)) : finger.w;
 	vec4 d = mix(vec4(0.5, 0.13, 0.5, textureLod(map_d, UV, 4.5).a), texture(map_d, UV), painted);
 	vec3 nt = mix(vec3(0.5, 0.5, 1.0), texture(map_n, UV).xyz, painted);
 	vec3 hm = texture(map_h, UV).rgb;
@@ -148,10 +148,11 @@ void fragment() {
 	if (!head) {      // creases run darker and redder, the tops of the muscles lighter
 		c *= mix(vec3(1.0), vec3(0.66, 0.45, 0.43), smoothstep(0.05, 0.95, COLOR.g * definition) * (1.0 - finger.w)) * (1.0 + vec3(0.10, 0.11, 0.10) * smoothstep(0.0, 0.8, COLOR.b * definition) * (1.0 - finger.w));
 	}
+	if (!head) c *= mix(vec3(1.0), vec3(0.10, 0.045, 0.045), smoothstep(0.044, 0.038, rp.y > 1.63 ? 0.0 : abs(rp.x)) * smoothstep(1.562, 1.568, rp.y) * smoothstep(0.030, 0.040, rp.z));      // the lining of the mouth and the eye sockets, which come with the body
 	ALBEDO = skin_ink(c) * mix(vec3(0.42, 0.24, 0.26), vec3(1.0), smoothstep(0.16, 0.50, nt.z));
 	facing = normalize(NORMAL);
 	if (head) {
-		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition;
+		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition * painted;
 		facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + facing);
 	}
 	if (finger.w > 0.0 && rp.y > 0.5) {      // hands, not feet: the bones and tendons that are in the relief of the skin

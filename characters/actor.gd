@@ -57,6 +57,9 @@ const FACE := {
 const LOOSE := ["mount", "takedown", "sprawl", "standup", "rnc", "armbar", "triangle", "ko_", "get_up", "sit", "ice", "rest", "run", "kneel"]
 
 
+## what a face does when nothing happens: lids a little down, a hint of a frown
+const REST := {"blink": 0.16, "angry": 0.22}
+
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
 var skins: Array[ShaderMaterial] = []
@@ -105,7 +108,7 @@ static func complete(look: Dictionary) -> Dictionary:
 	if not l.has("design"):
 		l["design"] = r.randi() % 4
 	if not l.has("recede"):
-		l["recede"] = r.randf_range(-0.7, 0.9)
+		l["recede"] = r.randf_range(-0.7, 0.7)
 	if not l.has("brow"):
 		l["brow"] = r.randf_range(1.0, 1.4)
 	if not l.has("beard_cut"):
@@ -117,10 +120,10 @@ static func complete(look: Dictionary) -> Dictionary:
 		elif r.randf() < 0.3:
 			f["asian"] = r.randf_range(0.6, 1.0)
 		# a jaw, one strong feature and a weaker one, so no two faces are alike
-		f[["square", "long", "round"][r.randi() % 3]] = r.randf_range(0.65, 1.15)
+		f[["square", "long", "round"][r.randi() % 3]] = r.randf_range(0.35, 0.90)
 		var marks := ["broken", "brow", "nose", "lips"]
-		f[marks.pop_at(r.randi() % marks.size())] = r.randf_range(0.75, 1.2)
-		f[marks[r.randi() % marks.size()]] = r.randf_range(0.15, 0.6)
+		f[marks.pop_at(r.randi() % marks.size())] = r.randf_range(0.40, 0.85)
+		f[marks[r.randi() % marks.size()]] = r.randf_range(0.10, 0.45)
 		f["old"] = maxf(0.0, r.randf_range(-0.5, 0.55))
 		l["face"] = f
 	return l
@@ -324,7 +327,7 @@ func _process(delta: float) -> void:
 	_talk += delta
 	for k in _expr:
 		var e: Array = _expr[k]
-		var t := float(want.get(k, 0.13 if k == "blink" else 0.0))
+		var t := float(want.get(k, REST.get(k, 0.0)))
 		if k == "swell":
 			t = _swell
 		elif k == "open" and current == "kneel_talk":

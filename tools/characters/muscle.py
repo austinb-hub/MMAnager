@@ -202,6 +202,22 @@ def wrap(RV,RN,SEEN):
         x=posed+d;n=normals(x,f)*SIGN;dd,i=tree.query(x,k=6,workers=-1);ok=(RN[i]*n[:,None]).sum(2);score=dd+.03*(1-ok);b=score.argmin(1);r=np.arange(len(x));i=i[r,b];hit=RV[i];m=RN[i];q=x-m*((x-hit)*m).sum(1,keepdims=True)
         w=SEEN*(ok[r,b]>.45)*(dd[r,b]<.055)*1.;S=splu((diags(w+1e-4)+stiff*K).tocsc());d=S.solve((w[:,None]*(q-posed)))
     x=posed+d;dd,i=tree.query(x);print('left between skin and sculpt: %.1f mm at most places, %.1f mm worst'%(np.percentile(np.abs(((x-RV[i])*RN[i]).sum(1))[SEEN],90)*1000,np.abs(((x-RV[i])*RN[i]).sum(1))[SEEN].max()*1000));return x
+MEN=dict(square=.50,brow=.22)
+def face(mix,fresh=()):
+    """builds some of the face shapes into everybody, eyes and teeth with them. The plain face has a soft jaw and a flat brow. fresh: what was put back to its raw shape in this run"""
+    for m in G['meshes']:
+        for p in m['primitives']:
+            k=G['materials'][p['material']]['name'];a=p['attributes']
+            if 'square' not in NAMES.get(k,[]):continue
+            q,n=[dense(a[i]) if k in fresh else keep(k+i[0],a[i]) for i in('POSITION','NORMAL')]
+            for key,w in mix.items():
+                t=p['targets'][NAMES[k].index(key)];q=q+dense(t['POSITION'])*w;n=n+(dense(t['NORMAL'])*w if 'NORMAL' in t else 0)
+            store(q,a['POSITION']);store(nz(n),a['NORMAL'])
+def neck(p,n):
+    """thicker, and with more muscle from the neck to the shoulder. Returns that and where it did something"""
+    p=p.copy();x,y,z=p.T;a=np.abs(x);k=S3(1.455,1.505,y)*S3(1.620,1.565,y)*np.where(y>1.54,S3(.080,.060,z),1)*S3(.13,.09,a);p[:,0]*=1+.13*k;p[:,2]-=.006*k*S3(.02,-.02,z)
+    slope=S3(.035,.065,a)*S3(.165,.10,a)*S3(1.42,1.455,y)*S3(1.545,1.50,y)*S3(.0,.4,n[:,1])*S3(.075,.04,z);p[:,1]+=.009*slope
+    return p,np.maximum(k,slope)
 def trousers():
     """the shorts: new folds, and room for the legs"""
     p=PRIM['shorts'];a=p['attributes'];P,N=keep('shortsP',a['POSITION']),keep('shortsN',a['NORMAL']);j=cKDTree(P).query_pairs(1.2e-4,output_type='ndarray');_,i=connected_components(coo_matrix((np.ones(len(j)),(j[:,0],j[:,1])),shape=(len(P),)*2));_,k=np.unique(i,return_index=True);v=P[k];t=i[view(p['indices']).reshape(-1,3).astype(int)];t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])];_,A=lap(t,len(v))
@@ -260,7 +276,7 @@ if __name__=='__main__':
     x=wrap(RV,RN,SEEN)
     # a calm belly first: the old navel and the facets of the sculpt go. More so in the hollows above the hip bones, which read as hooks in this light
     a=np.abs(x[:,0]);front=S3(.905,.95,x[:,1])*S3(1.185,1.15,x[:,1])*S3(.03,.07,x[:,2])*S3(.150,.115,a);hip=front*np.exp(-((a-.095)/.036)**2-((x[:,1]-.995)/.052)**2)
-    x=x+(soft(x,A,.6,60)-x)*front[:,None];x=x+(soft(x,A,.6,260)-x)*hip[:,None];n=soft(normals(x,f)*SIGN,A,.6,20);x=x+nz(n)*(soft(belly(x)[:,None],A,.5,5)+.004*hip[:,None]);q=forearm(torso(V+(back(x)-V)*FADE[:,None],n))
+    x=x+(soft(x,A,.6,60)-x)*front[:,None];x=x+(soft(x,A,.6,260)-x)*hip[:,None];n=soft(normals(x,f)*SIGN,A,.6,20);x=x+nz(n)*(soft(belly(x)[:,None],A,.5,5)+.004*hip[:,None]);q=forearm(torso(V+(back(x)-V)*FADE[:,None],n));q,thick=neck(q,normals(q,f)*SIGN);FADE=np.maximum(FADE,S3(0,.15,thick))
     near=(np.abs(V[:,0])>.24)&(V[:,1]>1.0)&(_hand>.012);q=q+(soft(q,A,.5,3)-q)*(near*S3(.345,.290,_hand))[:,None]
     FADE=np.where(near,np.maximum(FADE,S3(.012,.03,_hand)),FADE)
     # legs and feet, both as left ones
@@ -280,6 +296,6 @@ if __name__=='__main__':
         for t_,more in(('heavy',-.55),('lean',.35)):
             t=p['targets'][NAMES[k].index(t_)];v=(rise[a:b,None]*more)*M[a:b];t['POSITION']=store(keep(t_+k,t['POSITION'])+v,t['POSITION'])
     trousers()
-    still_neck()
+    still_neck();face(MEN,['skin_head'])
     save()
     print('skin moved by up to %.0f mm'%(np.linalg.norm(q-V,axis=1).max()*1000),len(F),'triangles')

@@ -6,7 +6,7 @@ void fragment() {
 	float x = UV.x * 46.0 + UV.y * (UV.x - 0.5) * 9.0;
 	float r = fract(sin(floor(x) * 91.7) * 437.5);
 	float w = 0.34 * (1.0 - UV.y / (0.55 + 0.45 * r));
-	ALPHA = max(step(abs(fract(x) - 0.5), w), step(UV.y, 0.10));
+	ALPHA = max(step(abs(fract(x) - 0.5), w) * step(UV.y, 0.34), step(UV.y, 0.12));      // short: long ones clump at the far eye
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALBEDO = hair * 0.5;
 	facing = NORMAL;
