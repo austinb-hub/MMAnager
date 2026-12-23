@@ -1,13 +1,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, fog_disabled, shadows_disabled;
-// Ink lines over everything inside the cage: round each shape, where two inks meet, and along
-// deep creases. The crowd is left out on purpose; lines on people that small turn to mush.
+// Ink lines over everything inside the cage except the people: round each shape, where two inks meet,
+// and along deep creases. The crowd is left out on purpose; lines on people that small turn to mush.
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_linear, repeat_disable;
-uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform vec3 ink : source_color;
 uniform float reach = 4.95;       // no lines further than this from the middle
 uniform float top = 2.6;
+uniform bool people = false;      // lines round people too, for the picture a knockdown freezes on
 const float WIDTH = 1.6;          // half a line, in pixels of a 900 pixel high picture
 const int DIRECTIONS = 8;
 
@@ -17,7 +17,7 @@ void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 // and people 0.25 skin, 0.55 cloth, 0.75 gloves, 0.9 hair.
 float kind(float w) { return (w > 0.5 ? 1.0 - w : w) * 255.0 / 127.0; }
 
-// People are painted, not printed: only their outside and their overlaps get a line, never a fold or a change of colour.
+// People are painted, not printed, so they get no lines. When they do, it is their outside and their overlaps, never a fold or a change of colour.
 float person(float w) { vec4 d = abs(w - vec4(0.25, 0.55, 0.75, 0.9)); return step(min(min(d.x, d.y), min(d.z, d.w)), 0.02); }
 
 // Where a sample is, in view space. Never at infinity, so empty background still has a place.
@@ -35,16 +35,15 @@ void fragment() {
 	float near = texture(depth_tex, SCREEN_UV).r;
 	float folds = step(0.1, kind(texture(normal_tex, SCREEN_UV).w));       // the canvas draws no creases
 	float line = 0.0;
-	// Is there a person here, and what is the darkest colour beside the line? Asked well clear of the line:
+	// Is there a person here? Asked well clear of the line:
 	// on an edge MSAA mixes the numbers of two materials into a third.
-	float man = 0.0;
-	vec3 beside = vec3(9.0);
+	float man = 0.0, touching = person(texture(normal_tex, SCREEN_UV).w);
 	for (int i = 0; i < DIRECTIONS * 2; i++) {
 		float a = float(i) * PI / float(DIRECTIONS);
-		vec2 at = SCREEN_UV + vec2(cos(a), sin(a)) * px * w * (i % 2 == 0 ? 3.0 : 1.8);
-		man = max(man, person(texture(normal_tex, at).w));
-		vec3 c = textureLod(screen, at, 1.0).rgb;
-		if (dot(c, vec3(1.0)) < dot(beside, vec3(1.0))) beside = c;
+		vec2 at = SCREEN_UV + vec2(cos(a), sin(a)) * px * w * (i % 2 == 0 ? 3.0 : 2.4);
+		float p = person(texture(normal_tex, at).w);
+		man = max(man, p);
+		if (i % 2 == 1) touching = max(touching, p);
 	}
 	for (int ring = 1; ring <= 2; ring++) {
 		float crossed = 0.0;
@@ -72,8 +71,7 @@ void fragment() {
 		line = max(line, smoothstep(0.08, 0.5, crossed / float(DIRECTIONS)));
 	}
 	vec3 world = (INV_VIEW_MATRIX * vec4(place(SCREEN_UV, near, INV_PROJECTION_MATRIX), 1.0)).xyz;
-	// round people the line is a darker tone of what it borders, and nearly gone where the light is on him
-	ALBEDO = mix(ink, beside * 0.22, 0.75 * man);
-	line *= mix(1.0, mix(0.95, 0.12, smoothstep(0.16, 0.58, sqrt(dot(beside, vec3(0.3, 0.55, 0.15))))), man);
+	if (!people) line *= 1.0 - touching;      // so near him that part of what the line sees is him
+	ALBEDO = ink;
 	ALPHA = line * step(length(world.xz), reach) * step(world.y, top);
 }

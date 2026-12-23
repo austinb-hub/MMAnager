@@ -70,7 +70,7 @@ To film one: `godot --path . --fixed-fps 30 res://tests/fight_shots.tscn -- <fol
 
 ## The poster look
 
-The world is printed: flat ink, flat shadow, black outline. The people in it are painted, see below.
+The world is printed: flat ink, flat shadow, black outline. The people in it are painted and have no outline, see below.
 `fight/poster.gdshaderinc` shades everything that is not a person.
 `fight/outline.gdshader` draws the lines. It tells materials apart by their roughness, so in poster mode roughness is an id and not a finish.
 Nothing shifts the colours afterwards: a misprint puts a coloured double next to every line. The arena has no tonemapping, so an ink on screen is the colour written in code.
@@ -89,7 +89,7 @@ Realistic bodies with smooth, matte, simplified light. **No brush strokes, no gl
 Hair and beards are the head drawn a second time, pushed out by the maps in `assets/hair` (`mane.gdshader`). Short sides fade because the same maps darken the skin.
 `Actor.complete` fills in what a look leaves out: haircut, hairline, brows, beard, and a face with one strong feature and one weaker one.
 **The head:** every man starts from the same strong base, half of the `square` face shape and a little `brow` (`MEN` in `muscle.py`), and his own face comes on top. The neck is nearly as wide as the jaw. Brows are low and straight, lids a little down, and at rest there is a hint of a frown (`REST` in `actor.gd`). The hairline is low, runs round the ear and ends in a sideburn, and is never a ruler-straight line.
-Round people the outline is a darker tone of what it borders, and nearly gone where the light is on him. Skin, cloth, gloves and hair each have their own roughness, which is how `outline.gdshader` and `impact.gdshader` know them.
+People have no outline; the light on them does that work. `outline.gdshader` draws it round printed things only and stops where a person begins. The one exception is the picture a knockdown freezes on (`people` in the shader), where three flat inks would run together. Skin, cloth, gloves and hair each have their own roughness, which is how `outline.gdshader` and `impact.gdshader` know them.
 `godot --path . res://tests/people.tscn -- <folder> stand@1:heads:0,1,2` takes pictures of people on their own.
 
 ## Heavy bags
