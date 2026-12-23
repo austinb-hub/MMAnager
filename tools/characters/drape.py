@@ -1,18 +1,16 @@
-"""Hangs a T-shirt on every build of the coaches and the referee: python drape.py <blender>. Writes tees.npz, which shirts.py puts into the models.
-The shirts export.py makes are the skin of the body blown up a little, so they cling to everything. Here each one becomes a straight tube below the chest,
-is hung on the standing body as real cotton in Blender's cloth simulation, and is bent back into the resting pose."""
-import json,os,struct,subprocess,sys,tempfile
+"""Sews T-shirts and hangs them on the coaches and the referee: python drape.py. Writes tees.npz, which shirts.py puts into the models.
+Made the way a real one is: a flat pattern of front, back and two set-in sleeves, cut to fit an athletic man (or woman) the way
+T-shirts fit in GTA VI, sewn together round the body and left to hang. The cloth is points held at the distances they have in the pattern."""
+import json,os,struct,sys
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial import cKDTree,Delaunay
 from scipy.spatial.transform import Rotation as Ro
 from scipy.sparse import coo_matrix,diags
-from scipy.sparse.csgraph import dijkstra
-from scipy.ndimage import gaussian_filter,gaussian_filter1d,maximum_filter1d
 HERE=os.path.dirname(os.path.abspath(__file__));CHAR=os.environ.get('CHAR',HERE+'/../../assets/characters')+'/'
 S3=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1));nz=lambda a:a/(np.linalg.norm(a,axis=-1,keepdims=True)+1e-12)
 class Model:
     def __init__(s,name):
-        b=open(CHAR+name+'.glb','rb').read();n=struct.unpack('<I',b[12:16])[0];s.G=json.loads(b[20:20+n]);s.B=b[28+n:];s.BN=[] if 'bulk' not in s.G.get('extras',{}).get('skin',{}) else sys.exit('drape.py needs the models as arms.py leaves them');s.BN=[s.G['nodes'][i]['name'] for i in s.G['skins'][0]['joints']]
+        b=open(CHAR+name+'.glb','rb').read();n=struct.unpack('<I',b[12:16])[0];s.G=json.loads(b[20:20+n]);s.B=b[28+n:];s.BN=[] if 'skin_body0' not in s.G.get('extras',{}).get('skin',{}) else sys.exit('drape.py needs the models as stand.py leaves them, before shirts.py');s.BN=[s.G['nodes'][i]['name'] for i in s.G['skins'][0]['joints']]
         s.IB=s.get(s.G['skins'][0]['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1).astype(float);s.HEAD={b:np.linalg.inv(m)[:3,3] for b,m in zip(s.BN,s.IB)}
         s.P={s.G['materials'][p['material']]['name']:(p,m.get('extras',{}).get('targetNames',[])) for m in s.G['meshes'] for p in m['primitives']}
     def get(s,i):
@@ -54,184 +52,189 @@ def loops(t):
         while a in nxt:r.append(a);a=nxt.pop(a)
         out.append(np.array(r))
     return [r for r in out if len(r)>20]
-def clip(q,t,w,d,snap=.0035):
-    """cuts away the part of the cloth where d is under zero. Points close to the cut move onto it, so that no slivers are left"""
-    A=lap(t,len(q));g=np.zeros(len(q));near=np.abs(d)<snap;g[near]=d[near];q=q.copy();dirs=normals_of(d,q,t);q-=dirs*g[:,None];d=np.where(near,0,d)
-    new={};Q=list(q);W=list(w);out=[]
-    def at(i,j):
-        k=(min(i,j),max(i,j))
-        if k not in new:s=d[i]/(d[i]-d[j]);new[k]=len(Q);Q.append(q[i]+(q[j]-q[i])*s);W.append(w[i]+(w[j]-w[i])*s)
-        return new[k]
-    for f in t:
-        s=np.sign(d[f])
-        if (s>=0).all():
-            if (s>0).any():out.append(f)
-            continue
-        if (s<=0).all():continue
-        poly=[]
-        for i in range(3):
-            a,b=f[i],f[(i+1)%3]
-            if d[a]>=0:poly.append(a)
-            if d[a]*d[b]<0:poly.append(at(a,b))
-        out+=[(poly[0],poly[k],poly[k+1]) for k in range(1,len(poly)-1)]
-    Q,W,out=np.array(Q),np.array(W),np.array(out);u,j=np.unique(out,return_inverse=True);return Q[u],j.reshape(-1,3),W[u]
-def normals_of(d,q,t):
-    """which way d grows, for a distance to a plane"""
-    x=np.linalg.lstsq(np.c_[q,np.ones(len(q))],d,rcond=None)[0][:3];return np.broadcast_to(x/np.linalg.norm(x),q.shape)
-def shirt(c,shape=None,much=1.):
-    """the shirt of a model, cut off above the strip that is turned in at the hems"""
-    q,t,w,i=c.part('shirt',shape,much);R=sorted(loops(t),key=lambda r:q[r][:,1].mean());q,t,w=clip(q,t,w,q[:,1]-q[R[0]][:,1].max()-.004)
-    for g in(1,-1):
-        u,e=[c.HEAD[k]*[g,1,1] for k in('uarm_l','farm_l')];ax=nz(e-u);r=min(loops(t),key=lambda r:np.linalg.norm(q[r].mean(0)-(u+(e-u)*.7)));end=((q[r]-u)@ax).min()-.004
-        far=(q[:,0]*g>u[0]*g)&(q[:,1]>e[1]-.02);d=end-(q-u)@ax;k=t[(~far)[t].any(1)|(d[t]>.03).all(1)];part=t[~((~far)[t].any(1)|(d[t]>.03).all(1))]
-        # only the triangles of this sleeve are cut
-        uu,j=np.unique(part,return_inverse=True);n=len(q);q2,t2,w2=clip(q[uu],j.reshape(-1,3),w[uu],d[uu]);tr=cKDTree(q);dd,m=tr.query(q2);ids=np.where(dd<1e-7,m,n+np.arange(len(q2)));q=np.concatenate([q,q2]);w=np.concatenate([w,w2]);t=np.concatenate([k,ids[t2]]);uu,j=np.unique(t,return_inverse=True);q,t,w=q[uu],j.reshape(-1,3),w[uu]
-    # and at the neck, along the top of the fold
-    r=max(loops(t),key=lambda r:q[r][:,1].mean());e=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]);walk=dijkstra(coo_matrix((np.linalg.norm(q[e[:,0]]-q[e[:,1]],axis=1),e.T),shape=(len(q),)*2).tocsr(),False,r,min_only=True);q,t,w=clip(q,t,w,walk-.0185,0)
-    # nothing below the chest follows an arm
-    w=w.copy();i=[k for k,b in enumerate(c.BN) if b[:4] in ARM];w[:,i]*=S3(1.16,1.24,q[:,1]/c.HEAD['neck'][1]*1.5306)[:,None];w[w.sum(1)<1e-3,c.BN.index('spine')]=1;return q,t,w/w.sum(1,keepdims=True),None
-def halves(q,t,w):
-    """every edge cut in two. Old points keep their numbers"""
-    e=np.sort(np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]),1);u,k=np.unique(e,axis=0,return_inverse=True);m=len(q)+k.ravel().reshape(3,-1).T
-    return u,np.concatenate([np.c_[t[:,0],m[:,0],m[:,2]],np.c_[m[:,0],t[:,1],m[:,1]],np.c_[m[:,2],m[:,1],t[:,2]],m])
 ARM=('clav','uarm','farm','hand','thum','inde','midd','ring','pink')
-OUT,DOWN=27,15      # how far the arms stand out when he puts it on, and when it has settled, in degrees
-def hanging(m,out=OUT):
-    """standing straight, with the arms nearly the way they hang when he just stands: a little out, so that there is room for two layers of cloth"""
+DOWN=15      # how far the arms stand out when the shirt has settled, in degrees
+def hanging(m,out):
+    """standing straight, arms at the sides, that many degrees out"""
     B=m.pose('stand',1.);c=np.linalg.inv(B[m.BN.index('chest')]);B=np.array([c@b if n[:4] in ARM else np.eye(4) for n,b in zip(m.BN,B)])
     for s,g in(('_l',1),('_r',-1)):
         o=(B[m.BN.index('uarm'+s)]@np.r_[m.HEAD['uarm'+s],1])[:3];e=(B[m.BN.index('farm'+s)]@np.r_[m.HEAD['farm'+s],1])[:3];now=np.degrees(np.arctan2((e-o)[0]*g,-(e-o)[1]));T=np.eye(4);T[:3,:3]=Ro.from_euler('z',g*(out-now),degrees=True).as_matrix();T[:3,3]=o-T[:3,:3]@o
         for i,n in enumerate(m.BN):
             if n.endswith(s) and n[:4] in ARM[1:]:B[i]=T@B[i]
     return B
-# how each is built and how his shirt is cut: the shape of the body under it, how much wider than him the shirt is (chest, hem), in metres
-CUTS={'crew_m':{'':('',.012,.014),'heavy':('heavy',.009,.012),'lean':('lean',.010,.012),'belly':('heavy',.012,.034)},'crew_f':{'':('',.010,.012),'heavy':('heavy',.010,.012),'lean':('lean',.010,.014)}}
-MUCH={'crew_m':1.5,'ref':1.5,'crew_f':1.}      # the men are heavier and leaner than fighters: their shapes go this much further
-def body(name,shape):
-    """what the shirt hangs on: the fighters' body for the men, for the women their own, taken from the inside of the old shirt. Trousers go on top"""
-    c=Model(name);out=[];lows=[];much=1. if CASE=='belly' else MUCH[name]
+
+# ---- the pattern, in metres. Right half; y runs down from the point where the shoulder meets the collar
+MAN=dict(neck=(.068,.078,.016),tip=(.182,.046),arm=(.268,.240),waist=(.254,.44),hem=(.250,.655),cap=.120,under=.095,cuff=.186,out=58)
+WOMAN=dict(neck=(.066,.082,.018),tip=(.150,.034),arm=(.238,.200),waist=(.204,.37),hem=(.230,.575),cap=.100,under=.075,cuff=.176,out=66)
+STEP=.0085
+def bez(a,b,c,d,n=200):t=np.linspace(0,1,n)[:,None];return (1-t)**3*np.array(a)+3*(1-t)**2*t*np.array(b)+3*(1-t)*t*t*np.array(c)+t**3*np.array(d)
+def even(p,n):
+    s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))];t=np.linspace(0,s[-1],n+1);return np.c_[np.interp(t,s,p[:,0]),np.interp(t,s,p[:,1])],s[-1]
+def fill(edge):
+    """triangles all of one size in half a piece whose middle is x=0. The points on the edge stay where they are"""
+    from skimage.measure import points_in_poly
+    inside=lambda q:points_in_poly(q,edge);lo,hi=edge.min(0),edge.max(0);g=[(x+(j%2)*STEP/2,y) for j,y in enumerate(np.arange(lo[1],hi[1],STEP*.866)) for x in np.arange(STEP*.5,hi[0],STEP)];g=np.array(g);g=g[inside(g)];g=g[(cKDTree(edge).query(g)[0]>STEP*.62)];p=np.concatenate([edge,g]);n=len(edge)
+    for _ in range(40):
+        t=Delaunay(p).simplices;t=t[inside(p[t].mean(1))];A=lap(t,len(p));q=A@p;p[n:]+=.6*(q-p)[n:]
+    t=Delaunay(p).simplices;t=t[inside(p[t].mean(1))];u,v=p[t[:,1]]-p[t[:,0]],p[t[:,2]]-p[t[:,0]];a=u[:,0]*v[:,1]-u[:,1]*v[:,0];t=t[np.abs(a)>1e-9];a=a[np.abs(a)>1e-9];t[a<0]=t[a<0][:,::-1];return p,t
+def whole(p,t):
+    """a half piece and its mirror image. Also which point each one mirrors"""
+    mid=np.abs(p[:,0])<1e-7;n=len(p);o=np.full(n,-1);o[~mid]=n+np.arange((~mid).sum());o[mid]=np.nonzero(mid)[0];q=np.concatenate([p,p[~mid]*[-1,1]]);m=np.r_[o,np.nonzero(~mid)[0]];return q,np.concatenate([t,o[t][:,::-1]]),m
+def pattern(C):
+    """returns flat places, piece of every triangle corner, triangles with the seams sewn, and marks"""
+    n_=C['neck'];N=(n_[0],0.);T=C['tip'];U=C['arm'];count=lambda p:max(2,int(round(even(p,1)[1]/STEP)));edges={}
+    hole=bez(T,(T[0]-.006,T[1]+(U[1]-T[1])*.50),(T[0]+.002,U[1]-.004),U);side=np.concatenate([bez(U,(U[0]-.004,U[1]+.07),(C['waist'][0],C['waist'][1]-.07),C['waist'])[:-1],bez(C['waist'],(C['waist'][0],C['waist'][1]+.07),(C['hem'][0]-.003,C['hem'][1]-.07),C['hem'])])
+    kh,ks,kt=count(hole),count(side),count(np.array([N,T]));H,Hl=even(hole,kh);D,_=even(side,ks);Tp,_=even(np.array([N,T],float),kt);w=C['hem'][0];kb=count(np.array([[0,0],[w,0]]));B,_=even(np.array([[w,C['hem'][1]],[0,C['hem'][1]+.004]]),kb);pieces=[]
+    kn=int(round(even(bez((0,n_[1]),(n_[0]*.62,n_[1]),(n_[0]*.98,n_[1]*.60),N),1)[1]/STEP))
+    for deep in(n_[1],n_[2]):
+        ne=bez((0,deep),(n_[0]*(.62 if deep>.05 else .75),deep),(n_[0]*.98,deep*(.60 if deep>.05 else .55)),N);L,_=even(ne,kn if deep>.05 else max(4,count(ne)));mid,_=even(np.array([[0,C['hem'][1]+.004],[0,deep]]),count(np.array([[0,C['hem'][1]],[0,deep]])));edge=np.concatenate([L[:-1],Tp[:-1],H[:-1],D[:-1],B[:-1],mid[:-1]]);p,t=fill(edge);k=np.cumsum([0,len(L)-1,len(Tp)-1,len(H)-1,len(D)-1,len(B)-1]);pieces.append(dict(p=p,t=t,neck=np.arange(k[0],k[1]+1),top=np.arange(k[1],k[2]+1),hole=np.arange(k[2],k[3]+1),side=np.arange(k[3],k[4]+1),hem=np.arange(k[4],k[5]+1)))
+    # half a sleeve: its cap is as long as the hole it is sewn into
+    b=.18
+    for _ in range(60):cap=bez((0,0),(b*.42,0),(b*.50,C['cap']),(b,C['cap']));b+=(Hl*1.0-even(cap,1)[1])*.6
+    K,_=even(cap,kh);un=np.array([[b,C['cap']],[C['cuff'],C['cap']+C['under']]]);Un,_=even(un,count(un));cu=np.array([[C['cuff'],C['cap']+C['under']],[0,C['cap']+C['under']+.004]]);Cu,_=even(cu,count(cu));mi=np.array([[0,C['cap']+C['under']+.004],[0,0]]);Mi,_=even(mi,count(mi));p,t=fill(np.concatenate([K[:-1],Un[:-1],Cu[:-1],Mi[:-1]]));k=np.cumsum([0,len(K)-1,len(Un)-1,len(Cu)-1]);sl=dict(p=p,t=t,cap=np.arange(k[0],k[1]+1),under=np.arange(k[1],k[2]+1),cuff=np.arange(k[2],k[3]+1));sl['cuff']=sl['cuff']
+    # every piece whole, then sewn: equal numbers are one point
+    flat,tri,piece,marks,mir,base=[],[],[],{},[],0;ids=[];at=[]
+    for name,d in(('front',pieces[0]),('back',pieces[1]),('left',sl),('right',sl)):
+        q,t,m=whole(d['p'],d['t']);t=t[:,::-1] if name in('front','right') else t;flat.append(q);tri.append(t+base);piece.append(np.full(len(q),len(at)));at.append((base,m,d));base+=len(q)
+    glue=[];other=lambda i,which:at[i][0]+at[i][1][at[i][2][which]];same=lambda i,which:at[i][0]+at[i][2][which]
+    for f in(same,other):glue+=[np.c_[f(0,'top'),f(1,'top')],np.c_[f(0,'side'),f(1,'side')]]
+    # the left sleeve (x>0) has its front half at x>0 of the piece, and so has the right one; seen from the shoulder
+    for i,f in((2,same),(3,other)):glue+=[np.c_[f(0,'hole'),same(i,'cap')],np.c_[f(1,'hole'),other(i,'cap')],np.c_[same(i,'under'),other(i,'under')]]
+    from scipy.sparse.csgraph import connected_components
+    g=np.concatenate(glue);_,lab=connected_components(coo_matrix((np.ones(len(g)),(g[:,0],g[:,1])),shape=(base,)*2));flat,tri,piece=np.concatenate(flat),np.concatenate(tri),np.concatenate(piece)
+    M=np.concatenate([a+m for a,m,_ in at]);l,r=at[2][0],at[3][0];n=r-l;M[l:l+n]=np.arange(r,r+n);M[r:]=np.arange(l,l+n)      # one sleeve mirrors the other
+    ring=lambda *w:np.unique(lab[np.concatenate(w)]);marks=dict(neck=ring(same(0,'neck'),other(0,'neck'),same(1,'neck'),other(1,'neck')),hem=ring(same(0,'hem'),other(0,'hem'),same(1,'hem'),other(1,'hem')),cuffs=ring(*[f(i,'cuff') for i in(2,3) for f in(same,other)]),holes=ring(*[f(0,'hole') for f in(same,other)]),line=ring(same(0,'top'),other(0,'top'),same(0,'side'),other(0,'side')))
+    mirror=np.zeros(lab.max()+1,int);mirror[lab]=lab[M];return flat,tri,piece,lab,marks,mirror
+# ---- who wears it
+def person(name):
+    """what the cloth touches, for any angle of the arms: a list of (points, triangles, only for the sleeves or not)"""
+    c=Model(name);k=c.HEAD['neck'][1]/1.5306;u,e=c.HEAD['uarm_l'],c.HEAD['farm_l']
+    pq,pt,_,_=c.part('pants');m=pq[pt].mean(1)[:,1]>c.HEAD['hips'][1]-.16;pt=pt[m];hip=(pq,pt)
     if name=='crew_m':
-        f=Model('fighter');q,t,w,_=f.part('skin_body',shape,much);low=bent(q,w,hanging(f,DOWN))[0];q=bent(q,w,hanging(f))[0]
-        # no muscles show through a shirt
-        def fat(v):
-            s=soft(v,A,.5,120);s=s+(s-soft(s,A,.5,120));return v+(s+soft(normals(v,t),A,.5,60)*.007-v)*(S3(1.14,1.24,v[:,1])*np.maximum(S3(.060,.100,np.abs(v[:,0])),S3(1.47,1.41,v[:,1])))[:,None]
-        A=lap(t,len(q));low,q=fat(low),fat(q)
-        if CASE=='belly':      # a man of sixty who likes his dinner
-            d=np.exp(-((q[:,1]-1.085)/.105)**2-(q[:,0]/.155)**2)*S3(-.02,.10,q[:,2]);q=q+d[:,None]*[0,0,.058]+(np.exp(-((q[:,1]-1.06)/.08)**2)*S3(.05,.13,np.abs(q[:,0]))*(np.abs(q[:,0])<.21)*np.sign(q[:,0])*.016)[:,None]*[1,0,0]
-        out.append((q,t));lows.append(low)
+        f=Model('fighter');q,t,w,_=f.part('skin_body');t=t[(q[t].mean(1)[:,1]>.96)|(np.abs(q[t].mean(1)[:,0])>.24)];w=w@np.eye(len(f.BN))[:,[f.BN.index(b) for b in c.BN]]
+        pose=lambda out:bent(q,w,hanging(c,out))[0];limb=w[:,[i for i,b in enumerate(c.BN) if b[:4] in ARM[1:]]].sum(1)
     else:
-        q,t,w,_=shirt(c,shape,much);A=lap(t,len(q));top=max(loops(t),key=lambda r:q[r][:,1].mean());t=t[(cKDTree(q[top]).query(q)[0]>.035)[t].all(1)];n=normals(q,t);n*=np.sign((n*(q-q.mean(0))).sum());q=soft(q-soft(n,A,.5,8)*.011,A,.5,45);out.append((bent(q,w,hanging(c))[0],t));lows.append(bent(q,w,hanging(c,DOWN))[0]);q,t,w,_=c.part('skin_body',shape,much);out.append((bent(q,w,hanging(c))[0],t));lows.append(bent(q,w,hanging(c,DOWN))[0])
-    q,t,w,_=c.part('pants',shape,much);q=bent(q,w,hanging(c))[0]
-    if CASE=='belly':q=q+(np.exp(-((q[:,1]-1.085)/.105)**2-(q[:,0]/.155)**2)*S3(-.02,.10,q[:,2]))[:,None]*[0,0,.050]
-    out.append((q,t));lows.append(q);k=np.cumsum([0]+[len(q) for q,_ in out]);low=np.concatenate(lows);q,t=np.concatenate([q for q,_ in out]),np.concatenate([t+a for (_,t),a in zip(out,k)])
-    hip=c.HEAD['hips'][1];m=q[t].mean(1);el=hanging(c)[c.BN.index('farm_l')]@np.r_[c.HEAD['farm_l'],1];t=t[(m[:,1]>hip-.13)&(m[:,1]<c.HEAD['neck'][1]+.03)&((np.abs(m[:,0])<np.interp(m[:,1],[hip+.05,hip+.2],[.255,.19] if name=='crew_m' else [.250,.150])*1)|(m[:,1]>el[1]+.03))]      # hands, head and legs are in nobody's way
-    u,i=np.unique(t,return_inverse=True);q,low,t=q[u],low[u],i.reshape(-1,3)
-    # the trunk under the arms and the hips as one smooth barrel: cloth catches in creases and on the waistband
-    lo,top=c.HEAD['hips'][1]-.12,(1.255 if name=='crew_m' else 1.130);Y=np.arange(lo,top+.08,.008);zc=.02;trunk=(np.abs(q[:,0])<np.where(q[:,1]<c.HEAD['hips'][1]+.12,.255,.205))&((q[:,1]<el[1]-.0)|(np.abs(q[:,0])<c.HEAD['uarm_l'][0]*.86));p=q[trunk&(q[:,1]>=lo)&(q[:,1]<Y[-1])];far=np.zeros((len(Y),90));a=np.arctan2(p[:,0],p[:,2]-zc)
-    np.maximum.at(far,(((p[:,1]-lo)/.008).astype(int).clip(0,len(Y)-1),((a+np.pi)/(2*np.pi)*90).astype(int)%90),np.hypot(p[:,0],p[:,2]-zc));far=np.where(far==0,maximum_filter1d(maximum_filter1d(far,3,0),3,1,mode='wrap'),far);far=gaussian_filter(far,(2.2,2),mode=('nearest','wrap'))-(.009*S3(top-.07,top+.01,Y))[:,None]
-    T=(np.arange(90)+.5)/90*2*np.pi-np.pi;use=Y<=top+.02;Y,far=Y[use],far[use];ring=np.stack([np.sin(T)*far,np.repeat(Y[:,None],90,1),zc+np.cos(T)*far],-1).reshape(-1,3);g=np.arange(len(Y)*90).reshape(-1,90);a_,b_,c_,d_=g[:-1],np.roll(g,-1,1)[:-1],g[1:],np.roll(g,-1,1)[1:];tr=np.concatenate([np.stack([a_,b_,d_],-1).reshape(-1,3),np.stack([a_,d_,c_],-1).reshape(-1,3)])
-    m=q[t].mean(1);t=t[~((m[:,1]<top)&(np.abs(m[:,0])<np.interp(m[:,1],[el[1]-.04,el[1]+.02,top],[9,.215,.17] if name=='crew_m' else [9,.19,.14])))];t=np.concatenate([t,tr+len(q)]);q,low=np.concatenate([q,ring]),np.concatenate([low,ring]);u,i=np.unique(t,return_inverse=True);return q[u],i.reshape(-1,3),low[u]
-def cut(name,shape,ease):
-    """the shirt before it hangs: a tube from the chest down, straight sleeves, a round neck, level hems. In the hanging pose"""
-    c=Model(name);much=1. if CASE=='belly' else MUCH[name];q,t,w,_=shirt(c);B=hanging(c);k=c.HEAD['neck'][1]/1.5306;A=lap(t,len(q));R=loops(t);R.sort(key=lambda r:q[r][:,1].mean());hem=R[0];neck=R[-1];cuffs=R[1:3]
-    arm=w[:,[i for i,b in enumerate(c.BN) if b[:4] in ARM[1:]]].sum(1);arm=soft(arm[:,None],A,.5,4)[:,0]
-    # hems level, the neckline close round the neck. The points near them come along
-    pull=np.zeros_like(q);mark=np.zeros(len(q));h=q[hem];pull[hem,1]=(.938 if name=='crew_m' else .838)-h[:,1];mark[hem]=1
-    # the neckline: an oval seen from above, that lies on his skin
-    n=q[neck];zm=(.016 if name=='crew_m' else .020)*k;a=np.arctan2(n[:,0],n[:,2]-zm);a=np.unwrap(a);e=np.sign(a[-1]-a[0])*2*np.pi*np.arange(len(a))/len(a);a=.5*a+.5*(e+(a-e).mean());a=(a+np.pi)%(2*np.pi)-np.pi;s_=(Model('fighter') if name=='crew_m' else c).part('skin_body',shape,much)[0];s_=s_[(np.abs(s_[:,0])<.12)&(s_[:,1]>1.42*k)&(s_[:,1]<1.545*k)]
-    goal=np.c_[np.sin(a)*.077*k,0*a,zm+np.cos(a)*np.where(np.cos(a)>0,.071,.064)*k];lie=np.array([s_[np.hypot(s_[:,0]-x,s_[:,2]-z)<.009,1].max(initial=0) for x,_,z in goal]);line=np.interp(np.degrees(np.abs(a)),[0,30,60,90,130,180],[1.484,1.489,1.507,1.528,1.531,1.523])*k
-    lie=np.where(lie>0,np.clip(lie+.004,line-.007*k,line+.010*k),line);lie=gaussian_filter1d(lie,12,mode='wrap');goal[:,1]=lie;pull[neck]=goal-n;mark[neck]=1
-    for r in cuffs:
-        g=np.sign(q[r][:,0].mean());ax=nz((c.HEAD['farm_l']-c.HEAD['uarm_l'])*[g,1,1]);d=(q[r]-c.HEAD['uarm_l']*[g,1,1])@ax;pull[r]=np.outer(np.median(d)+.034*k-d,ax);mark[r]=1
-    S=np.nonzero(mark)[0];x=pull.copy();on=S3(.10,.0,cKDTree(q[S]).query(q)[0])[:,None]
-    for _ in range(400):x=(.05*x+.95*(A@x))*on;x[S]=pull[S]
-    q=q+x;q=soft(q,A,.5,10)*(1-(mark>0))[:,None]+q*(mark>0)[:,None]
-    q,M=bent(q,w,B);b,bt,low=body(name,shape);y0=(1.300 if name=='crew_m' else 1.175);yh=q[hem][:,1].mean()
-    # below the chest: for every direction the furthest the body reaches at that height or above, a little wider than that
-    T=np.linspace(-np.pi,np.pi,121);Y=np.arange(yh-.02,y0+.10,.005);tor=np.abs(b[:,0])<np.where(b[:,1]>1.0*k,.200*(1 if name=='crew_m' else .86),.255);far=np.zeros((len(Y),120));zc=.025
-    p=b[tor&(b[:,1]>Y[0])&(b[:,1]<Y[-1])];u=np.arctan2(p[:,0],p[:,2]-zc);r=np.hypot(p[:,0],p[:,2]-zc);np.maximum.at(far,(((p[:,1]-Y[0])/.005).astype(int).clip(0,len(Y)-1),((u+np.pi)/(2*np.pi)*120).astype(int)%120),r)
-    far=maximum_filter1d(maximum_filter1d(far,3,0),3,1,mode='wrap')
-    hang_=np.maximum.accumulate(far[::-1]*1.,0)[::-1] if name=='crew_m' else np.maximum(far,.80*np.maximum.accumulate(far[::-1],0)[::-1]);hang_=gaussian_filter(hang_,(2.5,3),mode=('nearest','wrap'))
-    u=np.arctan2(q[:,0],q[:,2]-zc);r=np.hypot(q[:,0],q[:,2]-zc);yy=((q[:,1]-Y[0])/.005).clip(0,len(Y)-1.001);uu=((u+np.pi)/(2*np.pi)*120-.5)%120;i,j=yy.astype(int),uu.astype(int);f,g=yy-i,uu-j;at=lambda H:(H[i,j%120]*(1-g)+H[i,(j+1)%120]*g)*(1-f)+(H[i+1,j%120]*(1-g)+H[i+1,(j+1)%120]*g)*f
-    hold=far[:int(.10/.005)].max(0)[j%120]+ease[1];want=at(hang_)+ease[0];want=want+(np.minimum(hold,want)-want)*S3(y0+.02,yh+.14 if CASE!='belly' else yh,q[:,1]);kk=S3(y0+.055,y0-.035,q[:,1])*(1-S3(.02,.30,arm));s=1+(want/np.maximum(r,1e-6)-1)*kk;q=np.c_[q[:,0]*s,q[:,1],zc+(q[:,2]-zc)*s]
-    # sleeves: round, and as wide at the hem as further up
-    for g_ in(1,-1):
-        O,E=[(B[c.BN.index(b+('_l' if g_>0 else '_r'))]@np.r_[c.HEAD[b+('_l' if g_>0 else '_r')],1])[:3] for b in('uarm','farm')];ax=nz(E-O);on=(q[:,0]*g_>0)*S3(.55,.95,arm);d=q-O;tt=d@ax;v=d-np.outer(tt,ax);R_=np.linalg.norm(v,axis=1);wide=(.064 if name=='crew_m' else .050)+ease[0]*.55
-        kk=on*S3(.02,.09,tt)*.85;q=q+v*((wide/np.maximum(R_,1e-6)-1)*kk)[:,None]
-    q=soft(q,A,.5,6)*(1-(mark>0))[:,None]+q*(mark>0)[:,None]
-    q=calm(q,q,k)
-    # nowhere inside him
-    bn=normals(b,bt);tree=cKDTree(b)
-    for n_ in range(40):
-        d,i=tree.query(q,k=4);h=((q[:,None]-b[i])*bn[i]).sum(2).min(1);push=np.where((d[:,0]<.06)&(h<.007),.007-h,0);go=nz(bn[i].mean(1))*(push*S3(.012,.05,cKDTree(q[neck]).query(q)[0]))[:,None]
-        q=q+go*.7
-        if n_<34:q=q+(A@q-q)*(.35*S3(y0-.03,y0+.02,q[:,1])*(1-(mark>0)))[:,None]
-    return c,q,t,w,M,b,bt,low,dict(hem=hem,neck=neck,cuffs=np.concatenate(cuffs),sleeves=cuffs),A
-def outside(q,b,bt,gap):
-    """moves the points that lie inside him, or nearly, out of him"""
-    n=normals(b,bt);d,i=cKDTree(b).query(q,k=4);h=((q[:,None]-b[i])*n[i]).sum(2).min(1);return nz(n[i].mean(1))*np.where((d[:,0]<.06)&(h<gap),gap-h,0)[:,None]
-def calm(q,flat,k):
-    """the model has knots of tiny triangles, on each side of the chest and at the navel, and cloth crumples there. Those patches are drawn anew from what lies round them.
-    flat: the shirt before it hung, to know which point belongs where"""
-    q=q.copy();s=np.nonzero((flat[:,2]>.05)&(np.abs(flat[:,0])<.15)&(flat[:,1]>1.05*k)&(flat[:,1]<1.36*k))[0];many=np.array([len(x) for x in cKDTree(flat).query_ball_point(flat[s],.008)]);at=[]
-    while many.max()>18:c=flat[s[many.argmax()]];many[np.linalg.norm(flat[s]-c,axis=1)<.06]=0;at.append(c)
-    if k<.95:at=[c for c in at if abs(c[0])<.03]
-    for c in at:
-        u=(flat[:,:2]-c[:2])/.05;r=np.hypot(*u.T)*.05;near=flat[:,2]>.03;P=lambda v:np.stack([v[:,0]**i*v[:,1]**j for i in range(3) for j in range(3-i)],1)
-        ring=near&(r>.028)&(r<.060);fit=np.linalg.lstsq(P(u[ring]),q[ring],rcond=None)[0];m=near&(r<.046);q[m]+=(P(u[m])@fit-q[m])*S3(.046,.024,r[m])[:,None]
-    return q
-def sleeves(q,A,c,arm):
-    """a sleeve hangs straight down from the shoulder, it does not follow the arm in again below it"""
+        R=np.load(HERE+'/athlete_f.npz');v=R['v'].astype(float)/20000.;t=R['f'].astype(int);q=v*[u[0]/.158,.942,.960]+[0,.046,.004]      # shoulders on shoulders, hips on hips
+        J=np.array([u[0],u[1],q[(np.abs(np.abs(q[:,0])-u[0])<.02)&(np.abs(q[:,1]-u[1])<.03),2].mean()]);g=np.where(q[:,0]>0,1,-1);p=q*np.c_[g,g*0+1,g*0+1];d=nz(np.array([.42,-.95,.05]));al=(p-J)@d;A=lap(t,len(q));from_=int(np.argmax(p[:,0]))
+        from scipy.sparse.csgraph import connected_components
+        for cut in np.arange(.04,.16,.004):      # the arm is what hangs on the hand once the shoulder is cut through, below the armpit
+            on=al>cut;m=on[t].all(1);_,l=connected_components(coo_matrix((np.ones(3*m.sum()),(np.r_[t[m][:,0],t[m][:,1],t[m][:,2]],np.r_[t[m][:,1],t[m][:,2],t[m][:,0]])),shape=(len(q),)*2),False);one=l==l[from_]
+            if one[(np.abs(q[:,0])<.03)].sum()==0 and p[one&(al<cut+.02),0].min()>.10:break
+        one=one|(l==l[int(np.argmin(np.where(q[:,0]*q[from_,0]<0,-p[:,0],9)))]);arm=np.where(one,1.,0.);arm=soft(arm[:,None],A,.5,90)[:,0];q=q+normals(q,t)*(.006*arm)[:,None];p=q*np.c_[g,g*0+1,g*0+1];t=t[q[t].mean(1)[:,1]>.80*k]
+        limb=arm
+        own,ot,ow,_=c.part('skin_body');lw=ow[:,[i for i,b in enumerate(c.BN) if b[:4] in ARM[1:]]].sum(1);ot=ot[(lw[ot].min(1)>.6)&(np.abs(own[ot].mean(1)[:,0])>u[0]+.02)]      # her own arms, for the sleeves
+        def pose(out):
+            a=np.radians(out-24)*arm;x,y=p[:,0]-J[0],p[:,1]-J[1];return np.c_[(x*np.cos(a)-y*np.sin(a)+J[0])*g,x*np.sin(a)+y*np.cos(a)+J[1],q[:,2]]
+    # hips and trousers as one smooth barrel, or the cloth catches on the waistband. Trousers are taken in at the top where they stand off his waist
+    from scipy.ndimage import gaussian_filter,maximum_filter
+    zc=.02;hy=c.HEAD['hips'][1];lo,hi=hy-.15,hy+.16;Y=np.arange(lo,hi+.03,.007);x0=pose(DOWN);u0=np.unique(t);body_=x0[u0];body_=body_[np.abs(body_[:,0])<np.interp(body_[:,1],[hy-.05,hy+.02],[.21,.18])]
+    def radius(v):
+        v=v[(v[:,1]>lo-.02)&(v[:,1]<Y[-1]+.02)];g=np.zeros((len(Y),96));np.maximum.at(g,(((v[:,1]-lo)/.007).round().astype(int).clip(0,len(Y)-1),((np.arctan2(v[:,0],v[:,2]-zc)+np.pi)/(2*np.pi)*96).astype(int)%96),np.hypot(v[:,0],v[:,2]-zc))
+        for _ in range(4):g=np.where(g==0,maximum_filter(g,(3,5),mode=('nearest','wrap')),g)
+        return g
+    skin,cloth=radius(body_),radius(pq);far=np.maximum(skin,np.where(Y[:,None]>hy+.055,np.minimum(cloth,skin+.002+.03*S3(hy+.10,hy+.055,Y)[:,None]),cloth) if name=='crew_m' else np.minimum(cloth,skin+.006+.08*S3(hy+.04,hy-.06,Y)[:,None]));far=gaussian_filter(far,(4,3),mode=('nearest','wrap'))
+    th=(np.arange(96)+.5)/96*2*np.pi-np.pi;ring=np.stack([np.sin(th)*far,np.repeat(Y[:,None],96,1),zc+np.cos(th)*far],-1).reshape(-1,3);g_=np.arange(len(Y)*96).reshape(-1,96);A_,B_,C_,D_=g_[:-1],np.roll(g_,-1,1)[:-1],g_[1:],np.roll(g_,-1,1)[1:];hip=(ring,np.concatenate([np.stack([A_,B_,D_],-1).reshape(-1,3),np.stack([A_,D_,C_],-1).reshape(-1,3)]))
+    m=x0[t].mean(1);t=t[(m[:,1]>hi-.05)|(np.abs(m[:,0])>np.interp(m[:,1],[hy-.05,hy+.02],[.21,.18]))]
+    def at(out):
+        x=pose(out);B=hanging(c,out);a=(B[c.BN.index('uarm_l')]@np.r_[u,1])[:3];b=(B[c.BN.index('farm_l')]@np.r_[e,1])[:3];ax=nz(b-a);p=np.c_[np.abs(x[:,0]),x[:,1:]];far=((p-a)@ax>.085)&(limb>.6);torso=t[~far[t].all(1)];return [(x,torso,False),(x,t,True),(hip[0],hip[1],None)]+([(bent(own,ow,B)[0],ot,'arm')] if name=='crew_f' else []),a,ax
+    return c,k,at
+def colours(c,n):
+    """sorts constraints into groups that share no point, so that each group can be solved at once"""
+    used=[set() for _ in range(n)];o=np.zeros(len(c),int)
+    for i,row in enumerate(c.tolist()):
+        k=0;s=[used[p] for p in row]
+        while any(k in u for u in s):k+=1
+        o[i]=k
+        for u in s:u.add(k)
+    return [np.nonzero(o==k)[0] for k in range(o.max()+1)]
+def springs(flat,tri,T):
+    """how far apart points are in the pattern: along the edges, and across them, which keeps the cloth from creasing"""
+    from collections import defaultdict
+    L=defaultdict(list);O=defaultdict(list)
+    for a,b in zip(tri.tolist(),T.tolist()):
+        for i in range(3):
+            k=(b[i],b[(i+1)%3]);k=k if k[0]<k[1] else k[::-1];L[k].append(np.hypot(*(flat[a[i]]-flat[a[(i+1)%3]])));O[k].append(b[(i+2)%3])
+    e=np.array(list(L));l=np.array([np.mean(x) for x in L.values()]);len_=dict(zip(L,l));get=lambda a,b:len_[(a,b) if a<b else (b,a)];B,R=[],[]
+    for (a,b),o in O.items():
+        if len(o)<2 or o[0]==o[1]:continue
+        d=get(a,b);p=[]
+        for s,c in zip((1,-1),o):x=(get(a,c)**2-get(b,c)**2+d*d)/(2*d);p.append((x,s*np.sqrt(max(get(a,c)**2-x*x,0))))
+        B.append(o);R.append(np.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]))
+    return e,l,np.array(B),np.array(R)
+def dress(name,C,log=print):
+    """puts the pieces round him, sews them, and lets the shirt hang"""
+    c,k,at=person(name);flat,tri,piece,lab,marks,mirror=pattern(C);T=lab[tri];n=lab.max()+1;e,l,b,r=springs(flat,tri,T);top=c.HEAD['neck'][1]+C.get('up',.004)
+    # where the pieces start
+    OUT=C['out'];world,J,ax=at(OUT);X=np.zeros((len(flat),3));x,y=flat.T
+    f=piece<2;half=C['arm'][0];ang=np.clip(x/half,-1.05,1.05)*np.pi/2;line=np.interp(np.abs(x),[0,C['neck'][0],C['tip'][0]],[-.0,0,C['tip'][1]]);open_=np.sqrt(np.clip((y-line)/.13,0,1));wide=1+S3(.20,.42,y)*.22;X[f]=np.c_[np.sin(ang)*half*.98*wide,top-y,np.cos(ang)*.215*wide*open_*np.where(piece==0,1,-1)+.03][f]
+    for p,g in((2,1),(3,-1)):
+        m=piece==p;s=np.array([g,1,1]);up=nz(np.array([ax[1],-ax[0],0])*-1);up*=np.sign(up[1]);b_=np.abs(x[m]).max();a=x[m]/b_*np.pi;R=.100;X[m]=((J+up*.0)+np.outer(y[m]-.02,ax)+np.outer(np.cos(a)*R,up)+np.outer(np.sin(a)*R,[0,0,1.]))*s
+    q=np.stack([np.bincount(lab,X[:,i],n) for i in range(3)],1)/np.bincount(lab,minlength=n)[:,None];sleeve=np.zeros(n,bool);sleeve[lab[piece>1]]=True;hole=np.zeros(n,bool);hole[marks['holes']]=True
+    # the collar is a band that is a little short, so it lies close
+    nk=np.zeros(n,bool);nk[marks['neck']]=True;both=nk[e].all(1);l=np.where(both,l*C.get('snug',.86),l)
+    ge,gb=colours(e,n),colours(b,n);ei=[(e[g][:,0],e[g][:,1],l[g][:,None]) for g in ge];bi=[(b[g][:,0],b[g][:,1],r[g][:,None]) for g in gb]
+    def solid(w):
+        o=[]
+        for v,t,who in w:u,i=np.unique(t,return_inverse=True);v=v[u];t=i.reshape(-1,3);rim=np.zeros(len(v),bool);rim[np.concatenate([[0]]+loops(t)).astype(int)]=who=='arm';o.append((cKDTree(v),v,normals(v,t),rim,np.ones(n,bool) if who is None else sleeve&~hole if who=='arm' else sleeve if who else ~sleeve|hole))
+        return o
+    smooth=np.where(sleeve,.5,1.);smooth[q[:,1]>top-.10]=.35;smooth[hole]=.35;body=solid(world);dt=1/240.;v=np.zeros_like(q);S_=1100;GAP=.0035
+    for s in range(S_):
+        z=s/S_
+        if .22<z<.60 and s%5==0:body=solid(at(OUT+(DOWN-OUT)*S3(.22,.58,z))[0])
+        old=q;v[:,1]-=9.8*dt*np.interp(z,[0,.12,.2],[.0,.1,1]);v*=np.interp(z,[0,.2,.6,1],[.90,.97,.985,.95]);far=np.linalg.norm(v,axis=1,keepdims=True);v*=np.minimum(1,2.5/np.maximum(far,1e-9));q=q+v*dt
+        for it in range(7):
+            for i,j,L in ei:
+                d=q[j]-q[i];m=np.linalg.norm(d,axis=1,keepdims=True);d*=.5*(1-L/np.maximum(m,1e-9))*.95;q[i]+=d;q[j]-=d
+            if it%2==0:
+                for i,j,L in bi:
+                    d=q[j]-q[i];m=np.linalg.norm(d,axis=1,keepdims=True);d*=.5*np.minimum(1-L/np.maximum(m,1e-9),0)*BEND;q[i]+=d;q[j]-=d
+            if it in(3,6):
+                for tree,p,pn,rim,who in body:
+                    w=np.nonzero(who)[0];d,i=tree.query(q[w],k=3,distance_upper_bound=.07,workers=-1);ok=np.isfinite(d[:,2]);w=w[ok];i=i[ok];ok=~rim[i].any(1);w=w[ok];i=i[ok];nn=nz(pn[i].mean(1));h=((q[w]-p[i].mean(1))*nn).sum(1);u=h<GAP;w,nn,h=w[u],nn[u],GAP-h[u];q[w]+=nn*h[:,None]
+                    mv=q[w]-old[w];mu=FRICTION*smooth[w];tn=mv-nn*(mv*nn).sum(1,keepdims=True);m=np.linalg.norm(tn,axis=1);q[w]-=tn*np.minimum(1,(mu*h+2e-5)/np.maximum(m,1e-9))[:,None]
+        v=(q-old)/dt
+        if s%200==199:m=np.linalg.norm(q[e[:,0]]-q[e[:,1]],axis=1)/l;log(name,s+1,'speed %.3f'%np.linalg.norm(v,axis=1).mean(),'stretch',np.percentile(m,[5,50,95,99]).round(3),flush=True)
+    return dict(q=q,T=T,flat=flat,piece=piece,lab=lab,marks=marks,mirror=mirror,c=c,at=at,e=e,l=l)
+BEND,FRICTION=.10,.90      # how stiff the cloth is, and how much it clings
+def finish(D,name):
+    """the hanging shirt back in the resting pose, with bones, the shapes of heavier and leaner people, and what the shader needs to know"""
+    from scipy.sparse.csgraph import dijkstra
+    c,q,T,lab,piece,flat,marks=D['c'],D['q'],D['T'],D['lab'],D['piece'],D['flat'],D['marks'];n=len(q);A=lap(T,n);k=c.HEAD['neck'][1]/1.5306
+    # puckers along the seams of the sleeves go, folds stay
+    e,l=D['e'],D['l'];W=coo_matrix((l,(e[:,0],e[:,1])),shape=(n,n)).tocsr();far=lambda s:dijkstra(W,False,s,min_only=True);hole=far(marks['holes']);near=S3(.035,.0,hole)[:,None]*S3(1.36*k,1.42*k,q[:,1])[:,None]
+    for _ in range(25):q=q+(A@q-q)*.5*near
+    tip=q[marks['holes']][:,1];tips=q[marks['holes']][tip>tip.max()-.004];d=cKDTree(np.concatenate([tips,tips*[-1,1,1]])).query(q)[0];near=S3(.075,.015,d)[:,None]*(far(marks['neck'])>.022)[:,None]      # the corner of the shoulder is round
+    for _ in range(60):q=q+(A@q-q)*.5*near
+    from scipy.ndimage import gaussian_filter1d
+    for r in loops(T):      # even hems
+        x=gaussian_filter1d(q[r],5 if q[r][:,1].mean()>1.1*k else 3,axis=0,mode='wrap');d,i=cKDTree(q[r]).query(q);q=q+(x-q[r])[i]*S3(.05,.0,d)[:,None]
+        if q[r][:,1].mean()<1.1*k:y=q[r][:,1];d,i=cKDTree(q[r]).query(q);q[:,1]+=((y.mean()-y)*.65)[i]*S3(.12,.0,d)
+    q=soft(q,A,.5,2);fx=np.full(n,9.);np.minimum.at(fx,lab,np.where(piece<2,np.abs(flat[:,0]),9));mm=(S3(.03,.0,fx)*S3(.01,.05,far(marks['neck']))*S3(.01,.05,far(marks['hem'])))[:,None]
+    for _ in range(14):q=q+(A@q-q)*.5*mm      # no crease where the halves of the pattern meet
+    for v,t,who in D['at'](DOWN)[0]:
+        for _ in range(4):u,i=np.unique(t,return_inverse=True);x=v[u];nn=normals(x,i.reshape(-1,3));d,i=cKDTree(x).query(q,k=3);m=nz(nn[i].mean(1));h=((q-x[i].mean(1))*m).sum(1);q=q+m*(np.clip(.003-h,0,.02)*(d[:,0]<.04)*(np.ones(n) if who is None else (np.isin(np.arange(n),lab[piece>1]) if who else ~np.isin(np.arange(n),lab[piece>1]))))[:,None]*.6
     B=hanging(c,DOWN)
-    for s,g in(('_l',1),('_r',-1)):
-        O,E=[(B[c.BN.index(b+s)]@np.r_[c.HEAD[b+s],1])[:3] for b in('uarm','farm')];ax=nz(E-O);x=nz(np.cross(ax,[0,0,1.]));y=np.cross(ax,x);d=q-O;tt=d@ax;a,b=d@x,d@y;r=np.hypot(a,b);m=np.nonzero((q[:,0]*g>0)&(arm>.5)&(tt>.0)&(r<.13))[0]
-        N,W=30,36;iy,iu=(tt[m]/.006).clip(0,N-1.001),(np.arctan2(b[m],a[m])/(2*np.pi)*W)%W;h=np.zeros((N,W));n=h.copy();np.add.at(h,(iy.astype(int),iu.astype(int)%W),r[m]);np.add.at(n,(iy.astype(int),iu.astype(int)%W),1);bl=lambda v,z:gaussian_filter(v,z,mode=('nearest','wrap'));h=bl(h,1)/np.maximum(bl(n,1),1e-6);last=int(iy.max());h[last:]=h[last-1]
-        f=np.maximum.accumulate(h,0);f=bl(h+(f-h)*.8,(2,1.5));i,j,u,v=iy.astype(int),np.floor(iu-.5).astype(int),iy%1,(iu-.5)%1;want=(f[i,j%W]*(1-v)+f[i,(j+1)%W]*v)*(1-u)+(f[i+1,j%W]*(1-v)+f[i+1,(j+1)%W]*v)*u
-        k=S3(.5,.9,arm[m])*S3(.0,.035,tt[m]);q=q.copy();q[m]+=(np.outer(a[m],x)+np.outer(b[m],y))*((np.maximum(want,r[m])/np.maximum(r[m],1e-6)-1)*k)[:,None]
-    return q
-def settle(q,t,A,k,rings,b,bt,edge,tube,c,arm):
-    """what the simulation leaves to do: small creases go, the long folds lean over instead of falling straight down, hems lie flat"""
-    q=soft(q,A,.5,3)
-    # it does not puff out further than the straight tube it was
-    zc=.02;ang=lambda p:np.arctan2(p[:,0],p[:,2]-zc);low_=(tube[:,1]<1.29*k)&(np.hypot(tube[:,0],tube[:,2]-zc)<.235);p=tube[low_];tree=cKDTree(np.c_[ang(p)*.15,p[:,1]]);d,i=tree.query(np.c_[ang(q)*.15,q[:,1]],k=4);most=np.hypot(p[i][...,0],p[i][...,2]-zc).mean(1)+.002;r=np.hypot(q[:,0],q[:,2]-zc);on=(q[:,1]<1.25*k)&(r<.26);f=np.where(on&(r>most),(most+(r-most)*.15)/np.maximum(r,1e-6),1);q=np.c_[q[:,0]*f,q[:,1],zc+(q[:,2]-zc)*f];q=soft(q,A,.5,3)
-    near=(np.maximum(np.maximum(S3(.075,.03,edge),S3(1.35*k if k>.95 else 1.27*k,1.42*k,q[:,1])*.9),S3(.165*k,.21*k,np.abs(q[:,0]))*.95*(q[:,1]>1.2*k))*S3(.0,.012,edge))[:,None]
-    q=q+(soft(q,A,.5,70)-q)*near      # the shoulders are smooth
-    q=sleeves(q,A,c,arm)
-    # the depth of the folds, for every direction and height, moved round him the more the lower it is
-    zc=.02;low,top=q[:,1].min(),1.27*k;m=(q[:,1]<top+.03)&(np.hypot(q[:,0],q[:,2]-zc)<.235);p=q[m];u=np.arctan2(p[:,0],p[:,2]-zc);r=np.hypot(p[:,0],p[:,2]-zc);Y=np.arange(low-.01,top+.05,.008);g=np.zeros((len(Y),120));n=g.copy()
-    iy,iu=((p[:,1]-Y[0])/.008).clip(0,len(Y)-1.001),((u+np.pi)/(2*np.pi)*120)%120
-    np.add.at(g,(iy.astype(int),iu.astype(int)%120),r);np.add.at(n,(iy.astype(int),iu.astype(int)%120),1);bl=lambda x,s:gaussian_filter(x,s,mode=('nearest','wrap'));g=bl(g,.8)/np.maximum(bl(n,.8),1e-6);base=bl(g,(3,9));o=(g-base)*DEEP
-    def at(H,uu):
-        i,j,a,b=iy.astype(int),np.floor(uu).astype(int),iy%1,uu%1;return (H[i,j%120]*(1-b)+H[i,(j+1)%120]*b)*(1-a)+(H[i+1,j%120]*(1-b)+H[i+1,(j+1)%120]*b)*a
-    turn=LEAN*S3(top,low,p[:,1])**.8;d=(at(o,(iu-.5-turn/360*120)%120)-at(o/DEEP,(iu-.5)%120))*S3(top,top-.05,p[:,1]);q[m]=p+np.c_[np.sin(u),0*u,np.cos(u)]*d[:,None];q=soft(q,A,.5,1)
-    away=(S3(.012,.05,edge)*(1 if k>.95 else S3(1.38*k,1.30*k,q[:,1])))[:,None]      # the body of the women has a step at the neckline of the old shirt
-    for _ in range(6):q=q+outside(q,b,bt,.005)*away
-    for r in rings:      # the hem of the shirt level, those of the sleeves in one plane
-        p=q[r];g_=lambda y:gaussian_filter1d(y,6,axis=0,mode='wrap');x=g_(p);x=x+.8*(x-g_(x));o=outside(x,b,bt,.006);x=x+g_(o)*1.6;m=x.mean(0);ax=np.linalg.svd(x-m,full_matrices=False)[2][2];x=x-np.outer((x-m)@ax*.75,ax);d,i=cKDTree(p).query(q);q=q+(x-p)[i]*S3(.07,.0,d)[:,None]
-        near=S3(.03,.0,d)[:,None]
-        for _ in range(6):q=q+(A@q-q)*.5*near*(d>0)[:,None]
-    for _ in range(3):
-        o=outside(q,b,bt,.0035)*away;q=q+.5*o+.5*(A@o)
-    # the shoulders and the sleeves are calm
-    x,y=np.abs(q[:,0]),q[:,1];hem=np.min([cKDTree(q[r]).query(q)[0] for r in rings],0);m=np.maximum(S3(1.38*k,1.43*k,y)*S3(.004,.02,edge),S3(.3,.7,arm)*S3(.004,.03,hem));q=q+(soft(q,A,.5,60)-q)*m[:,None]
-    # so is the front. How far it stands out is smoothed over a grid, as the size of the triangles differs too much. The folds are at the sides and behind
-    q=calm(q,tube,k);r=np.hypot(q[:,0],q[:,2]-zc);u=np.arctan2(q[:,0],q[:,2]-zc);m=np.nonzero((np.abs(u)<1.9)&(r<.26)&(q[:,1]<1.46*k)&(arm<.5))[0];Y=np.arange(low-.03,1.50*k,.006);g=np.zeros((len(Y),180));n=g.copy();iy,iu=((q[m,1]-Y[0])/.006).clip(0,len(Y)-1.001),(u[m]+np.pi)/(2*np.pi)*180;c_=(np.round(iy).astype(int),np.round(iu).astype(int)%180);np.add.at(g,c_,r[m]);np.add.at(n,c_,1)
-    have=n>0;g=np.where(have,g/np.maximum(n,1),0);g=bl(g,(2.6,3.2))/np.maximum(bl(have*1.,(2.6,3.2)),1e-6);i,j,a,b_=iy.astype(int),np.floor(iu).astype(int),iy%1,iu%1;want=(g[i,j%180]*(1-b_)+g[i,(j+1)%180]*b_)*(1-a)+(g[i+1,j%180]*(1-b_)+g[i+1,(j+1)%180]*b_)*a
-    m2=S3(1.55,.95,np.abs(u[m]))*S3(low+.004,low+.04,q[m,1])*S3(1.44*k,1.36*k,q[m,1])*S3(.012,.03,edge[m])*S3(.5,.1,arm[m]);q[m]+=np.c_[np.sin(u[m]),0*m,np.cos(u[m])]*((want-r[m])*m2)[:,None]
-    return q
-LEAN,DEEP=38,1.5      # degrees, and how much deeper the folds get
+    # the collar lies on the skin of the neck that the player sees, which is not quite that of the sculpt
+    v,t,w,_=c.part('skin_body');v=bent(v,w,B)[0];m=v[t].mean(1);t=t[(np.abs(m[:,0])<.14*k)&(m[:,1]>1.40*k)&(m[:,1]<1.57*k)];rim=np.zeros(len(v),bool);rim[np.concatenate([[0]]+loops(t)).astype(int)]=True;u,i=np.unique(t,return_inverse=True);x,nn,rim=v[u],normals(v[u],i.reshape(-1,3)),rim[u];by=S3(.026,.008,far(marks['neck']))
+    for _ in range(12):d,i=cKDTree(x).query(q,k=3);m=nz(nn[i].mean(1));h=((q-x[i].mean(1))*m).sum(1);o=m*(np.clip(.0035-h,0,.02)*(d[:,0]<.03)*~rim[i].any(1)*by)[:,None];q=q+.4*o+.8*soft(o,A,.5,6)
+    # bones: those of the body next to it. Sleeves follow the arm, the rest does not
+    m,part=(Model('fighter'),'skin_body') if name=='crew_m' else (c,'shirt');v,t,w,_=m.part(part);own=c.part('skin_body');grown=lambda s:m.part(part,s)[0]-v
+    if name=='crew_f':      # the old shirt knows how her body moves, her skin how the arms do
+        v0,n0=v,len(v);grown=lambda s:np.concatenate([m.part(part,s)[0]-v0,c.part('skin_body',s)[0]-own[0]]);v,w=np.concatenate([v,own[0]]),np.concatenate([w,own[2]])
+    w=w@np.eye(len(m.BN))[:,[m.BN.index(b) for b in c.BN]];p=bent(v,w,hanging(m,DOWN))[0];arm=w[:,[i for i,b in enumerate(c.BN) if b[:4] in ARM[1:]]].sum(1);sleeve=np.zeros(n,bool);sleeve[lab[piece>1]]=True;full=np.zeros((n,len(c.BN)));heavy=dict(heavy=np.zeros((n,3)),lean=np.zeros((n,3)))
+    for who,use in((sleeve,np.ones(len(p),bool)),(~sleeve,arm<.5)):
+        i0=np.nonzero(use)[0];d,i=cKDTree(p[use]).query(q[who],k=12);g=1/(d+.004)**2;g/=g.sum(1,keepdims=True);full[who]=(w[i0[i]]*g[...,None]).sum(1)
+        for s in heavy:heavy[s][who]=(grown(s)[i0[i]]*g[...,None]).sum(1)
+    full=soft(full,A,.5,14);v,_,pw,_=c.part('pants');d,i=cKDTree(v).query(q,k=12);g=1/(d+.004)**2;g/=g.sum(1,keepdims=True);hy=c.HEAD['hips'][1]
+    k_=S3(.05,-.05,q[:,1]-hy)[:,None];legs=soft(full+((pw[i]*g[...,None]).sum(1)-full)*k_,A,.5,40);full=full+(legs-full)*S3(.10,.03,q[:,1]-hy)[:,None]      # over the hips the hem goes with the trousers, or a lifted thigh comes through it
+    full/=full.sum(1,keepdims=True);M=np.tensordot(full,B,1);rest=np.einsum('nij,nj->ni',np.linalg.inv(M[:,:3,:3]),q-M[:,:3,3])
+    mean=lambda x:np.bincount(lab,x,n)/np.bincount(lab,minlength=n);side=np.where(piece==0,1,np.where(piece==1,-1,np.clip(flat[:,0]/.05,-1,1)));top=c.HEAD['neck'][1];mid=np.unique(lab[(piece>1)&(np.abs(flat[:,0])<1e-7)]);out={}
+    out['joints'],out['bones'],out['t'],out['w']=np.array([c.HEAD[b] for b in c.BN]),np.array(c.BN),T.astype(np.uint16),np.round(full*255).astype(np.uint8);out['q'],out['mirror']=np.round(rest*20000).astype(np.int16),D['mirror'].astype(np.uint16)
+    for s in heavy:out[s]=np.round(soft(heavy[s],A,.5,30)*20000).astype(np.int16)
+    # far from the collar, from a hem, from the seam of a sleeve, from the line over the shoulder and down the side; where on the pattern; the way round the neck
+    for a,s in(('neck',marks['neck']),('hems',np.concatenate([marks['hem'],marks['cuffs']])),('hole',marks['holes']),('line',np.concatenate([marks['line'],mid]))):out[a]=soft(far(s)[:,None],A,.5,3 if a=='neck' else 0)[:,0].astype(np.float16)
+    out['flat']=np.c_[np.where(sleeve,rest[:,0],mean(flat[:,0])),np.where(sleeve,rest[:,1],top-mean(flat[:,1])),mean(side.astype(float))*.1].astype(np.float16);out['round']=np.abs(np.arctan2(q[:,0],q[:,2]-.02*k)).astype(np.float16);return {name+'_'+a:b for a,b in out.items()}
 if __name__=='__main__':
-    only=sys.argv[2:];store={}
-    for name,cases in CUTS.items():
-        for CASE,(shape,*ease) in cases.items():
-            if only and name not in only:continue
-            c,q,t,w,M,b,bt,low,R,A=cut(name,shape,ease);k=c.HEAD['neck'][1]/1.5306;d=os.environ.get('TMPD') or tempfile.mkdtemp();f=d+'/%s%s'%(name,CASE)
-            pin=S3(.030,.008,cKDTree(q[R['neck']]).query(q)[0]);np.savez(f+'_in.npz',q=q,t=t,b=b,bt=bt,low=low,pin=pin,k=k)
-            if not (os.environ.get('KEEP') and os.path.exists(f+'_out.npz')):
-                r=subprocess.run([sys.argv[1],'-b','--factory-startup','-P',HERE+'/drape_blender.py','--',f+'_in.npz',f+'_out.npz'],capture_output=True,text=True)
-                if 'took' not in r.stdout:raise SystemExit(r.stdout[-800:]+r.stderr[-800:])
-            q0=shirt(c)[0];dist=lambda x:cKDTree(q0[x]).query(q0)[0];hems=np.concatenate([R['hem'],R['cuffs']]);x=settle(np.load(f+'_out.npz')['q'],t,A,k,[R['hem']]+R['sleeves'],low,bt,cKDTree(q[R['neck']]).query(q)[0],q,c,soft(w[:,[i for i,b_ in enumerate(c.BN) if b_[:4] in ARM[1:]]].sum(1)[:,None],A,.5,4)[:,0]);np.savez(f+'_done.npz',q=x)
-            MM=np.tensordot(w,hanging(c,DOWN),1);rest=np.einsum('nij,nj->ni',np.linalg.inv(MM[:,:3,:3]),x-MM[:,:3,3]);print(name,CASE,len(q),'hung',flush=True)
-            if CASE=='':store[name+'_p'],store[name+'_joints'],store[name+'_bones'],store[name+'_t'],store[name+'_w'],store[name+'_neck'],store[name+'_hems']=np.einsum('nij,nj->ni',np.linalg.inv(M[:,:3,:3]),q-M[:,:3,3]).astype(np.float32),np.array([c.HEAD[b] for b in c.BN]),np.array(c.BN),t.astype(np.uint16),np.round(w*255).astype(np.uint8),dist(R['neck']).astype(np.float16),dist(hems).astype(np.float16)
-            store[name+'_q'+CASE]=np.round(rest*20000).astype(np.int16)
-    np.savez_compressed(HERE+('/tees_%s.npz'%only[0] if only else '/tees.npz'),**store)
+    out={}
+    for name,C in(('crew_m',MAN),('crew_f',WOMAN)):out.update(finish(dress(name,C),name))
+    np.savez_compressed(HERE+'/tees.npz',**out)

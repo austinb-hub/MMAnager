@@ -5,7 +5,7 @@ extends Node3D
 ## look keys: skin, hair, shorts, eyes (hex), bald, style 0..10 (0 shaved, 1 buzz, 2 crop, 3 curls, 4 mohawk, 5 swept back,
 ## 6 tied back, 7 cornrows, 8 afro, 9 side quiff, 10 high knot), recede -1..1 (how high the hairline is), brow (how heavy),
 ## beard 0..1 (under 0.5 is stubble), beard_cut 0..4 (full, goatee, no moustache, moustache, long),
-## age (years; the older, the more wrinkles), height, bulk, belly 0..1, arm (length), design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
+## age (years; the older, the more wrinkles), height, bulk, arm (length), design 0..3 (shorts pattern), face {shape key: weight}. Anything missing is filled in
 ## from the rest, so the same look always gives the same person.
 
 const FIGHTER := "res://assets/characters/fighter.glb"
@@ -180,7 +180,7 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 		_model.position.y = 0.017 * h # shoe soles
 	shape("heavy", clampf((b - 1.0) * 14.0, 0.0, 1.0))
 	shape("lean", clampf((1.0 - b) * 14.0, 0.0, 1.0))
-	shape("belly", float(look.get("belly", 0.0)))
+	shape("other", float(hash(str(look.face)) % 2))      # his shirt folds the other way
 	for k in look.face:
 		shape(k, float(look.face[k]))
 	for k in ["blink", "angry", "grit", "open", "swell"]:

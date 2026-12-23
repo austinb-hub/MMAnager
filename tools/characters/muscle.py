@@ -246,7 +246,7 @@ def save():
             for t in p.get('targets',[]):
                 for k in t:t[k]=ref(t[k])
     for k in KEPT:
-        if k not in('finer','thumb','neck','tall','bulk'):KEPT[k]=ref(KEPT[k])
+        if k not in('finer','thumb','neck','tall'):KEPT[k]=ref(KEPT[k])
     SK['inverseBindMatrices']=ref(SK['inverseBindMatrices'])
     for a in G.get('animations',[]):
         for c in a['samplers']:c['input'],c['output']=ref(c['input']),ref(c['output'])
