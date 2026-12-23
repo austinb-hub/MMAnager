@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled;
 #include "res://characters/shaders/painted.gdshaderinc"
 
+// T-shirts (kinds 0, 2 and 4): COLOR.g = how near the neckline is, COLOR.b = how near a hem is, 1 there and 0 four centimetres on (tools/characters/shirts.py).
 // UV = around and up the body in metres. UV2 and COLOR.r = where the point sits on the standing body.
 uniform vec3 color : source_color = vec3(0.5, 0.05, 0.04);
 uniform vec3 trim : source_color = vec3(0.86, 0.84, 0.80);
@@ -9,7 +10,7 @@ uniform int kind = 0; // 0 plain, 1 fight shorts, 2 striped shirt, 3 shoes, 4 re
 uniform int design = 0;
 uniform sampler2D badge : filter_linear_mipmap_anisotropic, hint_default_transparent;
 uniform float fold = 1.0;
-uniform sampler2D weave : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform bool tee = false;
 uniform sampler2D folds : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 rp;
 // One side of an edge, as sharp as the pixels allow. d in metres, inside is negative.
@@ -65,14 +66,28 @@ void fragment() {
 	}
 	else if (kind == 4) {
 		// grey piping over the shoulders and down the sides, REFEREE across the back
-		float seam = smoothstep(0.0035, 0.0020, abs(rp.z + 0.022)) * step(1.05, rp.y);
+		float seam = smoothstep(0.0027, 0.0017, abs(rp.z + 0.022)) * step(1.05, rp.y);
 		c = mix(c, vec3(0.42, 0.43, 0.46), seam);
 		vec2 b = vec2(0.5 - rp.x / 0.30, (1.375 - rp.y) / 0.075);
 		if (rp.z < -0.03 && b.x > 0.0 && b.x < 1.0 && b.y > 0.0 && b.y < 1.0) c = mix(c, vec3(0.80), texture(badge, b).r);
 		vec2 m = vec2((rp.x - 0.045) / 0.055 , (1.315 - rp.y) / 0.0138);
 		if (rp.z > 0.03 && m.x > 0.0 && m.x < 1.0 && m.y > 0.0 && m.y < 1.0) c = mix(c, vec3(0.75), texture(badge, vec2(m.x, m.y)).r);
 	}
-	vec3 n = texture(weave, UV * 7.0).xyz - 0.5;
+	if (tee) {      // the folds are in the cloth itself. A ribbed collar, and seams
+		f = 0.0;
+		float px = length(fwidth(rp)), near = smoothstep(0.0030, 0.0010, px);
+		vec3 at = on_fighter(rp);
+		float neck = (1.0 - COLOR.g) * 0.04, hem = (1.0 - COLOR.b) * 0.04;
+		float band = line(neck - 0.019) * step(0.001, COLOR.g), round_ = atan(at.x, at.z - 0.018);
+		float rib = round_ * 150.0;
+		bump.x += cos(rib) * 0.22 * band * smoothstep(0.0012, 0.0005, px);
+		dark *= 1.0 - band * (0.06 + 0.10 * smoothstep(0.3, -1.0, sin(rib)) * smoothstep(0.0012, 0.0005, px));
+		float seam = thread(neck - 0.019, 0.0011) * step(0.001, COLOR.g);
+		float sleeve = abs(at.x) - mix(0.158, 0.183, smoothstep(1.30, 1.46, at.y));
+		seam += 0.7 * thread(sleeve, 0.0012) * step(1.27, at.y);
+		seam += (0.55 * thread(hem - 0.0175, 0.0008) + 0.55 * thread(hem - 0.0215, 0.0008)) * step(0.001, COLOR.b);
+		dark *= 1.0 - 0.38 * near * min(seam, 1.0);
+	}
 	vec4 w = texture(folds, UV * vec2(1.9, 1.25) + vec2(0.0, 0.31));
 	vec2 soft = ((w.xy - 0.5) * 2.4 * f) * 0.42;
 	soft += bump;
