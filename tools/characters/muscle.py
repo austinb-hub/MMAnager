@@ -82,13 +82,16 @@ if 'finer' not in KEPT:
     _e,_h=HEAD['farm_l'],HEAD['hand_l']
     for _ in range(2):finer(PRIM['skin_body'],lambda c:(np.abs(c[:,0])>_e[0]-.073)&(c[:,1]>_h[1])&(c[:,1]<_e[1]+.11),.0075)
     if 'shorts' in PRIM:      # a fighter: legs, feet and shorts
-        for y0,y1,far in((.075,.76,.012),(.075,.76,.009),(.012,.13,.0055)):finer(PRIM['skin_body'],lambda c:(c[:,1]>y0)&(c[:,1]<y1)&(np.abs(c[:,0])<.4),far)
+        for y0,y1,far in((.075,.76,.012),(.075,.76,.009),(.075,.70,.0065),(.012,.13,.0055)):finer(PRIM['skin_body'],lambda c:(c[:,1]>y0)&(c[:,1]<y1)&(np.abs(c[:,0])<.4),far)
         close_thighs(PRIM['skin_body'])
         for far in(.012,.009):finer(PRIM['shorts'],lambda c:c[:,1]>.69,far)
     # the point of the elbow goes with the forearm, so that it stays a point when the arm bends
     a=PRIM['skin_body']['attributes'];q,j,w=dense(a['POSITION']),view(a['JOINTS_0']).astype(int),view(a['WEIGHTS_0']).astype(float);full=np.zeros((len(q),len(BN)));np.add.at(full,(np.arange(len(q))[:,None],j),w/w.sum(1,keepdims=True))
     for s_ in 'lr':
         e,h,u=[HEAD[k+'_'+s_] for k in('farm','hand','uarm')];d=nz(h-e);v=d-nz(e-u);k=S3(.036,.014,np.linalg.norm(q-(e-nz(v-d*(v@d))*.045+d*.004),axis=1))[:,None]*.9;o=np.zeros(len(BN));o[BN.index('farm_'+s_)]=1;full=full*(1-k)+o*k
+        # the knee bends at the knee, not over a hand's breadth like a hose
+        up,lo=[[BN.index(b+s_) for b in c] for c in(('thigh_','thigh2_'),('shin_','shin2_'))];a_,b_=full[:,up].sum(1),full[:,lo].sum(1);r=b_/np.maximum(a_+b_,1e-9);on=(a_>.01)&(b_>.01)&(q[:,1]<.68)&(q[:,1]>.38);r2=S3(.16,.84,r)
+        full[np.ix_(on,up)]*=((1-r2)/np.maximum(1-r,1e-6))[on][:,None];full[np.ix_(on,lo)]*=(r2/np.maximum(r,1e-6))[on][:,None]
     hang(a,full);KEPT['finer']=0
 # body and head as one skin
 PARTS=['skin_body','skin_head'];P,N,W,F,at=[],[],[],[],[0]
@@ -110,7 +113,7 @@ def normals(v,f):
 RAWA,A=lap(f,len(V));SIGN=np.sign((normals(V,f)*nz(np.stack([np.bincount(inv,N[:,i],len(V)) for i in range(3)],1))).sum(1).mean())
 # ---- the sculpt. Its joints, read off a grid
 R0=np.load(os.path.dirname(os.path.abspath(__file__))+'/athlete.npz');RV,RF=R0['v'].astype(float),R0['f'].astype(int);_,RA=lap(RF,len(RV))
-JOINT=dict(hips=(0,.860,-.012),neck=(0,1.435,.003),clav_l=(.023,1.362,.012),uarm_l=(.192,1.328,-.022),farm_l=(.292,1.080,.000),hand_l=(.372,.868,.060),thigh_l=(.100,.860,-.015),shin_l=(.145,.462,-.014),foot_l=(.165,.072,-.055))
+JOINT=dict(hips=(0,.860,-.012),neck=(0,1.435,.003),clav_l=(.023,1.362,.012),uarm_l=(.192,1.328,-.022),farm_l=(.292,1.080,.000),hand_l=(.372,.868,.060),thigh_l=(.100,.860,-.015),shin_l=(.145,.462,-.014),foot_l=(.165,.072,-.055),toes_l=(.234,.026,.070))
 RN=normals(RV,RF);RN*=np.sign((RN*(RV-soft(RV,RA,.7,60))).sum(1).mean());_s=soft(RV,RA,.65,26);_d=((RV-_s)*RN).sum(1);_h=np.linalg.norm(np.abs(RV*[1,0,0])+RV*[0,1,1]-JOINT['hand_l'],axis=1)
 _k=S3(1.44,1.38,RV[:,1])*S3(.03,.09,_h)*S3(.10,.18,RV[:,1]);RV=RV+RN*(.0055*np.tanh(_d/.0055)*(RELIEF[0]+(RELIEF[1]-RELIEF[0])*S3(1.215,1.165,RV[:,1])*S3(.02,.07,RV[:,2]))*_k)[:,None];RN=normals(RV,RF)*np.sign((normals(RV,RF)*RN).sum(1).mean())
 def belly(p):
@@ -137,7 +140,7 @@ def bend():
                 d,e=H(b)-H(a),J(b)-J(a);M=swing(M@d,e)@M;u=nz(e);K=(np.eye(3)+(np.linalg.norm(e)/np.linalg.norm(d)-1)*np.outer(u,u))@M
                 for q in(a,a+'2'):
                     if q+'_'+s in BN:put(q+'_'+s,K,H(a),J(a))
-            end=chain[-1][1]
+            end=chain[-1][1];M=swing(M@(H('toes')-H('foot')),J('toes')-J('foot'))@M if end=='foot' else M
             for q in BN:
                 if q.endswith('_'+s) and (q.startswith(end) or (end=='hand' and q[:4] in('thum','inde','midd','ring','pink')) or (end=='foot' and q.startswith('toes'))):put(q,M,H(end),J(end))
     return B
@@ -148,6 +151,18 @@ _x=np.abs(V[:,0]);_hand=(np.c_[_x,V[:,1:]]-HEAD['hand_l'])@nz(HEAD['farm_l']-HEA
 # where the sculpt counts: not on the head, hands and feet, nor where the skin is tucked under the shorts
 SEEN=np.where(ARM,_hand>.055,(V[:,1]<1.515)&(V[:,1]>.12)&((V[:,1]>1.045)|(V[:,1]<.675)))
 FADE=np.where(ARM,S3(.050,.100,_hand),np.maximum(S3(1.032,1.080,V[:,1]),S3(.690,.640,V[:,1])*S3(.10,.17,V[:,1]))*S3(1.560,1.500,V[:,1]))
+def under():
+    """the skin on the legs of the finest level of the sculpt, a little stouter. The toes stay ours"""
+    R=np.load(os.path.dirname(os.path.abspath(__file__))+'/athlete_legs.npz');v,t=R['v']/20000.,R['f'].astype(int);n=normals(v,t);n*=np.sign((n*(v-v.mean(0)*[0,1,1]-np.sign(v[:,:1])*[.13,0,0])).sum(1).mean());y=v[:,1]
+    low=soft(v,lap(t,len(v))[1],.65,220);v=v+n*(((v-low)*n).sum(1)*np.interp(y,[.05,.10,.42,.50],[0,.9,.9,.5]))[:,None]      # knee, shin and calf a little clearer than sculpted
+    # standing on it, the calf shows its two heads: the inner one ends lower. Broad and shallow, or they look stuck on
+    m=np.abs(v[:,0])-np.interp(y,[.07,.46],[.165,.140]);rear=S3(.25,-.35,n[:,2]);head=lambda at,low:np.exp(-((m-at)/.026)**2)*S3(low-.022,low+.040,y)*S3(.435,.350,y)
+    v=v+n*(rear*(.0042*head(-.022,.262)+.0036*head(.024,.284)-.0016*np.exp(-((m-.002)/.008)**2)*S3(.25,.30,y)*S3(.42,.36,y)))[:,None]
+    v=v+n*np.interp(y,[.03,.08,.16,.29,.40,.46,.56,.84],[0,.0005,.0015,.0045,.003,.002,.0045,.0055])[:,None];s=V@legs.FOOT;low=np.abs(V[:,0])<.4;fade=low*S3(.755,.715,V[:,1])*np.maximum(S3(.168,.140,np.c_[np.abs(V[:,0]),V[:,1:]]@legs.FOOT),S3(.05,.08,V[:,1]))
+    x=wrap(v,n,(fade>0)&(V[:,1]<.74));on=np.nonzero(fade>0)[0];nx=np.zeros_like(V);tree=cKDTree(v);nx[on]=(normals(x,f)*SIGN)[on]
+    for _ in range(3):      # onto the surface between the points of the sculpt, not onto the nearest one
+        d,i=tree.query(x[on],k=16,workers=-1);w=np.exp(-(d/.0045)**2)*np.clip((n[i]*nx[on][:,None]).sum(2),0,1)+1e-9;w/=w.sum(1,keepdims=True);nx[on]=nz((n[i]*w[...,None]).sum(1));near=d[:,0]<.012;x[on]-=nx[on]*(((x[on]-(v[i]*w[...,None]).sum(1))*nx[on]).sum(1)*near)[:,None]
+    return x,fade,nx
 def forearm(p,girth=1.,cut=1.):
     """gives the forearms their shape, in the resting pose: widest just under the elbow, a quick taper, a flat wrist that lies the way the hand does, three groups of muscle that wind round the bone, and a bony elbow.
     t runs from the elbow, 0, to the wrist, 1. Angles go round the arm: 0 the crease of the elbow, 90 outside, 180 the point of the elbow, 270 inside.
@@ -171,8 +186,8 @@ def forearm(p,girth=1.,cut=1.):
         bone=lambda at,a0,mm,size:girth*mm*.001*np.exp(-(((T-at)*L)**2+(np.radians(bow(A,a0))*.042)**2)/(size*.001)**2);R1=R1+bone(-.015,186,7.5,13)+bone(-.045,96,3.5,11)+bone(-.045,276,4.5,11)-bone(-.03,142,2.5,10)-bone(-.03,230,2.5,10)
         f_=np.where(R>1e-5,R1/np.maximum(R,1e-5),1);q[k]=e+np.outer(T*L,ax)+np.outer(cx+X*f_,front)+np.outer(cy+Y*f_,lat);p=q*m
     return p
-def wrap():
-    """draws the bent skin onto the sculpt, loosely at first"""
+def wrap(RV,RN,SEEN):
+    """draws the bent skin onto a sculpt, loosely at first"""
     tree=cKDTree(RV);d=np.zeros_like(V);K=diags(np.asarray(RAWA.sum(1)).ravel())-RAWA
     for stiff in(60,60,30,30,15,15,8,8,4,4,2,2,1,1,.5,.5,.2,.2,.1,.1):
         x=posed+d;n=normals(x,f)*SIGN;dd,i=tree.query(x,k=6,workers=-1);ok=(RN[i]*n[:,None]).sum(2);score=dd+.03*(1-ok);b=score.argmin(1);r=np.arange(len(x));i=i[r,b];hit=RV[i];m=RN[i];q=x-m*((x-hit)*m).sum(1,keepdims=True)
@@ -233,17 +248,17 @@ def save():
     G['accessors'],G['bufferViews'],G['buffers']=acc,views,[dict(byteLength=len(out))];j=json.dumps(G,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
     open(FILE,'wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(out))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(out),0x004E4942)+bytes(out))
 if __name__=='__main__':
-    x=wrap()
+    x=wrap(RV,RN,SEEN)
     # a calm belly first: the old navel and the facets of the sculpt go. More so in the hollows above the hip bones, which read as hooks in this light
     a=np.abs(x[:,0]);front=S3(.905,.95,x[:,1])*S3(1.185,1.15,x[:,1])*S3(.03,.07,x[:,2])*S3(.150,.115,a);hip=front*np.exp(-((a-.095)/.036)**2-((x[:,1]-.995)/.052)**2)
     x=x+(soft(x,A,.6,60)-x)*front[:,None];x=x+(soft(x,A,.6,260)-x)*hip[:,None];n=soft(normals(x,f)*SIGN,A,.6,20);x=x+nz(n)*(soft(belly(x)[:,None],A,.5,5)+.004*hip[:,None]);q=forearm(V+(back(x)-V)*FADE[:,None])
     near=(np.abs(V[:,0])>.24)&(V[:,1]>1.0)&(_hand>.012);q=q+(soft(q,A,.5,3)-q)*(near*S3(.345,.290,_hand))[:,None]
     FADE=np.where(near,np.maximum(FADE,S3(.012,.03,_hand)),FADE)
     # legs and feet, both as left ones
-    low_=(np.abs(V[:,0])<.4)*S3(.79,.74,V[:,1]);side=np.where(V[:,:1]>0,1,-1)*[1,0,0]+[0,1,1];q=soft(legs.leg(q,HEAD),A,.5,6)*(low_>0)[:,None]+q*(low_==0)[:,None]
+    low_=(np.abs(V[:,0])<.4)*S3(.79,.74,V[:,1]);side=np.where(V[:,:1]>0,1,-1)*[1,0,0]+[0,1,1];z_,on_,zn=under();zn=nz(np.einsum('nji,nj->ni',MIX[:,:3,:3],zn));q=np.where(low_[:,None]>0,V+(back(z_)-V)*on_[:,None],q)
     q_,d_,up_,nail_,foot_=legs.foot(q*side,normals(q,f)*SIGN*side);feet=(low_>0)*foot_;q=np.where(feet[:,None]>0,q_*side,q);FADE=np.maximum(FADE,low_);n=normals(q,f)*SIGN
-    still=FADE[inv]<1e-6;L=nz(soft(n,A,.5,1));L=nz(np.where((FADE>0)[:,None],L,n));Q=q[inv];Q[still]=P[still];M=nz(L[inv]*FADE[inv][:,None]+N*(1-FADE[inv][:,None]));M[still]=N[still]
-    low=soft(q,A,.65,26);rise=(((q-low)*L).sum(1)*FADE)[inv];_b=S3(1.27,1.24,Q[:,1])*S3(.03,.08,Q[:,2])*(Q[:,1]>1.0);_a=np.abs(Q[:,0]);front=.45+_b*(1.5*S3(.080,.055,_a)-.45*S3(.055,.080,_a))+.75*S3(.74,.68,Q[:,1])*S3(.10,.16,Q[:,1])*(_a<.4)      # belly creases are shallow, so they count for more; hollows in the flanks are not creases
+    still=FADE[inv]<1e-6;L=nz(soft(n,A,.5,1));L=nz(np.where((FADE>0)[:,None],L,n));_l=(on_*S3(.075,.12,V[:,1]))[:,None];L=nz(L*(1-_l)+zn*_l);Q=q[inv];Q[still]=P[still];M=nz(L[inv]*FADE[inv][:,None]+N*(1-FADE[inv][:,None]));M[still]=N[still]
+    low=soft(q,A,.65,26);rise=(((q-low)*L).sum(1)*FADE)[inv];_b=S3(1.27,1.24,Q[:,1])*S3(.03,.08,Q[:,2])*(Q[:,1]>1.0);_a=np.abs(Q[:,0]);front=.45+_b*(1.5*S3(.080,.055,_a)-.45*S3(.055,.080,_a))+1.5*S3(.74,.68,Q[:,1])*S3(.10,.16,Q[:,1])*(_a<.4)      # belly creases are shallow, so they count for more; hollows in the flanks are not creases
     for k,a,b in zip(PARTS,at,at[1:]):
         p=PRIM[k];at_=p['attributes'];tg=keep(k+'T',at_['TANGENT']);store(Q[a:b],at_['POSITION']);store(M[a:b],at_['NORMAL']);store(np.c_[nz(tg[:,:3]-M[a:b]*(tg[:,:3]*M[a:b]).sum(1,keepdims=True)),tg[:,3]],at_['TANGENT'])
         if k=='skin_body':

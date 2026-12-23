@@ -34,7 +34,7 @@ In the game, `godot --path . res://tests/fight_shots.tscn -- <folder> sub:armbar
 
 ## Sources
 
-- Athletic body in `athlete.npz`: "Body Male - Realistic" by Dan Ulrich, from Blender Studio's Human Base Meshes 1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/), CC0.
+- Athletic body in `athlete.npz`, and its legs at the finest level in `athlete_legs.npz`: "Body Male - Realistic" by Dan Ulrich, from Blender Studio's Human Base Meshes 1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/), CC0.
 - Base body, shape targets, default rig weights and texture masks: MakeHuman and MPFB, released by their authors as CC0. Only those data files are used, none of their program code.
 - Motion for the stance, strikes, defence, footwork, walks and referee: Open Motion Data Project by ACCAD, The Ohio State University (https://accad.osu.edu/research/motion-lab/mocap-system-and-data), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Retargeted to our body, trimmed, retimed and blended. Sets used: Male 1 and Male 2 BVH.
 - Motion for the knee, the run and small idle movement: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

@@ -50,8 +50,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 d = texture(map_d, UV);
-	vec3 nt = texture(map_n, UV).xyz;
+	bool leg = !head && rp.y < 0.75;      // the painted folds of the old legs do not fit the new ones
+	vec4 d = leg ? textureLod(map_d, UV, 4.5) : texture(map_d, UV);
+	vec3 nt = leg ? vec3(0.5, 0.5, 1.0) : texture(map_n, UV).xyz;
 	vec3 hm = texture(map_h, UV).rgb;
 	float light = dot(skin, vec3(0.35, 0.5, 0.15));
 	float pale = smoothstep(0.05, 0.35, light);
@@ -83,6 +84,10 @@ void fragment() {
 
 	// hair on the body is only a tint: single hairs look like scratches
 	if (!head) c = mix(c, hair * 0.6 + c * 0.12, hm.r * body_hair * 0.05);
+	if (leg) {      // the hair on the legs, as a soft shade: most on the shin and the calf
+		float grown = smoothstep(0.09, 0.17, rp.y) * mix(1.0, 0.45, smoothstep(0.42, 0.56, rp.y)) * smoothstep(0.75, 0.66, rp.y);
+		c = mix(c, hair * 0.5 + c * 0.35, grown * (0.10 + 0.20 * smoothstep(0.38, 0.62, fbm(rp * vec3(75.0, 16.0, 75.0) + seed))) * body_hair * 2.0);
+	}
 	// damage
 	vec3 h = rp - vec3(0.0, 1.668, 0.045);
 	float blood_run = 0.0;

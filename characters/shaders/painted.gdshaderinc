@@ -16,10 +16,10 @@ void light() {
 	if (lo > hi * 0.55) {
 		float lit = min(nl * 0.5 + 0.5, mix(0.42, 1.0, cast));
 		vec3 c = mix(vec3(0.085, 0.060, 0.125), vec3(0.215, 0.140, 0.225), smoothstep(0.18, 0.42, lit));
-		c = mix(c, mix(vec3(0.42, 0.32, 0.36), vec3(0.66, 0.27, 0.21), flush), smoothstep(0.440, 0.530, lit));
-		c = mix(c, vec3(0.90, 0.78, 0.69), smoothstep(0.520, 0.620, lit));
-		c = mix(c, vec3(1.10, 1.02, 0.90), smoothstep(0.620, 0.800, lit));
-		c = mix(c, vec3(1.19, 1.11, 0.97), smoothstep(0.780, 1.000, lit));
+		c = mix(c, mix(vec3(0.42, 0.32, 0.36), vec3(0.57, 0.29, 0.24), flush), smoothstep(0.400, 0.540, lit));
+		c = mix(c, vec3(0.86, 0.71, 0.62), smoothstep(0.500, 0.670, lit));
+		c = mix(c, vec3(1.07, 0.97, 0.84), smoothstep(0.640, 0.860, lit));
+		c = mix(c, vec3(1.25, 1.17, 1.02), smoothstep(0.820, 1.000, lit));
 		DIFFUSE_LIGHT += c;
 		SPECULAR_LIGHT += (ALBEDO * 1.1 + 0.02) * smoothstep(0.930, 0.992, dot(n, normalize(LIGHT + VIEW))) * wet * step(0.52, lit);
 #ifdef LEATHER
