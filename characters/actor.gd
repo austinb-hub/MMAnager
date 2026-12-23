@@ -193,7 +193,7 @@ func _lengthen_arms(k: float) -> void:
 func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, crew_model: bool) -> ShaderMaterial:
 	var s: ShaderMaterial
 	match n:
-		"skin_head", "skin_body":
+		"skin_head", "skin_body", "skin_hands":
 			var part := "head" if n == "skin_head" else "body"
 			s = _shader("skin")
 			s.set_shader_parameter("head", part == "head")

@@ -23,6 +23,9 @@ var detail := 8192           ## size of the shadow picture all four share
 func _ready() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	get_viewport().positional_shadow_atlas_size = maxi(get_viewport().positional_shadow_atlas_size, detail)
+	for q in 3:                              # a quarter of the picture for each of three lamps, the rest share the last
+		get_viewport().set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	get_viewport().set_positional_shadow_atlas_quadrant_subdiv(3, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4)
 	for h in HANG:
 		var s := SpotLight3D.new()
 		s.light_color = Color(String(h[1]))
@@ -36,8 +39,8 @@ func _ready() -> void:
 		s.light_size = 0.16
 		s.shadow_enabled = true
 		# far enough off the skin that he does not shade himself in ragged patches: that is left to the shape
-		s.shadow_bias = 0.05
-		s.shadow_normal_bias = 2.5
+		s.shadow_bias = 0.10
+		s.shadow_normal_bias = 1.0
 		s.shadow_blur = 3.0
 		add_child(s)
 	_hang()

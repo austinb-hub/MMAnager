@@ -3,7 +3,7 @@ athlete.npz is "Body Male - Realistic" by Dan Ulrich from Blender Studio's Human
 Our skin is bent into the sculpt's pose with our own bones and weights, drawn onto its surface, and bent back. So with his arms
 down he has exactly the sculpted shape. Bones, weights, clips, hands, feet, head and everything under the shorts stay as they were.
 COLOR_0 g is how deep a point lies in a crease, b how far it is on top of a muscle.
-Run after export.py. The untouched skin is kept in the model as extras, so it can be run again and again."""
+Run after export.py and before gloves.py. The untouched skin is kept in the model as extras, so it can be run again and again."""
 import json,os,struct,sys,numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro
@@ -141,7 +141,7 @@ def forearm(p):
         mid=np.array(mid)
         for _ in range(6):mid[1:-1]=(mid[:-2]+2*mid[1:-1]+mid[2:])/4
         cx,cy=[np.interp(T,s_,mid[:,i]) for i in(0,1)];X,Y=x-cx,y-cy;R=np.hypot(X,Y);A=np.degrees(np.arctan2(Y,X));I=lambda *z:np.interp(T,*zip(*z))
-        wide=I((-.15,46),(-.03,41),(.06,42),(.17,46.5),(.27,45),(.38,38.5),(.50,32.5),(.64,29),(.80,28),(.88,26),(1,26));thin=I((-.15,46),(-.03,39),(.06,39),(.17,42),(.27,40.5),(.38,34),(.50,27),(.64,22.5),(.80,20.5),(.88,18.5),(1,18.5));w=np.radians(A-I((.1,80),(.8,0)))
+        wide=I((-.15,46),(-.03,41),(.06,42),(.17,46.5),(.27,45),(.38,38.5),(.50,34),(.64,31.5),(.80,31),(.88,30),(1,30));thin=I((-.15,46),(-.03,39),(.06,39),(.17,42),(.27,40.5),(.38,34),(.50,29.5),(.64,26),(.80,24.5),(.88,23.5),(1,23.5));w=np.radians(A-I((.1,80),(.8,0)))
         r_=1/np.sqrt((np.cos(w)/wide)**2+(np.sin(w)/thin)**2)
         def lobe(at,half,high):return I(*high)*np.clip(1-(bow(A,I(*at))/half)**2,0,1)**1.3
         r_+=lobe([(-.3,62),(.1,52),(.5,18),(.9,0)],34,[(-.12,0),(-.02,3.5),(.13,7.5),(.33,4.6),(.6,0)])+lobe([(0,128),(.3,112),(.8,88)],36,[(-.02,0),(.19,7.0),(.36,5.2),(.66,0)])+lobe([(0,285),(.4,275),(.9,268)],48,[(.0,0),(.17,6.4),(.35,4.8),(.7,0)])
@@ -151,14 +151,6 @@ def forearm(p):
         bone=lambda at,a0,mm,size:mm*.001*np.exp(-(((T-at)*L)**2+(np.radians(bow(A,a0))*.042)**2)/(size*.001)**2);R1=R1+bone(-.015,186,7.5,13)+bone(-.045,96,3.5,11)+bone(-.045,276,4.5,11)-bone(-.03,142,2.5,10)-bone(-.03,230,2.5,10)
         f_=np.where(R>1e-5,R1/np.maximum(R,1e-5),1);q[k]=e+np.outer(T*L,ax)+np.outer(cx+X*f_,front)+np.outer(cy+Y*f_,lat);p=q*m
     return p
-def cuffs():
-    """the cuff of the glove: one thick padded sleeve instead of a ring with a neck behind it"""
-    p=PRIM['gloves'];a=p['attributes'];q=keep('gloves',a['POSITION']);n=keep('glovesN',a['NORMAL']);o=q.copy()
-    for s_,g in(('l',1),('r',-1)):
-        M_=np.linalg.inv(IB[BN.index('hand_'+s_)]);k=np.nonzero(q[:,0]*g>0)[0];c=(q[k]-M_[:3,3])@M_[:3,:3];x,z=c[:,0]-.003*g*np.sign(M_[0,0]*g),c[:,2]-.001;r_=np.hypot(x,z);b=np.arctan2(z,x);want=1/np.sqrt((np.cos(b)/.0345)**2+(np.sin(b)/.0285)**2)-.0018*S3(-.045,-.053,c[:,1])
-        f_=1+(np.maximum(want/np.maximum(r_,1e-4),1)-1)*S3(.030,.004,c[:,1])*(r_>.014);c[:,0]+=x*(f_-1);c[:,2]+=z*(f_-1);o[k]=c@M_[:3,:3].T+M_[:3,3]
-    _w=cKDTree(q).query_pairs(3e-5,output_type='ndarray');_,j=connected_components(coo_matrix((np.ones(len(_w)),(_w[:,0],_w[:,1])),shape=(len(q),)*2));t=j[view(p['indices']).reshape(-1,3).astype(int)];_,i=np.unique(j,return_index=True);new,old=normals(o[i],t)[j],normals(q[i],t)[j];sg=np.sign((old*n).sum(1).mean());m=nz(n+(new-old)*sg);tg=keep('glovesT',a['TANGENT'])
-    store(o,a['POSITION']);store(m,a['NORMAL']);store(np.c_[nz(tg[:,:3]-m*(tg[:,:3]*m).sum(1,keepdims=True)),tg[:,3]],a['TANGENT'])
 def wrap():
     """draws the bent skin onto the sculpt, loosely at first"""
     tree=cKDTree(RV);d=np.zeros_like(V);K=diags(np.asarray(RAWA.sum(1)).ravel())-RAWA
@@ -175,7 +167,7 @@ def save():
             for t in p.get('targets',[]):
                 for k in t:t[k]=ref(t[k])
     for k in KEPT:
-        if k!='finer':KEPT[k]=ref(KEPT[k])
+        if k not in('finer','thumb','neck'):KEPT[k]=ref(KEPT[k])
     SK['inverseBindMatrices']=ref(SK['inverseBindMatrices'])
     for a in G.get('animations',[]):
         for c in a['samplers']:c['input'],c['output']=ref(c['input']),ref(c['output'])
@@ -206,7 +198,14 @@ if __name__=='__main__':
         p=PRIM[k];at_=p['attributes'];tg=keep(k+'T',at_['TANGENT']);store(Q[a:b],at_['POSITION']);store(M[a:b],at_['NORMAL']);store(np.c_[nz(tg[:,:3]-M[a:b]*(tg[:,:3]*M[a:b]).sum(1,keepdims=True)),tg[:,3]],at_['TANGENT'])
         if k=='skin_body':
             i=KEPT.get('colour');c=dense(i if i is not None else at_['COLOR_0']);u={5121:255.,5123:65535.}.get(G['accessors'][at_['COLOR_0']]['componentType'],1.);c=c/u if i is None else c;KEPT.setdefault('colour',store(c));c=c.copy();c[:,1],c[:,2]=np.clip(-rise[a:b]*front[a:b]/.0045,0,1),np.clip(rise[a:b]*front[a:b]/.006,0,1);at_['COLOR_0']=store(c,at_['COLOR_0'])
-            for t_,more in(('heavy',-.55),('lean',.35)):
-                t=p['targets'][NAMES[k].index(t_)];v=(rise[a:b,None]*more)*M[a:b];t['POSITION']=store(keep(t_+'_p',t['POSITION'])+v,t['POSITION'])
-    cuffs();save()
+        # head and body alike, or a gap opens at the neck
+        for t_,more in(('heavy',-.55),('lean',.35)):
+            t=p['targets'][NAMES[k].index(t_)];v=(rise[a:b,None]*more)*M[a:b];t['POSITION']=store(keep(t_+k,t['POSITION'])+v,t['POSITION'])
+    if 'neck' not in KEPT:      # shapes of the face die out before the neck, which does not follow them
+        p=PRIM['skin_head'];h=P[at[1]:at[2]];b=h[cKDTree(P[:at[1]]).query(h)[0]<1.2e-4];b=b[~((np.abs(b[:,0])<.045)&(b[:,1]>1.572)&(b[:,2]>.10))];d=S3(.001,.018,cKDTree(b).query(h)[0])[:,None]
+        for t,k in zip(p['targets'],NAMES['skin_head']):
+            if k not in('heavy','lean'):
+                for i in t:t[i]=store(dense(t[i])*d)
+        KEPT['neck']=1
+    save()
     print('skin moved by up to %.0f mm'%(np.linalg.norm(q-V,axis=1).max()*1000),len(F),'triangles')
