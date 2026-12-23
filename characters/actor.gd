@@ -13,6 +13,8 @@ const CREW_M := "res://assets/characters/crew_m.glb"
 const CREW_F := "res://assets/characters/crew_f.glb"
 const REFEREE := "res://assets/characters/ref.glb"
 const TEX := "res://assets/characters/"
+## where the eyes are on the models that are not as tall as the fighter, and how much bigger he is, see painted.gdshaderinc
+const FACES := {REFEREE: [Vector3(0, 1.7067, 0.152), Vector3(0.986, 0.986, 0.986)], CREW_F: [Vector3(0, 1.502, 0.127), Vector3(1.12, 1.064, 1.064)]}
 const HAIR := "res://assets/hair/"
 const STUBBLE := ["s0", "s1", "s0", "s1", "s0"]
 const BEARD := ["b2", "b4", "b6", "b5", "b3"]
@@ -58,7 +60,7 @@ const LOOSE := ["mount", "takedown", "sprawl", "standup", "rnc", "armbar", "tria
 
 
 ## what a face does when nothing happens: lids a little down, a hint of a frown
-const REST := {"blink": 0.16, "angry": 0.22}
+const REST := {"blink": 0.04, "angry": 0.12}
 
 var anim: AnimationPlayer
 var skeleton: Skeleton3D
@@ -69,6 +71,7 @@ var plant := false            ## keep his feet planted while he stands and moves
 var current := ""
 var _model: Node3D
 var _head: MeshInstance3D
+var _face: ShaderMaterial
 var _expr := {}          ## shape name -> [index, weight now]
 var _swell := 0.0
 var _blink := 0.0
@@ -159,7 +162,13 @@ func _build(scene: PackedScene, given: Dictionary, clothes: Dictionary) -> void:
 			_head = mesh
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED      # hair and jaw throw one whole shadow
 		for i in mesh.mesh.get_surface_count():
-			mesh.set_surface_override_material(i, _material(mesh.mesh.surface_get_material(i).resource_name, look, hair, clothes, crew_model))
+			var mat := _material(mesh.mesh.surface_get_material(i).resource_name, look, hair, clothes, crew_model)
+			mesh.set_surface_override_material(i, mat)
+			if FACES.has(scene.resource_path):
+				for m: ShaderMaterial in [mat, mat.next_pass]:
+					if m != null:
+						m.set_shader_parameter("eyes_at", FACES[scene.resource_path][0])
+						m.set_shader_parameter("to_fighter", FACES[scene.resource_path][1])
 	var h := float(look.get("height", 1.0))
 	var b := float(look.get("bulk", 1.0))
 	_model.scale = Vector3.ONE * h
@@ -200,25 +209,26 @@ func _material(n: String, look: Dictionary, hair: Color, clothes: Dictionary, cr
 			var part := "head" if n == "skin_head" else "body"
 			s = _shader("skin")
 			s.set_shader_parameter("head", part == "head")
+			s.set_shader_parameter("woman", look.get("woman", false))
 			s.set_shader_parameter("hand", part == "body")
 			s.set_shader_parameter("skin", Color(String(look.get("skin", "c08a64"))))
 			s.set_shader_parameter("hair", hair)
-			s.set_shader_parameter("brow", 0.45 if look.get("woman", false) else float(look.brow))
+			s.set_shader_parameter("brow", 0.80 if look.get("woman", false) else float(look.brow))
 			s.set_shader_parameter("definition", 0.55 if crew_model else 1.0 if part == "head" else clampf(1.0 + (1.0 - float(look.get("bulk", 1.0))) * 7.0, 0.65, 1.2))       # lean men are cut, heavy ones smooth
 			s.set_shader_parameter("seed", float(hash(str(look.face)) % 97))        # his own moles
 			for m in ["n", "d", "h"]:
 				s.set_shader_parameter("map_" + m, _tex(part + "_" + m))
 			if part == "head":
+				_face = s
 				s.set_shader_parameter("map_soft", _tex("head_soft"))
 				s.next_pass = _barber(s, look, hair)
 			skins.append(s)
-		"hair", "bun":
+		"hair", "bun", "lashes":      # lashes are a dark line on the lid, see skin.gdshader
 			s = _shader("hidden")
 		"eyes":
 			s = _shader("eyes")
 			s.set_shader_parameter("iris", Color(String(look.eyes)))
-		"lashes":
-			s = _shader("lashes")
+			gaze.eyes = s
 		"teeth", "guard":
 			s = _shader("teeth")
 			if n == "guard" and not crew_model:
@@ -336,6 +346,8 @@ func _process(delta: float) -> void:
 		var v := float(e[1])
 		if k == "blink":
 			v = maxf(v, sin(minf(_blink, 1.0) * PI))
+			gaze.eyes.set_shader_parameter("shut", v)
+			_face.set_shader_parameter("shut", v)
 		_head.set_blend_shape_value(int(e[0]), v)
 
 ## Where a part of the body is in his stance, in his own frame.

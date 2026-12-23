@@ -15,7 +15,7 @@ varying vec3 rp;
 varying vec3 away;
 
 void vertex() {
-	rp = vec3(UV2, COLOR.r * 0.9 - 0.3);
+	rp = on_fighter(vec3(UV2, COLOR.r * 0.9 - 0.3));
 	vec4 s = textureLod(scalp_d, UV, 0.0);
 	float off = receded(rp, recede);
 	vec3 d = s.xyz * (off > 0.0 ? smoothstep(0.0, 0.010, s.w - off) : 1.0) + textureLod(beard_d, UV, 0.0).xyz;

@@ -5,6 +5,8 @@ render_mode ambient_light_disabled, fog_disabled;
 // UV2 and COLOR.r hold where the point sits on the standing body, so marks stay put as he moves.
 // COLOR.g is the depth of a crease between muscles, COLOR.b the top of a muscle (tools/characters/muscle.py).
 uniform bool head = false;
+uniform bool woman = false;
+uniform float shut = 0.0;         // how far the lids are down
 uniform bool hand = false;        // has bare hands, with CUSTOM0 = distance to the nearest finger joint, side of the finger, nail, and 1 on the hand (tools/characters/gloves.py)
 uniform vec3 skin : source_color = vec3(0.56, 0.34, 0.23);
 uniform vec3 hair : source_color = vec3(0.05, 0.03, 0.02);
@@ -45,7 +47,7 @@ float spots(vec3 p, float cell, float size, float chance) {
 	return smoothstep(r, r * 0.45, length(fract(q) - c)) * step(1.0 - chance, hash(i + 2.7));
 }
 void vertex() {
-	rp = vec3(UV2, COLOR.r * 0.9 - 0.3);
+	rp = on_fighter(vec3(UV2, COLOR.r * 0.9 - 0.3));
 	finger = hand ? CUSTOM0 : vec4(0.0);
 }
 
@@ -130,8 +132,10 @@ void fragment() {
 		float roots = shaved * texture(scalp_n, UV).a * (off > 0.0 ? smoothstep(-0.005, 0.007, texture(scalp_d, UV).w - off) : 1.0);
 		float stub = texture(beard_n, UV).a;
 		c = mix(c, beard_hair * 1.15 + c * 0.10, stub);
-		cover = max(roots, smoothstep(0.08, 0.62, hm.b * brow) * min(0.86 * brow, 0.96));
-		c = mix(c, hair * (roots > brow * hm.b ? 1.15 : 0.60) + c * 0.10, clamp(cover, 0.0, 0.96));
+		cover = max(roots, smoothstep(0.04, 0.95, hm.b * brow) * min(0.90 * brow, 0.96));
+		float fair = dot(hair, vec3(0.3, 0.55, 0.15));      // brows are darker than fair or ginger hair, but go white with it
+		vec3 brows = hair * 0.60 * mix(min(1.0, 0.045 / max(fair, 0.001)), 1.0, smoothstep(0.30, 0.42, fair));
+		c = mix(c, (roots > brow * hm.b ? hair * 1.15 : brows) + c * 0.10, clamp(cover, 0.0, 0.96));
 	}
 	float nail = 0.0, fold = 0.0;
 	if (finger.w > 0.0) {      // red, wrinkled knuckles, creases on the inside of the joints, pale nails
@@ -148,13 +152,30 @@ void fragment() {
 	if (!head) {      // creases run darker and redder, the tops of the muscles lighter
 		c *= mix(vec3(1.0), vec3(0.66, 0.45, 0.43), smoothstep(0.05, 0.95, COLOR.g * definition) * (1.0 - finger.w)) * (1.0 + vec3(0.10, 0.11, 0.10) * smoothstep(0.0, 0.8, COLOR.b * definition) * (1.0 - finger.w));
 	}
-	if (!head) c *= mix(vec3(1.0), vec3(0.10, 0.045, 0.045), smoothstep(0.044, 0.038, rp.y > 1.63 ? 0.0 : abs(rp.x)) * smoothstep(1.562, 1.568, rp.y) * smoothstep(0.030, 0.040, rp.z));      // the lining of the mouth and the eye sockets, which come with the body
+	float lining = head ? 0.0 : smoothstep(0.044, 0.038, rp.y > 1.63 ? 0.0 : abs(rp.x)) * smoothstep(1.562, 1.568, rp.y) * smoothstep(0.030, 0.040, rp.z);      // the lining of the mouth and the eye sockets, which come with the body
+	c *= mix(vec3(1.0), vec3(0.10, 0.045, 0.045), lining);
+	if (head && rp.z > 0.10) {      // the eye: it lies in shade, dark along the lashes, with a fold in the upper lid
+		vec3 lid = lids(rp);
+		float up = -lid.x, down = -lid.y, along = smoothstep(1.30, 0.92, abs(lid.z)), closed = smoothstep(0.45, 0.85, shut), thin = smoothstep(0.05, 0.40, shut);
+		float shade = smoothstep(0.0085, 0.0005, up) * step(down, 0.0) * smoothstep(1.9, 0.7, abs(lid.z + 0.15));
+		shade = max(shade, 0.75 * smoothstep(0.0045, 0.0, down) * step(up, 0.0) * smoothstep(1.6, 0.6, abs(lid.z)));
+		shade = max(shade, 0.9 * smoothstep(0.0075, 0.0015, length(vec2((lid.z + 1.25) * 0.0121, rp.y - 1.6655))));      // the corner by the nose
+		c *= mix(vec3(1.0), vec3(0.44, 0.31, 0.31), shade * (woman ? 0.60 : 0.85) * (1.0 - 0.6 * thin));
+		float fold_ = smoothstep(0.0012, 0.0, abs(up - 0.0033)) * smoothstep(1.35, 0.9, abs(lid.z - 0.1)) * (1.0 - thin);
+		c *= mix(vec3(1.0), vec3(0.58, 0.42, 0.42), 0.7 * fold_);
+		// the upper lid stretches as it comes down, so on a shut eye the lashes are drawn on the edge of the lower one
+		float lash = smoothstep(mix(woman ? 0.0027 : 0.0020, 0.0005, thin), mix(0.0005, 0.0001, thin), abs(up)) * along * mix(0.65, 1.0, smoothstep(-0.9, 0.2, lid.z)) * (1.0 - closed);
+		float under = smoothstep(0.0014, 0.0002, abs(down - 0.0006)) * along * mix(smoothstep(-0.8, 0.6, lid.z) * (woman ? 0.65 : 0.50), 0.95, closed);
+		c = mix(c, min(hair * 0.12, vec3(0.012)) + 0.004, max(lash * 0.985, under));
+	}
+	float brim = head && rp.z > 0.10 ? smoothstep(0.0012, 0.0002, max(-lids(rp).x, -lids(rp).y)) * step(abs(lids(rp).z), 1.15) : 0.0;      // the edges of the lids
 	ALBEDO = skin_ink(c) * mix(vec3(0.42, 0.24, 0.26), vec3(1.0), smoothstep(0.16, 0.50, nt.z));
-	facing = normalize(NORMAL);
+	facing = normalize(mix(normalize(NORMAL), VIEW, lining));      // no coloured edge light in there
 	if (head) {
 		vec2 soft = (texture(map_soft, UV).xy * 2.0 - 1.0) * 1.15 * definition * painted;
 		facing = normalize(normalize(TANGENT) * soft.x + normalize(BINORMAL) * soft.y + facing);
 	}
+	facing = normalize(mix(facing, VIEW, 0.75 * brim));      // no coloured light on them either
 	if (finger.w > 0.0 && rp.y > 0.5) {      // hands, not feet: the bones and tendons that are in the relief of the skin
 		vec2 bone = textureLod(map_n, UV, 3.5).xy * 2.0 - 1.0;
 		facing = normalize(normalize(TANGENT) * bone.x * 1.2 * finger.w + normalize(BINORMAL) * bone.y * 1.2 * finger.w + facing);
