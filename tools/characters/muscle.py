@@ -163,6 +163,15 @@ def under():
     for _ in range(3):      # onto the surface between the points of the sculpt, not onto the nearest one
         d,i=tree.query(x[on],k=16,workers=-1);w=np.exp(-(d/.0045)**2)*np.clip((n[i]*nx[on][:,None]).sum(2),0,1)+1e-9;w/=w.sum(1,keepdims=True);nx[on]=nz((n[i]*w[...,None]).sum(1));near=d[:,0]<.012;x[on]-=nx[on]*(((x[on]-(v[i]*w[...,None]).sum(1))*nx[on]).sum(1)*near)[:,None]
     return x,fade,nx
+def torso(p,n):
+    """what in-game pictures of Jason from the side have and the sculpt does not: a chest that is full up to the collarbone instead of hanging, a thicker upper back and upper arms"""
+    p=p.copy();y,a=p[:,1],np.abs(p[:,0]);curve=lambda *z:sum(np.interp(y+o,*zip(*z)) for o in(-.012,0,.012))/3
+    p[:,2]+=.001*curve((1.19,0),(1.23,2),(1.26,8),(1.29,1),(1.32,2),(1.35,7),(1.38,11),(1.41,11),(1.44,7),(1.48,0))*S3(.175,.125,a)*(.55+.45*S3(.0,.035,a))*S3(.1,.6,n[:,2])
+    p[:,2]-=.001*curve((1.30,0),(1.38,4),(1.43,8),(1.47,6),(1.51,0))*S3(.19,.12,a)*S3(-.1,-.6,n[:,2])
+    e,u=HEAD['farm_l'],HEAD['uarm_l'];ax=nz(e-u);L=np.linalg.norm(e-u)
+    for g in(1,-1):
+        m=np.array([g,1,1]);d=p*m-u;t=d@ax/L;r=d-np.outer(d@ax,ax);far=np.linalg.norm(r,axis=1);p+=r*m*(.09*S3(.22,.50,t)*S3(1.25,.95,t)*(far<.09)*S3(.225,.26,p[:,0]*g))[:,None]
+    return p
 def forearm(p,girth=1.,cut=1.):
     """gives the forearms their shape, in the resting pose: widest just under the elbow, a quick taper, a flat wrist that lies the way the hand does, three groups of muscle that wind round the bone, and a bony elbow.
     t runs from the elbow, 0, to the wrist, 1. Angles go round the arm: 0 the crease of the elbow, 90 outside, 180 the point of the elbow, 270 inside.
@@ -176,14 +185,14 @@ def forearm(p,girth=1.,cut=1.):
         mid=np.array(mid)
         for _ in range(6):mid[1:-1]=(mid[:-2]+2*mid[1:-1]+mid[2:])/4
         cx,cy=[np.interp(T,s_,mid[:,i]) for i in(0,1)];X,Y=x-cx,y-cy;R=np.hypot(X,Y);A=np.degrees(np.arctan2(Y,X));I=lambda *z:np.interp(T,*zip(*z))
-        wide=I((-.15,46),(-.03,41),(.06,42),(.17,46.5),(.27,45),(.38,38.5),(.50,34),(.64,31.5),(.80,31),(.88,30),(1,30));thin=I((-.15,46),(-.03,39),(.06,39),(.17,42),(.27,40.5),(.38,34),(.50,29.5),(.64,26),(.80,24.5),(.88,23.5),(1,23.5));w=np.radians(A-I((.1,80),(.8,0)))
+        wide=I((-.15,50),(-.03,47),(.06,47.5),(.17,50.5),(.27,48.5),(.38,42.5),(.50,37),(.64,33),(.80,31),(.88,30),(1,30));thin=I((-.15,50),(-.03,45.5),(.06,44.5),(.17,46.5),(.27,44.5),(.38,38.5),(.50,33),(.64,28),(.80,24.5),(.88,23.5),(1,23.5));w=np.radians(A-I((.1,80),(.8,0)))
         r_=1/np.sqrt((np.cos(w)/wide)**2+(np.sin(w)/thin)**2)
         def lobe(at,half,high):return cut*I(*high)*np.clip(1-(bow(A,I(*at))/half)**2,0,1)**1.3
         r_+=lobe([(-.3,62),(.1,52),(.5,18),(.9,0)],34,[(-.12,0),(-.02,3.5),(.13,7.5),(.33,4.6),(.6,0)])+lobe([(0,128),(.3,112),(.8,88)],36,[(-.02,0),(.19,7.0),(.36,5.2),(.66,0)])+lobe([(0,285),(.4,275),(.9,268)],48,[(.0,0),(.17,6.4),(.35,4.8),(.7,0)])
         r_-=lobe([(0,90),(.3,68),(.7,45)],13,[(0,0),(.12,2.6),(.45,2.2),(.7,0)])+lobe([(0,196),(.8,190)],15,[(.02,0),(.15,3.4),(.5,2.6),(.8,0)])+lobe([(0,8),(.2,0)],24,[(-.05,0),(.05,2.4),(.16,1.4),(.26,0)])
         r_+=lobe([(0,262)],13,[(.66,0),(.78,1.3),(1,1.6)])+lobe([(0,150)],16,[(.80,0),(.90,2.4),(.98,2.0)])      # tendons on the inside of the wrist, the knob of the ulna outside
         r_*=girth;R1=R+(r_/1000-R)*.9*S3(-.13,.07,T)*S3(1.04,.97,T)
-        bone=lambda at,a0,mm,size:girth*mm*.001*np.exp(-(((T-at)*L)**2+(np.radians(bow(A,a0))*.042)**2)/(size*.001)**2);R1=R1+bone(-.015,186,7.5,13)+bone(-.045,96,3.5,11)+bone(-.045,276,4.5,11)-bone(-.03,142,2.5,10)-bone(-.03,230,2.5,10)
+        bone=lambda at,a0,mm,size:girth*mm*.001*np.exp(-(((T-at)*L)**2+(np.radians(bow(A,a0))*.042)**2)/(size*.001)**2);R1=R1+bone(-.015,186,4.5,15)+bone(-.045,96,2,12)+bone(-.045,276,3,12)-bone(-.03,142,2.5,10)-bone(-.03,230,2.5,10)
         f_=np.where(R>1e-5,R1/np.maximum(R,1e-5),1);q[k]=e+np.outer(T*L,ax)+np.outer(cx+X*f_,front)+np.outer(cy+Y*f_,lat);p=q*m
     return p
 def wrap(RV,RN,SEEN):
@@ -251,7 +260,7 @@ if __name__=='__main__':
     x=wrap(RV,RN,SEEN)
     # a calm belly first: the old navel and the facets of the sculpt go. More so in the hollows above the hip bones, which read as hooks in this light
     a=np.abs(x[:,0]);front=S3(.905,.95,x[:,1])*S3(1.185,1.15,x[:,1])*S3(.03,.07,x[:,2])*S3(.150,.115,a);hip=front*np.exp(-((a-.095)/.036)**2-((x[:,1]-.995)/.052)**2)
-    x=x+(soft(x,A,.6,60)-x)*front[:,None];x=x+(soft(x,A,.6,260)-x)*hip[:,None];n=soft(normals(x,f)*SIGN,A,.6,20);x=x+nz(n)*(soft(belly(x)[:,None],A,.5,5)+.004*hip[:,None]);q=forearm(V+(back(x)-V)*FADE[:,None])
+    x=x+(soft(x,A,.6,60)-x)*front[:,None];x=x+(soft(x,A,.6,260)-x)*hip[:,None];n=soft(normals(x,f)*SIGN,A,.6,20);x=x+nz(n)*(soft(belly(x)[:,None],A,.5,5)+.004*hip[:,None]);q=forearm(torso(V+(back(x)-V)*FADE[:,None],n))
     near=(np.abs(V[:,0])>.24)&(V[:,1]>1.0)&(_hand>.012);q=q+(soft(q,A,.5,3)-q)*(near*S3(.345,.290,_hand))[:,None]
     FADE=np.where(near,np.maximum(FADE,S3(.012,.03,_hand)),FADE)
     # legs and feet, both as left ones

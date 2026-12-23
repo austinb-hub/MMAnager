@@ -50,9 +50,11 @@ void vertex() {
 }
 
 void fragment() {
-	bool leg = !head && rp.y < 0.75;      // the painted folds of the old legs do not fit the new ones
-	vec4 d = leg ? textureLod(map_d, UV, 4.5) : texture(map_d, UV);
-	vec3 nt = leg ? vec3(0.5, 0.5, 1.0) : texture(map_n, UV).xyz;
+	bool leg = !head && rp.y < 0.75;
+	// the lines painted for the old body do not fit the new one: they count only on hands
+	float painted = head ? 1.0 : finger.w;
+	vec4 d = mix(vec4(0.5, 0.13, 0.5, textureLod(map_d, UV, 4.5).a), texture(map_d, UV), painted);
+	vec3 nt = mix(vec3(0.5, 0.5, 1.0), texture(map_n, UV).xyz, painted);
 	vec3 hm = texture(map_h, UV).rgb;
 	float light = dot(skin, vec3(0.35, 0.5, 0.15));
 	float pale = smoothstep(0.05, 0.35, light);
@@ -70,7 +72,8 @@ void fragment() {
 		blood += 0.55 * smoothstep(0.030, 0.006, length((a - vec3(0.0, 1.634, 0.165)) * vec3(1.0, 0.8, 0.7)));
 		blood += 0.40 * smoothstep(0.036, 0.008, length((a - vec3(0.046, 1.636, 0.118)) * vec3(1.0, 1.1, 0.6)));
 		blood += 0.25 * smoothstep(0.030, 0.0, abs(rp.y - 1.715)) * step(0.1, rp.z);
-	} else blood += 0.35 * smoothstep(1.30, 1.46, rp.y) * smoothstep(0.02, 0.10, rp.z) + 0.25 * smoothstep(0.45, 0.62, fbm(rp * 11.0 + 3.0)) + 0.7 * smoothstep(0.060, 0.012, length(vec3(abs(rp.x) - 0.145, rp.y - 0.530, rp.z - 0.090)));      // chest, and knees
+	} else blood += 0.35 * smoothstep(1.30, 1.46, rp.y) * smoothstep(0.02, 0.10, rp.z) + 0.25 * smoothstep(0.32, 0.75, fbm(rp * 11.0 + 3.0)) + 0.7 * smoothstep(0.060, 0.012, length(vec3(abs(rp.x) - 0.145, rp.y - 0.530, rp.z - 0.090)));      // chest, and knees
+	if (!head) blood += 0.30 * smoothstep(0.15, 0.21, abs(rp.x)) * smoothstep(1.34, 1.42, rp.y) + 0.30 * smoothstep(0.36, 0.44, abs(rp.x));      // sun on shoulders and forearms
 	blood = clamp(blood * (0.75 + mid), 0.0, 1.3);
 	c = mix(c, c * vec3(1.10, 0.66, 0.60) + vec3(0.010, 0.0, 0.0), clamp(blood * mix(0.35, 0.62, pale), 0.0, 1.0));
 	c = mix(c, mix(vec3(0.62, 0.36, 0.27), skin, 0.45), palm * smoothstep(0.42, 0.10, light) * 0.75);
@@ -88,6 +91,7 @@ void fragment() {
 		float grown = smoothstep(0.09, 0.17, rp.y) * mix(1.0, 0.45, smoothstep(0.42, 0.56, rp.y)) * smoothstep(0.75, 0.66, rp.y);
 		c = mix(c, hair * 0.5 + c * 0.35, grown * (0.10 + 0.20 * smoothstep(0.38, 0.62, fbm(rp * vec3(75.0, 16.0, 75.0) + seed))) * body_hair * 2.0);
 	}
+	if (!head) c = mix(c, c * vec3(0.80, 0.58, 0.54), 0.85 * smoothstep(0.0150, 0.0085, length(vec2(abs(rp.x) - 0.099, rp.y - 1.308))) * step(0.08, rp.z) + 0.35 * smoothstep(0.0042, 0.0028, length(vec2(abs(rp.x) - 0.099, rp.y - 1.308))) * step(0.08, rp.z));
 	// damage
 	vec3 h = rp - vec3(0.0, 1.668, 0.045);
 	float blood_run = 0.0;

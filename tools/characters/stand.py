@@ -47,6 +47,12 @@ def rise(an):
             return new(PAR[i])*Ro.from_quat(track(b,'rotation'))
         for b in('thigh_'+s,'shin_'+s,'foot_'+s):
             i=NODE[b];q=(new(PAR[i]).inv()*new(i)).as_quat();c=ch[b,'rotation'];q*=np.sign((q*track(b,'rotation')).sum(1))[:,None];c['input']=KEYS;c['output']=M.raw_(q.astype(np.float32),5126,'VEC4')
+    # and arms hang down, not bent like a robot's
+    if an['name'] in('stand','walk','dejected','raised','raised_r','ref_raise','ref_raise_l','ref_walk','ref_back'):
+        for s in 'lr':
+            u,e,h=[world(NODE[b+'_'+s])[1] for b in('uarm','farm','hand')];up_,lo=nz(e-u),nz(h-e);hangs=S3(45,25,np.degrees(np.arccos(np.clip(-up_[:,1],-1,1))));to=up_.copy();to[:,2]*=1-.8*hangs;to=nz(to);first=swing(up_,to);lo=first.apply(lo);bend=np.degrees(np.arccos(np.clip((to*lo).sum(1),-1,1)));second=Ro.from_rotvec(swing(lo,to).as_rotvec()*(.50*hangs*S3(10,25,bend))[:,None])
+            for b,turned,above in(('uarm_',first*world(NODE['uarm_'+s])[0],world(PAR[NODE['uarm_'+s]])[0]),('farm_',second*first*world(NODE['farm_'+s])[0],first*world(PAR[NODE['farm_'+s]])[0])):
+                c=ch[b+s,'rotation'];q=(above.inv()*turned).as_quat();q*=np.sign((q*track(b+s,'rotation')).sum(1))[:,None];c['input']=KEYS;c['output']=M.raw_(q.astype(np.float32),5126,'VEC4')
     return lift,[angle(l[6])[lift>.01] for l in legs],now
 if __name__=='__main__':
     if 'tall' in M.KEPT:raise SystemExit('he stands already')

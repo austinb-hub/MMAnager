@@ -7,7 +7,7 @@ import numpy as np,muscle as M,gloves as H
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro
 from headtex import nz
-GIRTH,CUT,THICK={'crew_m':(.93,.75,.85),'crew_f':(.75,.40,.25),'ref':(.96,.9,.85)}[NAME]      # next to the fighter's: forearm, its muscles, hands
+GIRTH,CUT,THICK={'crew_m':(.89,.75,.85),'crew_f':(.70,.40,.25),'ref':(.92,.9,.85)}[NAME]      # next to the fighter's: forearm, its muscles, hands
 S3,G,BN,V,W,REST=M.S3,M.G,M.BN,M.V,M.VW,H.REST
 def knuckles(q):
     """the heads of the hand bones, with the tendons that run to them, on the left hand"""
