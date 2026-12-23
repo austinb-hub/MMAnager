@@ -120,7 +120,7 @@ void fragment() {
 		c = mix(c, hair * (roots > brow * hm.b ? 1.15 : 0.60) + c * 0.10, clamp(cover, 0.0, 0.96));
 	}
 	if (!head) {      // creases run darker and redder, the tops of the muscles lighter
-		c *= mix(vec3(1.0), vec3(0.74, 0.56, 0.54), smoothstep(0.0, 0.85, COLOR.g * definition)) * (1.0 + vec3(0.10, 0.11, 0.10) * smoothstep(0.0, 0.8, COLOR.b * definition));
+		c *= mix(vec3(1.0), vec3(0.66, 0.45, 0.43), smoothstep(0.05, 0.95, COLOR.g * definition)) * (1.0 + vec3(0.10, 0.11, 0.10) * smoothstep(0.0, 0.8, COLOR.b * definition));
 	}
 	ALBEDO = skin_ink(c) * mix(vec3(0.42, 0.24, 0.26), vec3(1.0), smoothstep(0.16, 0.50, nt.z));
 	facing = normalize(NORMAL);

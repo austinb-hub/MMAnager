@@ -4,7 +4,7 @@ Everything in `assets/characters` comes out of these scripts, so any body, face,
 
 1. `mh.py` reads the MakeHuman base body and its shape targets. `sculpt.py` paints muscle on it as strokes.
 2. `ao.py`, `dobake.py` and `foldtex.py` make the skin, hair and cloth textures.
-   `muscle.py` then lays the fighter's muscles on the exported model, `brows.py` paints the brows and the softened relief that lights the face, and `cuts.py` sculpts every haircut and beard into `assets/hair`. Both read the head out of `fighter.glb` through `headtex.py`, so run them after `export.py`.
+   `muscle.py` then wraps the fighter's skin onto a sculpted athletic body (`athlete.npz`) and shapes belly, forearms and glove cuffs, `brows.py` paints the brows and the softened relief that lights the face, and `cuts.py` sculpts every haircut and beard into `assets/hair`. Both read the head out of `fighter.glb` through `headtex.py`, so run them after `export.py`.
 3. `rigdef.py` is the 63-bone skeleton. `people.py` cuts the head, body, hair, shorts, gloves, clothes and shoes, and holds the face and body shapes (`FACES`, `EXPR`, `BODIES`).
 4. The moves:
    - `motion.py` reads motion capture onto our body. `fc.py` builds the stance, footwork, strikes and defence from it. `refs.py` does the referee, the walks and the celebrations.
@@ -34,6 +34,7 @@ In the game, `godot --path . res://tests/fight_shots.tscn -- <folder> sub:armbar
 
 ## Sources
 
+- Athletic body in `athlete.npz`: "Body Male - Realistic" by Dan Ulrich, from Blender Studio's Human Base Meshes 1.4.1 (https://download.blender.org/demo/asset-bundles/human-base-meshes/), CC0.
 - Base body, shape targets, default rig weights and texture masks: MakeHuman and MPFB, released by their authors as CC0. Only those data files are used, none of their program code.
 - Motion for the stance, strikes, defence, footwork, walks and referee: Open Motion Data Project by ACCAD, The Ohio State University (https://accad.osu.edu/research/motion-lab/mocap-system-and-data), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Retargeted to our body, trimmed, retimed and blended. Sets used: Male 1 and Male 2 BVH.
 - Motion for the knee, the run and small idle movement: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

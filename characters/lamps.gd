@@ -35,10 +35,10 @@ func _ready() -> void:
 		s.spot_angle_attenuation = 0.1
 		s.light_size = 0.16
 		s.shadow_enabled = true
-		s.shadow_reverse_cull_face = true    # or his own polygons shade him in ragged patches
-		s.shadow_bias = 0.02
-		s.shadow_normal_bias = 0.6
-		s.shadow_blur = 2.0
+		# far enough off the skin that he does not shade himself in ragged patches: that is left to the shape
+		s.shadow_bias = 0.05
+		s.shadow_normal_bias = 2.5
+		s.shadow_blur = 3.0
 		add_child(s)
 	_hang()
 
